@@ -55,6 +55,7 @@ type ErpDemandRow struct {
 	ItemName      string
 	GradeCode     string // ADJI_GRADE_CODE_1
 	ShadeCode     string // ADJI_GRADE_CODE_2 (D-LINK: matched to cpm_shade_code)
+	ShadeName     string // OM_GRADE_CODE_2.GRADE_NAME ("" = unknown)
 	HeadCount     int64
 	ItemCount     int64
 	RateVariants  int64
