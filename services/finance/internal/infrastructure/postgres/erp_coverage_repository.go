@@ -41,8 +41,10 @@ func (r *ErpCoverageRepository) Replace(ctx context.Context, batchID int64, line
 const erpCoverageListSQL = `
 	SELECT cec_batch_id, cec_item_kind, cec_item_code, cec_shade_code, cec_grade_codes,
 	       cec_product_sys_id, cec_cost_id, cec_cost_version, cec_status,
-	       COALESCE(cec_reason, ''), cec_qty_kg::text, cec_candidates::text, cec_id
+	       COALESCE(cec_reason, ''), cec_qty_kg::text, cec_candidates::text, cec_id,
+	       COALESCE(p.cpm_product_code, '')
 	  FROM cst_erp_coverage
+	  LEFT JOIN cost_product_master p ON p.cpm_product_sys_id = cec_product_sys_id
 	 WHERE cec_batch_id = $1
 	   AND (cardinality($2::text[]) = 0 OR cec_status = ANY($2::text[]))
 	 ORDER BY cec_item_code, cec_shade_code`
@@ -157,7 +159,8 @@ func scanCoverageLine(s rowScanner) (erpintegration.CoverageLine, error) {
 		candidates        sql.NullString
 	)
 	if err := s.Scan(&l.BatchID, &kind, &l.ItemCode, &l.ShadeCode, &grades,
-		&product, &cost, &version, &status, &l.Reason, &qty, &candidates, &l.ID); err != nil {
+		&product, &cost, &version, &status, &l.Reason, &qty, &candidates, &l.ID,
+		&l.ProductCode); err != nil {
 		return erpintegration.CoverageLine{}, fmt.Errorf("erp coverage scan: %w", err)
 	}
 	k, err := erpintegration.ParseItemKind(kind)

@@ -79,6 +79,7 @@ type CoverageLine struct {
 	Reason       string
 	QtyKg        decimal.Decimal
 	Candidates   []byte
+	ProductCode  string // joined from cost_product_master on list; not persisted
 }
 
 // Validate checks the invariants and column widths of the line.
