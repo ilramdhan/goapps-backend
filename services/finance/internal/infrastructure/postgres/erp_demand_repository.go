@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+	"github.com/rs/zerolog/log"
 	"github.com/shopspring/decimal"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/erpintegration"
@@ -225,4 +226,21 @@ func loadedAtText(t time.Time) string {
 		t = time.Now()
 	}
 	return t.UTC().Format(time.RFC3339Nano)
+}
+
+const erpDemandNamesSQL = `
+	SELECT COALESCE(MAX(ced_item_name), ''), COALESCE(MAX(ced_shade_name), '')
+	  FROM cst_erp_adj_demand
+	 WHERE ced_batch_id = $1
+	   AND upper(trim(ced_item_code)) = upper(trim($2))
+	   AND upper(trim(ced_shade_code)) = upper(trim($3))`
+
+// DemandNames returns the ERP item and shade names snapshotted for a demand
+// line ("" = unknown). Best effort: an error is logged and yields empty names.
+func (r *ErpDemandRepository) DemandNames(ctx context.Context, batchID int64, itemCode, shadeCode string) (itemName, shadeName string) {
+	if err := r.db.QueryRowContext(ctx, erpDemandNamesSQL, batchID, itemCode, shadeCode).Scan(&itemName, &shadeName); err != nil {
+		log.Warn().Err(err).Int64("batch_id", batchID).Msg("erp demand names lookup failed")
+		return "", ""
+	}
+	return itemName, shadeName
 }

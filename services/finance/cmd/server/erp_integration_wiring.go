@@ -112,7 +112,7 @@ func setupErpIntegration(
 		previews:      postgres.NewErpValuationPreviewRepository(db),
 		coverage:      postgres.NewErpCoverageRepository(db),
 		linkErp:       grpcdelivery.NewErpProductLinker(linkHandler, cpmRepo),
-		createProduct: erpapp.NewCreateProductFromDemand(postgres.NewErpCoverageRepository(db), productCreator, productCreator, cptRepo, nil),
+		createProduct: erpapp.NewCreateProductFromDemand(postgres.NewErpCoverageRepository(db), productCreator, productCreator, cptRepo, postgres.NewErpDemandRepository(db)),
 		masterSync:    erpapp.NewMasterSyncTriggerHandler(jobRepo, syncPublisher),
 		stdCost:       postgres.NewErpStdCostRepository(db),
 		oracleCall:    postgres.NewErpOracleCallRepository(db),
