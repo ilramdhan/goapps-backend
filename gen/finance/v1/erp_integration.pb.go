@@ -694,15 +694,23 @@ func (x *ErpBatch) GetFailedReason() string {
 
 // ErpCoverageLine is one demand line with its coverage result.
 type ErpCoverageLine struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CecId         int64                  `protobuf:"varint,1,opt,name=cec_id,json=cecId,proto3" json:"cec_id,omitempty"`
-	ErpItemCode   string                 `protobuf:"bytes,2,opt,name=erp_item_code,json=erpItemCode,proto3" json:"erp_item_code,omitempty"`
-	ProductId     string                 `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	ProductCode   string                 `protobuf:"bytes,4,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"`
-	Qty           string                 `protobuf:"bytes,5,opt,name=qty,proto3" json:"qty,omitempty"`
-	CostUsd       string                 `protobuf:"bytes,6,opt,name=cost_usd,json=costUsd,proto3" json:"cost_usd,omitempty"`
-	Status        ErpCoverageStatus      `protobuf:"varint,7,opt,name=status,proto3,enum=finance.v1.ErpCoverageStatus" json:"status,omitempty"`
-	Message       string                 `protobuf:"bytes,8,opt,name=message,proto3" json:"message,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CecId       int64                  `protobuf:"varint,1,opt,name=cec_id,json=cecId,proto3" json:"cec_id,omitempty"`
+	ErpItemCode string                 `protobuf:"bytes,2,opt,name=erp_item_code,json=erpItemCode,proto3" json:"erp_item_code,omitempty"`
+	ProductId   string                 `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	ProductCode string                 `protobuf:"bytes,4,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"`
+	Qty         string                 `protobuf:"bytes,5,opt,name=qty,proto3" json:"qty,omitempty"`
+	CostUsd     string                 `protobuf:"bytes,6,opt,name=cost_usd,json=costUsd,proto3" json:"cost_usd,omitempty"`
+	Status      ErpCoverageStatus      `protobuf:"varint,7,opt,name=status,proto3,enum=finance.v1.ErpCoverageStatus" json:"status,omitempty"`
+	Message     string                 `protobuf:"bytes,8,opt,name=message,proto3" json:"message,omitempty"`
+	// ERP shade code of the demand combo.
+	ShadeCode string `protobuf:"bytes,9,opt,name=shade_code,json=shadeCode,proto3" json:"shade_code,omitempty"`
+	// Shade display name (from the ADJ demand snapshot).
+	ShadeName string `protobuf:"bytes,10,opt,name=shade_name,json=shadeName,proto3" json:"shade_name,omitempty"`
+	// ERP item display name (from the ADJ demand snapshot).
+	ItemName string `protobuf:"bytes,11,opt,name=item_name,json=itemName,proto3" json:"item_name,omitempty"`
+	// Grade codes of the combo.
+	GradeCodes    []string `protobuf:"bytes,12,rep,name=grade_codes,json=gradeCodes,proto3" json:"grade_codes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -791,6 +799,34 @@ func (x *ErpCoverageLine) GetMessage() string {
 		return x.Message
 	}
 	return ""
+}
+
+func (x *ErpCoverageLine) GetShadeCode() string {
+	if x != nil {
+		return x.ShadeCode
+	}
+	return ""
+}
+
+func (x *ErpCoverageLine) GetShadeName() string {
+	if x != nil {
+		return x.ShadeName
+	}
+	return ""
+}
+
+func (x *ErpCoverageLine) GetItemName() string {
+	if x != nil {
+		return x.ItemName
+	}
+	return ""
+}
+
+func (x *ErpCoverageLine) GetGradeCodes() []string {
+	if x != nil {
+		return x.GradeCodes
+	}
+	return nil
 }
 
 // ErpStdCostRow is one derived standard cost row.
@@ -5834,7 +5870,7 @@ const file_finance_v1_erp_integration_proto_rawDesc = "" +
 	"\bprogress\x18\n" +
 	" \x01(\x05R\bprogress\x12'\n" +
 	"\x0fallowed_actions\x18\v \x03(\tR\x0eallowedActions\x12#\n" +
-	"\rfailed_reason\x18\f \x01(\tR\ffailedReason\"\x8c\x02\n" +
+	"\rfailed_reason\x18\f \x01(\tR\ffailedReason\"\x88\x03\n" +
 	"\x0fErpCoverageLine\x12\x15\n" +
 	"\x06cec_id\x18\x01 \x01(\x03R\x05cecId\x12\"\n" +
 	"\rerp_item_code\x18\x02 \x01(\tR\verpItemCode\x12\x1d\n" +
@@ -5844,7 +5880,15 @@ const file_finance_v1_erp_integration_proto_rawDesc = "" +
 	"\x03qty\x18\x05 \x01(\tR\x03qty\x12\x19\n" +
 	"\bcost_usd\x18\x06 \x01(\tR\acostUsd\x125\n" +
 	"\x06status\x18\a \x01(\x0e2\x1d.finance.v1.ErpCoverageStatusR\x06status\x12\x18\n" +
-	"\amessage\x18\b \x01(\tR\amessage\"\xbb\x03\n" +
+	"\amessage\x18\b \x01(\tR\amessage\x12\x1d\n" +
+	"\n" +
+	"shade_code\x18\t \x01(\tR\tshadeCode\x12\x1d\n" +
+	"\n" +
+	"shade_name\x18\n" +
+	" \x01(\tR\tshadeName\x12\x1b\n" +
+	"\titem_name\x18\v \x01(\tR\bitemName\x12\x1f\n" +
+	"\vgrade_codes\x18\f \x03(\tR\n" +
+	"gradeCodes\"\xbb\x03\n" +
 	"\rErpStdCostRow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\"\n" +
 	"\rerp_item_code\x18\x02 \x01(\tR\verpItemCode\x12\x14\n" +

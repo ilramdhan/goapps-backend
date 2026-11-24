@@ -42,9 +42,15 @@ const erpCoverageListSQL = `
 	SELECT cec_batch_id, cec_item_kind, cec_item_code, cec_shade_code, cec_grade_codes,
 	       cec_product_sys_id, cec_cost_id, cec_cost_version, cec_status,
 	       COALESCE(cec_reason, ''), cec_qty_kg::text, cec_candidates::text, cec_id,
-	       COALESCE(p.cpm_product_code, '')
+	       COALESCE(p.cpm_product_code, ''), COALESCE(d.item_name, ''), COALESCE(d.shade_name, '')
 	  FROM cst_erp_coverage
 	  LEFT JOIN cost_product_master p ON p.cpm_product_sys_id = cec_product_sys_id
+	  LEFT JOIN LATERAL (
+	        SELECT MAX(ced_item_name) AS item_name, MAX(ced_shade_name) AS shade_name
+	          FROM cst_erp_adj_demand
+	         WHERE ced_batch_id = cec_batch_id
+	           AND upper(trim(ced_item_code)) = upper(trim(cec_item_code))
+	           AND upper(trim(ced_shade_code)) = upper(trim(cec_shade_code))) d ON TRUE
 	 WHERE cec_batch_id = $1
 	   AND (cardinality($2::text[]) = 0 OR cec_status = ANY($2::text[]))
 	 ORDER BY cec_item_code, cec_shade_code`
@@ -160,7 +166,7 @@ func scanCoverageLine(s rowScanner) (erpintegration.CoverageLine, error) {
 	)
 	if err := s.Scan(&l.BatchID, &kind, &l.ItemCode, &l.ShadeCode, &grades,
 		&product, &cost, &version, &status, &l.Reason, &qty, &candidates, &l.ID,
-		&l.ProductCode); err != nil {
+		&l.ProductCode, &l.ItemName, &l.ShadeName); err != nil {
 		return erpintegration.CoverageLine{}, fmt.Errorf("erp coverage scan: %w", err)
 	}
 	k, err := erpintegration.ParseItemKind(kind)

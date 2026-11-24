@@ -1917,6 +1917,25 @@
         },
         "message": {
           "type": "string"
+        },
+        "shadeCode": {
+          "type": "string",
+          "description": "ERP shade code of the demand combo."
+        },
+        "shadeName": {
+          "type": "string",
+          "description": "Shade display name (from the ADJ demand snapshot)."
+        },
+        "itemName": {
+          "type": "string",
+          "description": "ERP item display name (from the ADJ demand snapshot)."
+        },
+        "gradeCodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Grade codes of the combo."
         }
       },
       "description": "ErpCoverageLine is one demand line with its coverage result."

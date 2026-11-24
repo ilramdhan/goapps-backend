@@ -80,6 +80,8 @@ type CoverageLine struct {
 	QtyKg        decimal.Decimal
 	Candidates   []byte
 	ProductCode  string // joined from cost_product_master on list; not persisted
+	ItemName     string // joined from cst_erp_adj_demand on list; not persisted
+	ShadeName    string // joined from cst_erp_adj_demand on list; not persisted
 }
 
 // Validate checks the invariants and column widths of the line.
