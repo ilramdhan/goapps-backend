@@ -245,6 +245,7 @@ func (h *ErpIntegrationHandler) ListErpCoverage(ctx context.Context, req *financ
 		r := &financev1.ErpCoverageLine{
 			ErpItemCode: l.ItemCode, Message: l.Reason,
 			ProductCode: l.ProductCode, Qty: l.QtyKg.String(),
+			ShadeCode: l.ShadeCode, ShadeName: l.ShadeName, ItemName: l.ItemName, GradeCodes: l.GradeCodes,
 			Status: financev1.ErpCoverageStatus(erpEnum(financev1.ErpCoverageStatus_value, "ERP_COVERAGE_STATUS_", string(l.Status))),
 		}
 		if l.ProductSysID != nil {
