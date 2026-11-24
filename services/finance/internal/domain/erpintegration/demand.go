@@ -52,6 +52,7 @@ const (
 	maxItemCodeLen  = 50
 	maxItemNameLen  = 500
 	maxGradeCodeLen = 20
+	maxShadeNameLen = 240
 	maxFlexLen      = 20
 	maxSourceLen    = 16
 )
@@ -68,6 +69,7 @@ type DemandLine struct {
 	ItemName      string
 	GradeCode     string
 	ShadeCode     string
+	ShadeName     string
 	ItemCount     int64
 	RateVariants  int64
 	QtyKg         decimal.Decimal
@@ -94,6 +96,7 @@ func NewDemandLineFromErpRow(batchID int64, row ErpDemandRow, loadedAt time.Time
 		ItemName:      strings.TrimSpace(row.ItemName),
 		GradeCode:     strings.TrimSpace(row.GradeCode),
 		ShadeCode:     strings.TrimSpace(row.ShadeCode),
+		ShadeName:     strings.TrimSpace(row.ShadeName),
 		ItemCount:     row.ItemCount,
 		RateVariants:  row.RateVariants,
 		QtyKg:         row.QtyKg,
@@ -154,6 +157,7 @@ func checkDemandWidths(l DemandLine) error {
 		{"item name", l.ItemName, maxItemNameLen},
 		{"grade code", l.GradeCode, maxGradeCodeLen},
 		{"shade code", l.ShadeCode, maxGradeCodeLen},
+		{"shade name", l.ShadeName, maxShadeNameLen},
 		{"goapps batch", l.GoappsBatch, maxFlexLen},
 		{"goapps source", l.GoappsSource, maxSourceLen},
 	}
