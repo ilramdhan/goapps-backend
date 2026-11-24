@@ -151,7 +151,7 @@ func NewErpProductCreator(c *cpmapp.CreateHandler, l *cpmapp.LinkErpItemHandler)
 // CreateProduct creates the product master and returns its sys id.
 func (a *ErpProductCreator) CreateProduct(ctx context.Context, cmd erpapp.NewDemandProduct) (int64, error) {
 	p, err := a.create.Handle(ctx, cpmapp.CreateCommand{
-		ProductTypeID: cmd.ProductTypeID, ProductName: cmd.ProductName, ShadeCode: cmd.ShadeCode, ActorUserID: cmd.ActorUserID,
+		ProductTypeID: cmd.ProductTypeID, ProductName: cmd.ProductName, ShadeCode: cmd.ShadeCode, ShadeName: cmd.ShadeName, ActorUserID: cmd.ActorUserID,
 	})
 	if err != nil {
 		return 0, err

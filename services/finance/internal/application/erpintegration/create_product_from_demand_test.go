@@ -15,9 +15,13 @@ func (c cpdCov) GetByID(context.Context, int64, int64) (domain.CoverageLine, err
 	return c.line, nil
 }
 
-type cpdCreate struct{ created, linked int }
+type cpdCreate struct {
+	created, linked int
+	last            NewDemandProduct
+}
 
-func (c *cpdCreate) CreateProduct(context.Context, NewDemandProduct) (int64, error) {
+func (c *cpdCreate) CreateProduct(_ context.Context, cmd NewDemandProduct) (int64, error) {
+	c.last = cmd
 	c.created++
 	return 77, nil
 }
@@ -60,6 +64,35 @@ func TestCreateProductFromDemand(t *testing.T) {
 			}
 			if tc.wantErr == nil && id != 77 {
 				t.Fatalf("id=%d", id)
+			}
+		})
+	}
+}
+
+type cpdNames struct{ item, shade string }
+
+func (n cpdNames) DemandNames(context.Context, int64, string, string) (string, string) {
+	return n.item, n.shade
+}
+
+func TestCreateProductFromDemand_Names(t *testing.T) {
+	line := domain.CoverageLine{Kind: domain.ItemKindYarn, ItemCode: "poy100", ShadeCode: "SH1", Status: domain.CoverageNoMapping}
+	for _, tc := range []struct {
+		name                string
+		names               cpdNames
+		wantName, wantShade string
+	}{
+		{"found", cpdNames{" Yarn One ", " Shade One "}, "Yarn One", "Shade One"},
+		{"empty falls back to code", cpdNames{}, "POY100", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &cpdCreate{}
+			u := NewCreateProductFromDemand(cpdCov{line}, c, c, cpdTypes{true}, tc.names)
+			if _, err := u.Handle(context.Background(), 1, 2, "u"); err != nil {
+				t.Fatal(err)
+			}
+			if c.last.ProductName != tc.wantName || c.last.ShadeName != tc.wantShade || c.last.ShadeCode != "SH1" {
+				t.Fatalf("got %+v", c.last)
 			}
 		})
 	}
