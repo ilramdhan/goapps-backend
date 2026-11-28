@@ -66,8 +66,12 @@ func (f *approveFakeRepo) GetByID(_ context.Context, _ uuid.UUID) (*mbhead.Entit
 	return f.head, nil
 }
 
-func (f *approveFakeRepo) GetByMBCosting(_ context.Context, _ string) (*mbhead.Entity, error) {
+func (f *approveFakeRepo) GetByOracleSysID(_ context.Context, _ string) (*mbhead.Entity, error) {
 	return nil, mbhead.ErrNotFound
+}
+
+func (f *approveFakeRepo) ListLiveByMBCosting(_ context.Context, _ string) ([]*mbhead.Entity, error) {
+	return nil, nil
 }
 
 func (f *approveFakeRepo) List(_ context.Context, _ mbhead.ListFilter) ([]*mbhead.Entity, int64, error) {
@@ -81,10 +85,6 @@ func (f *approveFakeRepo) UpdateWithCascade(_ context.Context, _ *mbhead.Entity,
 }
 
 func (f *approveFakeRepo) SoftDelete(_ context.Context, _ uuid.UUID, _ string) error { return nil }
-
-func (f *approveFakeRepo) CountByMBCosting(_ context.Context, _ string) (int, error) {
-	return 0, nil
-}
 
 func (f *approveFakeRepo) ExistsByID(_ context.Context, _ uuid.UUID) (bool, error) {
 	return f.head != nil, nil

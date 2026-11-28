@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/rs/zerolog/log"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbhead"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
@@ -95,9 +96,31 @@ func (r *MBHeadRepository) GetByID(ctx context.Context, id uuid.UUID) (*mbhead.E
 	return r.scanOne(r.db.QueryRowContext(ctx, r.selectCols()+` WHERE mbh_id = $1 AND deleted_at IS NULL`, id))
 }
 
-// GetByMBCosting retrieves the oldest live MB Head with this mb_costing (name is not unique).
-func (r *MBHeadRepository) GetByMBCosting(ctx context.Context, mbCosting string) (*mbhead.Entity, error) {
-	return r.scanOne(r.db.QueryRowContext(ctx, r.selectCols()+` WHERE mbh_mb_costing = $1 AND deleted_at IS NULL ORDER BY created_at, mbh_id LIMIT 1`, mbCosting))
+// GetByOracleSysID retrieves the live MB Head with this oracle sys id (UNIQUE).
+func (r *MBHeadRepository) GetByOracleSysID(ctx context.Context, sysID string) (*mbhead.Entity, error) {
+	return r.scanOne(r.db.QueryRowContext(ctx, r.selectCols()+` WHERE mbh_oracle_sys_id = $1 AND deleted_at IS NULL`, sysID))
+}
+
+// ListLiveByMBCosting returns all live MB Heads with this mb_costing (name is not unique).
+func (r *MBHeadRepository) ListLiveByMBCosting(ctx context.Context, mbCosting string) ([]*mbhead.Entity, error) {
+	rows, err := r.db.QueryContext(ctx, r.selectCols()+` WHERE mbh_mb_costing = $1 AND deleted_at IS NULL ORDER BY created_at, mbh_id`, mbCosting)
+	if err != nil {
+		return nil, fmt.Errorf("list live by mb_costing: %w", err)
+	}
+	defer func() {
+		if cErr := rows.Close(); cErr != nil {
+			log.Warn().Err(cErr).Msg("close mb head rows")
+		}
+	}()
+	var out []*mbhead.Entity
+	for rows.Next() {
+		e, sErr := r.scanRow(rows)
+		if sErr != nil {
+			return nil, sErr
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }
 
 // buildMBHeadListWhere renders the WHERE clause and its positional args for List, kept as
@@ -565,18 +588,6 @@ func (r *MBHeadRepository) SoftDelete(ctx context.Context, id uuid.UUID, deleted
 		return mbhead.ErrNotFound
 	}
 	return nil
-}
-
-// CountByMBCosting counts live MB Heads sharing this mb_costing.
-func (r *MBHeadRepository) CountByMBCosting(ctx context.Context, mbCosting string) (int, error) {
-	var n int
-	err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM mst_mb_head WHERE mbh_mb_costing=$1 AND deleted_at IS NULL`, mbCosting,
-	).Scan(&n)
-	if err != nil {
-		return 0, fmt.Errorf("count by mb_costing: %w", err)
-	}
-	return n, nil
 }
 
 // ExistsByID checks if an MB Head with the given UUID exists.

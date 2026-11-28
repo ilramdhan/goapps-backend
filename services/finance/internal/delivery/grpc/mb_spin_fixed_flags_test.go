@@ -146,8 +146,8 @@ func (r *captureRepo) SoftDelete(_ context.Context, _ uuid.UUID, _ string) error
 	return nil
 }
 func (r *captureRepo) ExistsByID(_ context.Context, _ uuid.UUID) (bool, error) { return true, nil }
-func (r *captureRepo) GetByMBCosting(_ context.Context, _ string) (*mbspin.Entity, error) {
-	return nil, nil //nolint:nilnil // test double: "not found" is expressed as nil entity
+func (r *captureRepo) ListLiveByMBCosting(_ context.Context, _ string) ([]*mbspin.Entity, error) {
+	return nil, nil
 }
 
 func (r *captureRepo) GetByOrionItemCode(_ context.Context, _ string) (*mbspin.Entity, error) {

@@ -1,0 +1,44 @@
+                          mbh_mb_costing                           |                  id                  | mbh_shade_code | mbh_shade_name | mbh_fg_product_id | mbh_oracle_sys_id | mbh_is_active | created_at 
+-------------------------------------------------------------------+--------------------------------------+----------------+----------------+-------------------+-------------------+---------------+------------
+ ANTIBACTERIAL MASTERBATCH PES968J                                 | bd24e9ed-9088-44d9-bded-b3193d021542 |                |                |                   | 20200700833       | f             | 2020-07-17
+ ANTIBACTERIAL MASTERBATCH PES968J                                 | 21b51b0b-f4cb-4819-8cb5-13124665f152 | ANTIBACTERICAL | ANTIBACTERICAL |              3862 | 20231003902       | t             | 2026-07-15
+ FULL DULL BLACK TBF88                                             | 39bcc26a-e9c7-43d3-850b-a23ee04ff7a7 |                |                |                   | 20200700832       | f             | 2020-07-17
+ FULL DULL BLACK TBF88                                             | 355a905f-463f-4279-a719-011480248048 | 7491-01        | FD BLACK       |             27265 | 20220903402       | t             | 2026-07-15
+ HIPERSPIN ET MGT-TR-348P IVY GREY 1928 (FETGR 1928, PES-5718E)    | eff48682-1de7-48d8-9a1f-cde00ffeb1d4 |                |                |                   | 20200700795       | f             | 2020-07-17
+ HIPERSPIN ET MGT-TR-348P IVY GREY 1928 (FETGR 1928, PES-5718E)    | c12a6117-f12c-49da-914f-47e7a82765d4 |                |                |                   | 20240604088       | t             | 2026-07-15
+ HIPERSPIN ET MGT-TR-350P ACCORD GREY 1929 (FETGR 1929, PES-5719A) | 6e560245-9f07-4d37-aad9-2f1667fb7467 |                |                |                   | 20200700794       | f             | 2020-07-17
+ HIPERSPIN ET MGT-TR-350P ACCORD GREY 1929 (FETGR 1929, PES-5719A) | c0a6beb7-9432-4b80-b48e-c31fa97945cd | X146T          | ACCORD GREY    |              1122 | 20241004267       | t             | 2026-07-15
+ MGT CLASSIC BL-5279-CS-D-05050-B                                  | 4667b91e-3c0c-450a-8b9f-03850176df5f | Z150T          | CLASSIC BLUE   |               823 | 20260705357       | t             | 2026-08-10
+ MGT CLASSIC BL-5279-CS-D-05050-B                                  | 7c6d6967-e5b8-4154-a709-7b8eff216fe9 | Z150T          | CLASSIC BLUE   |                   | 20260705394       | f             | 2026-09-29
+ MGT LICORICE BK 7852-D-04192-B                                    | 62b25fa4-0cc9-4f48-be9e-8ea62e14dbe9 | 7852-01        | LICORICE BK    |              3625 | 20250604617       | t             | 2025-06-03
+ MGT LICORICE BK 7852-D-04192-B                                    | 63bde93d-a76f-4b70-9dff-c000a3bc2327 | 7852-01        | LICORICE BK    |                   | 20260105086       | f             | 2026-01-27
+ MGT LORIENT BL 5629-D-03616-B                                     | 8fb5e65b-23f4-4838-b64b-db5daa846bdd | 5629-01        | LORIENT BL     |              1136 | 20241004283       | t             | 2024-10-23
+ MGT LORIENT BL 5629-D-03616-B                                     | edd2addd-6e80-4840-bcb9-5102777bbb3a | 5629-01        |                |                   | 20260305180       | f             | 2026-03-14
+ MGT ORINOCO GY 7445-D-02335 B-C                                   | ef0d9bcf-ba8e-465e-870c-837bcf898df5 | 7445-02        | ORINOCO GY     |               636 | 20220203222       | t             | 2022-02-16
+ MGT ORINOCO GY 7445-D-02335 B-C                                   | e64716a1-b300-4c5f-9db8-05567d633ce2 | 7445-02        | ORINOCO GY     |                   | 20260105082       | f             | 2026-01-27
+ MGT PIETRA GY 7879-D-04447-02-B                                   | c1c08b03-8de5-44d2-84ab-7aef6eebbb89 | 73555-01       |                |                   | 20250904906       | f             | 2025-09-10
+ MGT PIETRA GY 7879-D-04447-02-B                                   | 44c4c074-e2b1-4712-ab58-71eb0035a6a1 | 7879-02        | PIETRA GY      |              1347 | 20250904907       | t             | 2025-09-10
+ MGT RANTI CM 2231-D-01957 A-C                                     | c0abb714-071c-4001-a16a-03354ac5df6f | 2231-01        | RANTI CM       |               523 | 20201202843       | t             | 2020-12-11
+ MGT RANTI CM 2231-D-01957 A-C                                     | a836d62d-1d81-4d46-a651-2c4f18cf314a | 2231-01        | RANTI CM       |                   | 20260105068       | f             | 2026-01-20
+ MGT ZETA BL 5541-D-04081-B                                        | f60f7933-3974-4fef-b307-4900bed94490 | 5541-07        | ZETA BL        |              1241 | 20250404523       | t             | 2025-04-21
+ MGT ZETA BL 5541-D-04081-B                                        | 184cce88-db69-4f3f-a711-20e29c8c1684 | 5541-07        | ZETA BL        |                   | 20250904913       | f             | 2025-09-17
+ PRE MB-23 FR5-PBT BASE-54.000 PPM (IKV GERMANY)                   | e4bde4ef-1ae2-4e48-870a-90956414638d |                |                |                   | 20200700817       | f             | 2020-07-17
+ PRE MB-23 FR5-PBT BASE-54.000 PPM (IKV GERMANY)                   | e803a922-6baa-48b4-a600-9b7d52b9376a | Z126S          | FR MGT         |              1561 | 20220803368       | t             | 2026-07-15
+ TEAK BROWN TR-63-B                                                | c91c00a2-bfc3-4a93-a4e9-4c43b3dc0dd9 | Z401T          | TEAK BROWN BR  |              2136 | 20200701340       | t             | 2020-07-18
+ TEAK BROWN TR-63-B                                                | dd5e48c0-a2e5-4590-9573-4fde446d8c46 | Z-401-T        | TEAK BROWN BR  |                   | 20260405263       | f             | 2026-04-30
+(26 rows)
+
+ dup_keys | dup_keys_fg_null 
+----------+------------------
+       12 |               12
+(1 row)
+
+ live | fg_set | shade_set 
+------+--------+-----------
+ 4433 |   1798 |      2592
+(1 row)
+
+ param_code | lookup_master_code | live 
+------------+--------------------+------
+(0 rows)
+

@@ -68,7 +68,11 @@ func (f *fakeWorkerMBHeadRepo) GetByID(_ context.Context, id uuid.UUID) (*mbhead
 	return e, nil
 }
 
-func (f *fakeWorkerMBHeadRepo) GetByMBCosting(_ context.Context, _ string) (*mbheaddomain.Entity, error) {
+func (f *fakeWorkerMBHeadRepo) GetByOracleSysID(_ context.Context, _ string) (*mbheaddomain.Entity, error) {
+	panic("not used by MBBulkTransitionHandler tests")
+}
+
+func (f *fakeWorkerMBHeadRepo) ListLiveByMBCosting(_ context.Context, _ string) ([]*mbheaddomain.Entity, error) {
 	panic("not used by MBBulkTransitionHandler tests")
 }
 
@@ -85,10 +89,6 @@ func (f *fakeWorkerMBHeadRepo) UpdateWithCascade(_ context.Context, _ *mbheaddom
 }
 
 func (f *fakeWorkerMBHeadRepo) SoftDelete(_ context.Context, _ uuid.UUID, _ string) error {
-	panic("not used by MBBulkTransitionHandler tests")
-}
-
-func (f *fakeWorkerMBHeadRepo) CountByMBCosting(_ context.Context, _ string) (int, error) {
 	panic("not used by MBBulkTransitionHandler tests")
 }
 

@@ -343,7 +343,7 @@ func (r *LookupMasterRepository) ListMasterOptionsInCodes(ctx context.Context, m
 	searchClause := ""
 	if trimmed := strings.TrimSpace(search); trimmed != "" {
 		args = append(args, "%"+trimmed+"%")
-		searchClause = fmt.Sprintf(" AND (%s ILIKE $%d OR %s ILIKE $%d)",
+		searchClause = fmt.Sprintf(" AND (%s::text ILIKE $%d OR %s::text ILIKE $%d)",
 			quoteIdent(codeField), len(args), quoteIdent(labelField), len(args))
 	}
 

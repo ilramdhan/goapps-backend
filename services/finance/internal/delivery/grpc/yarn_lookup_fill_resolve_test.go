@@ -23,7 +23,7 @@ type resolveFillFakeRepo struct {
 	byOrionErr    error
 	byOrionCalls  []string
 
-	byMBCostingResult *mbspin.Entity
+	byMBCostingResult []*mbspin.Entity
 	byMBCostingErr    error
 	byMBCostingCalls  []string
 }
@@ -48,7 +48,7 @@ func (r *resolveFillFakeRepo) ExistsByID(_ context.Context, _ uuid.UUID) (bool, 
 	return false, nil
 }
 
-func (r *resolveFillFakeRepo) GetByMBCosting(_ context.Context, code string) (*mbspin.Entity, error) {
+func (r *resolveFillFakeRepo) ListLiveByMBCosting(_ context.Context, code string) ([]*mbspin.Entity, error) {
 	r.byMBCostingCalls = append(r.byMBCostingCalls, code)
 	return r.byMBCostingResult, r.byMBCostingErr
 }
@@ -149,7 +149,7 @@ func TestResolveMBSpinForFill_LegacyKey_BehavesExactlyAsBefore(t *testing.T) {
 		legacySpin := newResolveTestSpin(t, "SPIN-MBCOSTING-HIT")
 		repo := &resolveFillFakeRepo{
 			byOrionErr:        mbspin.ErrNotFound,
-			byMBCostingResult: legacySpin,
+			byMBCostingResult: []*mbspin.Entity{legacySpin},
 		}
 		h := &YarnLookupFillHandler{mbSpinRepo: repo}
 

@@ -47,11 +47,9 @@ func TestMBHead_DuplicateCostingName_AllowedAndDeterministic(t *testing.T) {
 	ins(first, now.Add(-time.Hour), nil)
 	ins(gone, now.Add(-2*time.Hour), now) // soft-deleted: never counted nor returned
 
-	n, err := repo.CountByMBCosting(ctx, name)
+	got, err := repo.ListLiveByMBCosting(ctx, name)
 	require.NoError(t, err)
-	require.Equal(t, 2, n)
-
-	got, err := repo.GetByMBCosting(ctx, name)
-	require.NoError(t, err)
-	require.Equal(t, first, got.ID(), "oldest live head wins")
+	require.Len(t, got, 2, "soft-deleted head is never returned")
+	require.Equal(t, first, got[0].ID(), "ordered by created_at")
+	require.Equal(t, second, got[1].ID())
 }

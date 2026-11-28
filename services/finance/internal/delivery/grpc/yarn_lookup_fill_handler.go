@@ -115,6 +115,9 @@ func fillErrorToBaseResponse(masterCode string, err error) *commonv1.BaseRespons
 	if errors.Is(err, mbhead.ErrMBCostingAmbiguous) {
 		return ConflictResponse("MB Head name is ambiguous: more than one MB head has this name")
 	}
+	if errors.Is(err, mbspin.ErrMBCostingAmbiguous) {
+		return ConflictResponse("MB Spin name is ambiguous: more than one MB spin has this name; select the spin by ID")
+	}
 	var fgErr *lookupsync.FillGroupError
 	if masterCode == lookupsync.MasterMBSpin && errors.As(err, &fgErr) {
 		return ErrorResponse("500", err.Error())

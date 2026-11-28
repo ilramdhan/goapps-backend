@@ -9,6 +9,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbhead"
+	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/parameter"
 )
 
@@ -21,6 +22,9 @@ const (
 	// SkipMBHeadAmbiguous: the stored MB_HEAD key (an MB costing name) matches more than one live head.
 	// MB_HEAD lookup key is still the name; duplicate names are skipped. A UUID key is the upgrade path.
 	SkipMBHeadAmbiguous = "MB_HEAD_AMBIGUOUS"
+	// SkipMBSpinNameAmbiguous: the stored MB_SPIN key fell back to the mb_costing name and
+	// several live spins share it (FG of the product and single-active rule could not pick one).
+	SkipMBSpinNameAmbiguous = "MB_SPIN_NAME_AMBIGUOUS"
 	// SkipChildNotApplicable is not an item skip reason: it names the
 	// per-child case where a fill-group child is not in
 	// cost_product_applicable_param for the product. Such children are ignored
@@ -197,9 +201,9 @@ func (p *Planner) Walk(ctx context.Context, scope Scope, visit func(Item) error)
 
 // fillOutcome is a memoized Resolve result.
 type fillOutcome struct {
-	res       FillResult
-	notFound  bool
-	ambiguous bool
+	res      FillResult
+	notFound bool
+	skip     string // ambiguity skip reason, "" when resolved
 }
 
 // planRun holds the per-call memo and running totals.
@@ -382,6 +386,10 @@ func (r *planRun) resolveRow(ctx context.Context, row TriggerRow) (FillResult, s
 		if row.StoredKey == "" {
 			return FillResult{}, SkipKeyEmpty, nil
 		}
+		if row.LookupMasterCode == MasterMBHead {
+			// the memo key includes the product: the FG-context pick differs per product.
+			return r.resolveKey(WithProductSysID(ctx, row.ProductSysID), row.LookupMasterCode, row.StoredKey, row.TriggerParamCode)
+		}
 		return r.resolveKey(ctx, row.LookupMasterCode, row.StoredKey, row.TriggerParamCode)
 	}
 }
@@ -404,7 +412,8 @@ func (r *planRun) resolveMBSpinRow(ctx context.Context, row TriggerRow) (FillRes
 			return FillResult{}, SkipMBSpinAmbiguous, nil
 		}
 	}
-	return r.resolveKey(ctx, MasterMBSpin, row.StoredKey, row.TriggerParamCode)
+	// product in ctx: a shared mb_costing name may resolve to the spin whose FG is this product.
+	return r.resolveKey(WithProductSysID(ctx, row.ProductSysID), MasterMBSpin, row.StoredKey, row.TriggerParamCode)
 }
 
 // resolveGradeRow tries the stored key as pg_code, then as a legacy grade name.
@@ -428,7 +437,8 @@ func (r *planRun) resolveGradeRow(ctx context.Context, row TriggerRow) (FillResu
 
 // resolveKey calls the Resolver once per (master, key, trigger) per run.
 func (r *planRun) resolveKey(ctx context.Context, master, key, trigger string) (FillResult, string, error) {
-	memoKey := master + "\x00" + key + "\x00" + trigger
+	pid, _ := productSysIDFrom(ctx)
+	memoKey := fmt.Sprintf("%s\x00%s\x00%s\x00%d", master, key, trigger, pid)
 	out, ok := r.fills[memoKey]
 	if !ok {
 		res, err := r.p.resolver.Resolve(ctx, master, key, trigger)
@@ -438,7 +448,9 @@ func (r *planRun) resolveKey(ctx context.Context, master, key, trigger string) (
 		case IsNotFound(err):
 			out = fillOutcome{notFound: true}
 		case errors.Is(err, mbhead.ErrMBCostingAmbiguous):
-			out = fillOutcome{ambiguous: true}
+			out = fillOutcome{skip: SkipMBHeadAmbiguous}
+		case errors.Is(err, mbspin.ErrMBCostingAmbiguous):
+			out = fillOutcome{skip: SkipMBSpinNameAmbiguous}
 		default:
 			return FillResult{}, "", fmt.Errorf("resolve %s %q for %s: %w", master, key, trigger, err)
 		}
@@ -447,8 +459,8 @@ func (r *planRun) resolveKey(ctx context.Context, master, key, trigger string) (
 	if out.notFound {
 		return FillResult{}, SkipKeyNotFound, nil
 	}
-	if out.ambiguous {
-		return FillResult{}, SkipMBHeadAmbiguous, nil
+	if out.skip != "" {
+		return FillResult{}, out.skip, nil
 	}
 	return out.res, "", nil
 }

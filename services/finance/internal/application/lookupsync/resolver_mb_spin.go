@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbhead"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbsource"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 )
@@ -99,17 +100,10 @@ func (r *Resolver) fillFromSuperbaShade(ctx context.Context, selectedKey string)
 }
 
 // ResolveMBSpin resolves selectedKey to an MB Spin entity for the read
-// (lookup-fill) path.
-//
-// If selectedKey itself is a valid UUID, it is tried FIRST via GetByID — this is
-// the permanent mst_mb_spin.mbs_id, e.g. the value carried by the new companion
-// column cpp_value_mb_spin_id (migration 000494). A permanent-ID lookup is
-// unambiguous by construction (primary key), so it takes priority over the
-// legacy ORION-item-code / mb_costing chain, which can be ambiguous for the 177
-// ORION codes shared by more than one spin. If selectedKey is not a UUID, or the
-// UUID does not resolve, this falls through UNCHANGED to the original chain —
-// existing legacy-row behavior (selectedKey = ORION code or mb_costing text) is
-// not altered in any way.
+// (lookup-fill) path: permanent mbs_id (UUID) first, then ORION item code, then the
+// mb_costing name via mbhead.Pick (unique, FG of the product in ctx, single active).
+// A name shared by several spins that the chain cannot narrow returns
+// mbspin.ErrMBCostingAmbiguous; it never picks the oldest.
 func (r *Resolver) ResolveMBSpin(ctx context.Context, selectedKey string) (*mbspin.Entity, error) {
 	if id, parseErr := uuid.Parse(selectedKey); parseErr == nil {
 		if spin, err := r.mbSpinRepo.GetByID(ctx, id); err == nil && spin != nil {
@@ -118,13 +112,41 @@ func (r *Resolver) ResolveMBSpin(ctx context.Context, selectedKey string) (*mbsp
 	}
 
 	// Try ORION item code first (product params use CMBS_ORION_ITEM_CODE as key).
-	spin, err := r.mbSpinRepo.GetByOrionItemCode(ctx, selectedKey)
-	if err != nil {
-		// Fallback to mb_costing lookup (legacy / direct entry).
-		spin, err = r.mbSpinRepo.GetByMBCosting(ctx, selectedKey)
-		if err != nil {
-			return nil, err
-		}
+	if spin, err := r.mbSpinRepo.GetByOrionItemCode(ctx, selectedKey); err == nil {
+		return spin, nil
 	}
-	return spin, nil
+	return r.resolveMBSpinByName(ctx, selectedKey)
+}
+
+// resolveMBSpinByName is the mb_costing (legacy / direct entry) fallback.
+func (r *Resolver) resolveMBSpinByName(ctx context.Context, name string) (*mbspin.Entity, error) {
+	spins, err := r.mbSpinRepo.ListLiveByMBCosting(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	var pc mbhead.PickCtx
+	if id, ok := productSysIDFrom(ctx); ok {
+		pc.FGProductID = &id
+	}
+	cands := make([]mbhead.Cand, len(spins))
+	for i, s := range spins {
+		cands[i] = mbhead.Cand{FGProductID: s.FgProductID(), ShadeCode: deref(s.ShadeCode()), ShadeName: deref(s.ShadeName()), Active: s.IsActive()}
+	}
+	i, err := mbhead.Pick(cands, pc)
+	switch {
+	case errors.Is(err, mbhead.ErrNotFound):
+		return nil, mbspin.ErrNotFound
+	case errors.Is(err, mbhead.ErrMBCostingAmbiguous):
+		return nil, fmt.Errorf("%w: %q matches %d live spins", mbspin.ErrMBCostingAmbiguous, name, len(spins))
+	case err != nil:
+		return nil, err
+	}
+	return spins[i], nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

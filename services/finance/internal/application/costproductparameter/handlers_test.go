@@ -201,8 +201,8 @@ func (f *fakeMBSpinRepo) ExistsByID(_ context.Context, id uuid.UUID) (bool, erro
 	return f.existsByID[id.String()], nil
 }
 
-func (f *fakeMBSpinRepo) GetByMBCosting(_ context.Context, _ string) (*mbspin.Entity, error) {
-	return nil, mbspin.ErrNotFound
+func (f *fakeMBSpinRepo) ListLiveByMBCosting(_ context.Context, _ string) ([]*mbspin.Entity, error) {
+	return nil, nil
 }
 
 func (f *fakeMBSpinRepo) GetByOrionItemCode(_ context.Context, _ string) (*mbspin.Entity, error) {

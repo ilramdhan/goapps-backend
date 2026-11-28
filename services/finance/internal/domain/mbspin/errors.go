@@ -7,6 +7,9 @@ import "errors"
 var (
 	// ErrNotFound is returned when an MB spin record is not found.
 	ErrNotFound = errors.New("mb spin not found")
+	// ErrMBCostingAmbiguous is returned when an mb_costing name matches several live spins
+	// and the unique/FG/active chain cannot pick one.
+	ErrMBCostingAmbiguous = errors.New("mb spin mb_costing name is ambiguous")
 	// ErrAlreadyExists is returned when the oracle_sys_id already exists.
 	ErrAlreadyExists = errors.New("mb spin oracle_sys_id already exists")
 	// ErrInvalidHeadID is returned when headID is nil UUID.

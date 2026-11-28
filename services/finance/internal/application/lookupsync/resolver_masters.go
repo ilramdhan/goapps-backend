@@ -118,15 +118,14 @@ func (r *Resolver) fillFromProductGrade(ctx context.Context, pgCode, triggerPara
 	}, nil
 }
 
-// fillFromMBHead: the MB_HEAD lookup key is still the name; duplicate names are skipped
-// (SkipMBHeadAmbiguous). A UUID key is the upgrade path.
-func (r *Resolver) fillFromMBHead(ctx context.Context, mbCosting, triggerParamCode string) (FillResult, error) {
-	if n, cErr := r.mbHeadRepo.CountByMBCosting(ctx, mbCosting); cErr != nil {
-		return FillResult{}, cErr
-	} else if n > 1 {
-		return FillResult{}, fmt.Errorf("%w: %q matches %d heads", mbhead.ErrMBCostingAmbiguous, mbCosting, n)
+// fillFromMBHead resolves the key via mbhead.ResolveHead (UUID, oracle sys id, then name:
+// FG of the product in ctx, active rule). Ambiguous names return ErrMBCostingAmbiguous.
+func (r *Resolver) fillFromMBHead(ctx context.Context, key, triggerParamCode string) (FillResult, error) {
+	var pc mbhead.PickCtx
+	if id, ok := productSysIDFrom(ctx); ok {
+		pc.FGProductID = &id
 	}
-	mbh, err := r.mbHeadRepo.GetByMBCosting(ctx, mbCosting)
+	mbh, err := mbhead.ResolveHead(ctx, r.mbHeadRepo, key, pc)
 	if err != nil {
 		return FillResult{}, err
 	}

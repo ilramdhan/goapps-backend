@@ -16,9 +16,12 @@ type Repository interface {
 	// GetByID retrieves an MB Head by its UUID primary key.
 	GetByID(ctx context.Context, id uuid.UUID) (*Entity, error)
 
-	// GetByMBCosting retrieves the OLDEST live MB Head with this mb_costing (deterministic:
-	// ORDER BY created_at, mbh_id). The name is NOT unique; use CountByMBCosting to detect ambiguity.
-	GetByMBCosting(ctx context.Context, mbCosting string) (*Entity, error)
+	// GetByOracleSysID retrieves the live MB Head with this (UNIQUE) mbh_oracle_sys_id.
+	GetByOracleSysID(ctx context.Context, sysID string) (*Entity, error)
+
+	// ListLiveByMBCosting returns every live MB Head with this mb_costing (name is NOT unique),
+	// ordered by created_at, mbh_id. Callers pick one with PickUnique / ResolveHead; never take [0].
+	ListLiveByMBCosting(ctx context.Context, mbCosting string) ([]*Entity, error)
 
 	// List retrieves MB Heads with filtering and pagination.
 	List(ctx context.Context, filter ListFilter) ([]*Entity, int64, error)
@@ -37,9 +40,6 @@ type Repository interface {
 
 	// SoftDelete marks an MB Head as deleted.
 	SoftDelete(ctx context.Context, id uuid.UUID, deletedBy string) error
-
-	// CountByMBCosting counts live MB Heads sharing this mb_costing (names may repeat).
-	CountByMBCosting(ctx context.Context, mbCosting string) (int, error)
 
 	// ExistsByID checks if an MB Head with the given UUID exists.
 	ExistsByID(ctx context.Context, id uuid.UUID) (bool, error)

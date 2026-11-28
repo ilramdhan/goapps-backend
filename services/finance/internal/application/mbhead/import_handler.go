@@ -4,6 +4,7 @@ package mbhead
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -170,7 +171,7 @@ func (h *ImportHandler) processRow(ctx context.Context, row []string, rowNum int
 		return
 	}
 
-	n, err := h.repo.CountByMBCosting(ctx, data.mbCosting)
+	heads, err := h.repo.ListLiveByMBCosting(ctx, data.mbCosting)
 	if err != nil {
 		result.FailedCount++
 		result.Errors = append(result.Errors, ImportError{
@@ -181,23 +182,48 @@ func (h *ImportHandler) processRow(ctx context.Context, row []string, rowNum int
 		return
 	}
 
-	if n > 1 {
-		// Names are not unique: never update/skip an arbitrary head.
+	// Names are not unique: match by name + shade code + shade name, else the single active head.
+	cands := make([]mbhead.Cand, len(heads))
+	for i, e := range heads {
+		cands[i] = mbhead.Cand{FGProductID: e.FgProductID(), ShadeCode: e.ShadeCode(), ShadeName: e.ShadeName(), Active: e.IsActive()}
+	}
+	// ponytail: with a shade on the row and >1 same-name heads, require exactly one exact shade
+	// match; falling back to the active head would overwrite its shade (see review MED-1).
+	if len(cands) > 1 && (strings.TrimSpace(data.shadeCode) != "" || strings.TrimSpace(data.shadeName) != "") {
+		if n := countShadeMatches(cands, data.shadeCode, data.shadeName); n != 1 {
+			result.FailedCount++
+			result.Errors = append(result.Errors, ImportError{
+				RowNumber: rowNum,
+				Field:     "shade",
+				Message:   fmt.Sprintf("MB costing name matches %d heads and %d have shade code/name %q/%q; create the variant in the UI or fix the shade", len(heads), n, data.shadeCode, data.shadeName),
+			})
+			return
+		}
+	}
+	idx, pickErr := mbhead.Pick(cands, mbhead.PickCtx{ShadeCode: data.shadeCode, ShadeName: data.shadeName})
+	switch {
+	case errors.Is(pickErr, mbhead.ErrNotFound):
+		h.createMBHead(ctx, data, denier, filament, dozing, isBoughtout, rowNum, cmd.CreatedBy, result)
+	case pickErr != nil:
 		result.FailedCount++
 		result.Errors = append(result.Errors, ImportError{
 			RowNumber: rowNum,
 			Field:     "mb_costing",
-			Message:   fmt.Sprintf("MB costing name matches %d heads; update it in the UI instead", n),
+			Message:   fmt.Sprintf("MB costing name matches %d heads and shade code/name do not single one out (or 0 or >1 are active); update it in the UI instead", len(heads)),
 		})
-		return
+	default:
+		h.handleDuplicate(ctx, heads[idx], data, denier, filament, dozing, isBoughtout, rowNum, cmd, result)
 	}
+}
 
-	if n == 1 {
-		h.handleDuplicate(ctx, data, denier, filament, dozing, isBoughtout, rowNum, cmd, result)
-		return
+func countShadeMatches(cands []mbhead.Cand, code, name string) int {
+	n := 0
+	for _, c := range cands {
+		if strings.EqualFold(strings.TrimSpace(c.ShadeCode), strings.TrimSpace(code)) && strings.EqualFold(strings.TrimSpace(c.ShadeName), strings.TrimSpace(name)) {
+			n++
+		}
 	}
-
-	h.createMBHead(ctx, data, denier, filament, dozing, isBoughtout, rowNum, cmd.CreatedBy, result)
+	return n
 }
 
 // parseMBHeadNumericFields parses the optional numeric/boolean fields from a row.
@@ -235,14 +261,14 @@ func parseMBHeadNumericFields(data mbHeadRowData) (denier *float64, filament *in
 
 // handleDuplicate handles a duplicate mb_costing based on the specified action.
 func (h *ImportHandler) handleDuplicate(
-	ctx context.Context, data mbHeadRowData, denier *float64, filament *int, dozing *float64,
+	ctx context.Context, existing *mbhead.Entity, data mbHeadRowData, denier *float64, filament *int, dozing *float64,
 	isBoughtout bool, rowNum int32, cmd ImportCommand, result *ImportResult,
 ) {
 	switch cmd.DuplicateAction {
 	case "skip":
 		result.SkippedCount++
 	case "update":
-		h.updateExisting(ctx, data, denier, filament, dozing, isBoughtout, rowNum, cmd.CreatedBy, result)
+		h.updateExisting(ctx, existing, data, denier, filament, dozing, isBoughtout, rowNum, cmd.CreatedBy, result)
 	case "error":
 		result.FailedCount++
 		result.Errors = append(result.Errors, ImportError{
@@ -257,20 +283,9 @@ func (h *ImportHandler) handleDuplicate(
 
 // updateExisting updates an existing MB Head.
 func (h *ImportHandler) updateExisting(
-	ctx context.Context, data mbHeadRowData, denier *float64, filament *int, dozing *float64,
+	ctx context.Context, existing *mbhead.Entity, data mbHeadRowData, denier *float64, filament *int, dozing *float64,
 	isBoughtout bool, rowNum int32, updatedBy string, result *ImportResult,
 ) {
-	existing, err := h.repo.GetByMBCosting(ctx, data.mbCosting)
-	if err != nil {
-		result.FailedCount++
-		result.Errors = append(result.Errors, ImportError{
-			RowNumber: rowNum,
-			Field:     "mb_costing",
-			Message:   fmt.Sprintf("failed to get existing: %v", err),
-		})
-		return
-	}
-
 	update := mbhead.UpdateInput{
 		MgtName:      strPtrOrNil(data.mgtName),
 		DevCode:      &data.devCode,

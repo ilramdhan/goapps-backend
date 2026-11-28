@@ -37,8 +37,12 @@ func (f *fakeFrozenMBHeadRepo) GetByID(_ context.Context, _ uuid.UUID) (*mbhead.
 	return f.stored, nil
 }
 
-func (f *fakeFrozenMBHeadRepo) GetByMBCosting(_ context.Context, _ string) (*mbhead.Entity, error) {
+func (f *fakeFrozenMBHeadRepo) GetByOracleSysID(_ context.Context, _ string) (*mbhead.Entity, error) {
 	return nil, mbhead.ErrNotFound
+}
+
+func (f *fakeFrozenMBHeadRepo) ListLiveByMBCosting(_ context.Context, _ string) ([]*mbhead.Entity, error) {
+	return nil, nil
 }
 
 func (f *fakeFrozenMBHeadRepo) List(_ context.Context, _ mbhead.ListFilter) ([]*mbhead.Entity, int64, error) {
@@ -56,10 +60,6 @@ func (f *fakeFrozenMBHeadRepo) UpdateWithCascade(ctx context.Context, e *mbhead.
 }
 
 func (f *fakeFrozenMBHeadRepo) SoftDelete(_ context.Context, _ uuid.UUID, _ string) error { return nil }
-
-func (f *fakeFrozenMBHeadRepo) CountByMBCosting(_ context.Context, _ string) (int, error) {
-	return 0, nil
-}
 
 func (f *fakeFrozenMBHeadRepo) ExistsByID(_ context.Context, _ uuid.UUID) (bool, error) {
 	return f.stored != nil, nil

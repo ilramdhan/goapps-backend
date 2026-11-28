@@ -32,12 +32,20 @@ func (m *MockRepository) GetByID(ctx context.Context, id uuid.UUID) (*mbheaddoma
 	return args.Get(0).(*mbheaddomain.Entity), args.Error(1)
 }
 
-func (m *MockRepository) GetByMBCosting(ctx context.Context, mbCosting string) (*mbheaddomain.Entity, error) {
-	args := m.Called(ctx, mbCosting)
+func (m *MockRepository) GetByOracleSysID(ctx context.Context, sysID string) (*mbheaddomain.Entity, error) {
+	args := m.Called(ctx, sysID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*mbheaddomain.Entity), args.Error(1)
+}
+
+func (m *MockRepository) ListLiveByMBCosting(ctx context.Context, mbCosting string) ([]*mbheaddomain.Entity, error) {
+	args := m.Called(ctx, mbCosting)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*mbheaddomain.Entity), args.Error(1)
 }
 
 func (m *MockRepository) List(ctx context.Context, filter mbheaddomain.ListFilter) ([]*mbheaddomain.Entity, int64, error) {
@@ -61,11 +69,6 @@ func (m *MockRepository) UpdateWithCascade(ctx context.Context, entity *mbheaddo
 func (m *MockRepository) SoftDelete(ctx context.Context, id uuid.UUID, deletedBy string) error {
 	args := m.Called(ctx, id, deletedBy)
 	return args.Error(0)
-}
-
-func (m *MockRepository) CountByMBCosting(ctx context.Context, mbCosting string) (int, error) {
-	args := m.Called(ctx, mbCosting)
-	return args.Int(0), args.Error(1)
 }
 
 func (m *MockRepository) ExistsByID(ctx context.Context, id uuid.UUID) (bool, error) {

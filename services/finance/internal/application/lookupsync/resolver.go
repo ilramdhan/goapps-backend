@@ -58,6 +58,19 @@ func IsNotFound(err error) bool {
 		errors.Is(err, boxbobbincost.ErrNotFound)
 }
 
+type productCtxKey struct{}
+
+// WithProductSysID tells the Resolver which product is being filled, so a MB head name
+// shared by several heads resolves to the head whose FG is that product.
+func WithProductSysID(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, productCtxKey{}, id)
+}
+
+func productSysIDFrom(ctx context.Context) (int64, bool) {
+	id, ok := ctx.Value(productCtxKey{}).(int64)
+	return id, ok && id != 0
+}
+
 // FillResult is the outcome of resolving one master record for one trigger
 // parameter: child param_code → value, plus the label and message the
 // interactive fill shows.

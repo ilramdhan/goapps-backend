@@ -52,12 +52,12 @@ func (m *MockRepository) ExistsByID(ctx context.Context, id uuid.UUID) (bool, er
 	return args.Bool(0), args.Error(1)
 }
 
-func (m *MockRepository) GetByMBCosting(ctx context.Context, code string) (*mbspindomain.Entity, error) {
+func (m *MockRepository) ListLiveByMBCosting(ctx context.Context, code string) ([]*mbspindomain.Entity, error) {
 	args := m.Called(ctx, code)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*mbspindomain.Entity), args.Error(1)
+	return args.Get(0).([]*mbspindomain.Entity), args.Error(1)
 }
 
 func (m *MockRepository) GetByOrionItemCode(ctx context.Context, code string) (*mbspindomain.Entity, error) {
