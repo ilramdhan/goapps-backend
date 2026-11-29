@@ -295,3 +295,37 @@ func (s *MBSpinLookupDeterminismSuite) TestResolveUniqueByOrionItemCode_SoftDele
 	require.True(s.T(), ok, "soft-deleted duplicate must not make this ambiguous")
 	require.Equal(s.T(), live, id)
 }
+
+// List search must match mbs_shade_code and mbs_shade_name (case-insensitive, partial),
+// and total must equal the returned count.
+func (s *MBSpinLookupDeterminismSuite) TestList_Search_MatchesShadeCodeAndShadeName() {
+	byCode, byName := uuid.New(), uuid.New()
+	s.insertSpin(byCode, mbSpinFixturePrefix+"SHADE-A", nil, baseTime(), true)
+	s.insertSpin(byName, mbSpinFixturePrefix+"SHADE-B", nil, baseTime(), true)
+	_, err := s.db.ExecContext(s.ctx,
+		`UPDATE mst_mb_spin SET mbs_shade_code = 'SHC-QQ77' WHERE mbs_id = $1`, byCode)
+	require.NoError(s.T(), err)
+	_, err = s.db.ExecContext(s.ctx,
+		`UPDATE mst_mb_spin SET mbs_shade_name = 'Navy QQ88 Blue' WHERE mbs_id = $1`, byName)
+	require.NoError(s.T(), err)
+
+	list := func(search string) ([]*mbspin.Entity, int64) {
+		got, total, lerr := s.repo.List(s.ctx, mbspin.ListFilter{Search: search, Page: 1, PageSize: 50})
+		require.NoError(s.T(), lerr)
+		return got, total
+	}
+
+	got, total := list("qq77") // code only, lower-case partial
+	require.Len(s.T(), got, 1)
+	require.Equal(s.T(), int64(1), total)
+	require.Equal(s.T(), byCode, got[0].ID())
+
+	got, total = list("Qq88") // name only
+	require.Len(s.T(), got, 1)
+	require.Equal(s.T(), int64(1), total)
+	require.Equal(s.T(), byName, got[0].ID())
+
+	got, total = list("NOPE-ZZ99-NOMATCH")
+	require.Empty(s.T(), got)
+	require.Equal(s.T(), int64(0), total)
+}

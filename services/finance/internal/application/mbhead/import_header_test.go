@@ -199,3 +199,17 @@ func TestImportHandler_EmptySheetDoesNotPanic(t *testing.T) {
 		t.Fatal("an empty sheet must be rejected, not silently accepted")
 	}
 }
+
+// Both the legacy 15-column export and the new 17-column export are rejected
+// with the same export-specific message (import behaviour is unchanged).
+func TestValidateMBHeadImportHeader_LegacyAndNewExportBothRejectedAsExport(t *testing.T) {
+	t.Parallel()
+
+	legacy := copyHeaders(mbHeadExportHeaders[:15])
+	for name, hdr := range map[string][]string{"legacy15": legacy, "new17": copyHeaders(mbHeadExportHeaders)} {
+		err := validateMBHeadImportHeader([][]string{hdr})
+		if err == nil || !strings.Contains(err.Error(), "EXPORTED") {
+			t.Errorf("%s: want export-specific rejection, got %v", name, err)
+		}
+	}
+}

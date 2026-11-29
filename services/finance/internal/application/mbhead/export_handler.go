@@ -76,6 +76,7 @@ var mbHeadExportHeaders = []string{
 	"No", "MB Costing", "Mgt Name", "Dev Code", "Shade Code", "Shade Name",
 	"Cross Section", "Lusture Code", "Denier", "Filament", "Dozing",
 	"Is Bought Out", "Active", "Created At", "Created By",
+	"CMB Code", "VS Number",
 }
 
 // setupExcelSheet creates and configures the export sheet.
@@ -159,6 +160,8 @@ func writeMBHeadRow(writer *excelWriter, row int, idx int, e *mbhead.Entity) {
 	writer.setCellValue(fmt.Sprintf("M%d", row), e.IsActive())
 	writer.setCellValue(fmt.Sprintf("N%d", row), e.CreatedAt().Format("2006-01-02 15:04:05"))
 	writer.setCellValue(fmt.Sprintf("O%d", row), e.CreatedBy())
+	writer.setCellValue(fmt.Sprintf("P%d", row), optStr(e.OrionItemCode()))
+	writer.setCellValue(fmt.Sprintf("Q%d", row), optStr(e.VSNumber()))
 }
 
 // Handle executes the export MB Heads query.

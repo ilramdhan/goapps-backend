@@ -167,3 +167,35 @@ func TestExportHandler_Handle_ForwardsIsActiveAlongsideIncludeRejected(t *testin
 	}
 	repo.AssertExpectations(t)
 }
+
+// TestExportHandler_Handle_AppendsCMBCodeAndVSNumberColumns pins the 17-column layout:
+// the original 15 columns are untouched and CMB Code / VS Number are appended (P, Q).
+func TestExportHandler_Handle_AppendsCMBCodeAndVSNumberColumns(t *testing.T) {
+	repo := new(MockRepository)
+	repo.On("ListAll", mock.Anything, mock.Anything).Return([]*mbheaddomain.Entity{
+		newExportTestHead("MB-1", mbheaddomain.StatusValidated),
+	}, nil)
+
+	result, err := mbhead.NewExportHandler(repo).Handle(context.Background(), mbhead.ExportQuery{})
+	if err != nil {
+		t.Fatalf("Handle: %v", err)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(result.FileContent))
+	if err != nil {
+		t.Fatalf("open workbook: %v", err)
+	}
+	defer func() { _ = f.Close() }()
+	if got, _ := f.GetCellValue("MB Heads", "O1"); got != "Created By" {
+		t.Errorf("O1 = %q, want Created By", got)
+	}
+	if got, _ := f.GetCellValue("MB Heads", "P1"); got != "CMB Code" {
+		t.Errorf("P1 = %q, want CMB Code", got)
+	}
+	if got, _ := f.GetCellValue("MB Heads", "Q1"); got != "VS Number" {
+		t.Errorf("Q1 = %q, want VS Number", got)
+	}
+	// nil CMB Code / VS Number render as empty cells
+	if got, _ := f.GetCellValue("MB Heads", "P2"); got != "" {
+		t.Errorf("P2 = %q, want empty", got)
+	}
+}

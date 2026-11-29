@@ -400,6 +400,7 @@ func TestLegacyExportHeadersArePinned(t *testing.T) {
 		"No", "MB Costing", "Mgt Name", "Dev Code", "Shade Code", "Shade Name",
 		"Cross Section", "Lusture Code", "Denier", "Filament", "Dozing",
 		"Is Bought Out", "Active", "Created At", "Created By",
+		"CMB Code", "VS Number",
 	}
 
 	if len(mbHeadExportHeaders) != len(want) {

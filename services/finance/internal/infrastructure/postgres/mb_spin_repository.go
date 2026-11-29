@@ -115,7 +115,7 @@ func (r *MBSpinRepository) List(ctx context.Context, filter mbspin.ListFilter) (
 		idx++
 	}
 	if filter.Search != "" {
-		base += fmt.Sprintf(` AND (mbs_mgt_name ILIKE $%d OR mbs_mb_costing ILIKE $%d OR mbs_orion_item_code ILIKE $%d)`, idx, idx, idx)
+		base += fmt.Sprintf(` AND (mbs_mgt_name ILIKE $%d OR mbs_mb_costing ILIKE $%d OR mbs_orion_item_code ILIKE $%d OR mbs_shade_code ILIKE $%d OR mbs_shade_name ILIKE $%d)`, idx, idx, idx, idx, idx)
 		args = append(args, "%"+filter.Search+"%")
 		idx++
 	}
