@@ -22,6 +22,13 @@ mb-comparison-fill revert --results out/mb-comparison-fill-apply-result-*.csv --
 CSV mapping (0 = Excel row): 3 item, 5 shade, 7 MB_SP_CODE (empty -> orion code via SYSID col 16, else unset), 8 MB_SP_DYE, 9 MB_SP_DENIER,
 10 MB_SP_FILAMENT, 11 MB_SP_CC, 12 MB_SP_DOZING, 13 CONV_FACTOR_ACTUAL, 15 RP_DOZING_ACTUAL, 16 SYSID.
 
+Optional column `PRODUCT_SYS_ID` (found by header name, any position): a row with a positive value is matched to that ACTIVE
+product instead of the item + shade key, so several products per item+shade (and shades that collapse to one key, e.g.
+`X121T` / `X 121T`) can each get their own values. Blank = key matching as before; a non-integer = `excel_malformed`.
+`multiple_products` / `duplicate_excel_key` do not apply to pinned rows; instead:
+`REPORT product_sysid_not_found` (unknown or inactive), `REPORT product_sysid_item_mismatch` (item code differs; shade is not
+checked), `REVIEW duplicate_product_sysid` (same sysid on several rows). If a row changes `MB_SP_CODE`, run `relink` afterwards.
+
 ## spin-ldr mode (mb-comparison p2 item 2: spin LDR = Excel col 68)
 
 Sets `mst_mb_spin` LDR to `round(sp68_min, 4)` (never `calc`), locked ACTUAL, adjustment cleared, through the domain

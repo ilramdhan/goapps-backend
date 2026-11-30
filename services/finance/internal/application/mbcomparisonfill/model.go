@@ -57,13 +57,15 @@ const MigrationMarker618 = "migration_000618"
 
 // ExcelRow is one data row of dozing.csv (Excel row, columns 63-71).
 type ExcelRow struct {
-	Row       int
-	ItemCode  string
-	Shade     string
-	SysID     string
-	Cells     map[string]string // param code -> raw cell ("" = empty)
-	HasNA     bool              // any used cell is #N/A
-	Malformed string            // reason, e.g. non-numeric cell
+	Row      int
+	ItemCode string
+	Shade    string
+	SysID    string
+	// ProductSysID is the optional PRODUCT_SYS_ID column (0 = match by item + shade key).
+	ProductSysID int64
+	Cells        map[string]string // param code -> raw cell ("" = empty)
+	HasNA        bool              // any used cell is #N/A
+	Malformed    string            // reason, e.g. non-numeric cell
 }
 
 // Product is the DB snapshot of one active cost product.

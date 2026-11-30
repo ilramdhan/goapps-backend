@@ -221,3 +221,94 @@ func TestResultCSVRoundTrip(t *testing.T) {
 	require.Len(t, out, 1)
 	assert.Equal(t, in, out[0])
 }
+
+func TestBuildPlanProductSysID(t *testing.T) {
+	prod := func(id int64, item, shade string) Product {
+		return Product{SysID: id, ItemCode: item, Shade: shade, Values: map[string]string{}, HasCAPP: allCAPP()}
+	}
+	pin := func(row int, item, shade string, sys int64, doz string) ExcelRow {
+		return ExcelRow{Row: row, ItemCode: item, Shade: shade, ProductSysID: sys, Cells: map[string]string{"MB_SP_DOZING": doz}}
+	}
+	type want struct {
+		decision Decision
+		reason   string
+		product  int64
+		doz      string
+	}
+	cases := []struct {
+		name  string
+		rows  []ExcelRow
+		prods []Product
+		want  []want
+	}{
+		{"fan-out same item+shade", []ExcelRow{pin(3, "P", "S", 10, "1.1"), pin(4, "P", "S", 11, "1.2")},
+			[]Product{prod(10, "P", "S"), prod(11, "P", "S")},
+			[]want{{DecisionApply, "changed:MB_SP_DOZING", 10, "1.1"}, {DecisionApply, "changed:MB_SP_DOZING", 11, "1.2"}}},
+		{"collapsing shades X121T vs X 121T", []ExcelRow{pin(3, "POY0000116", "X121T", 1545, "1.21"), pin(4, "POY0000116", "X 121T", 1548, "1.13")},
+			[]Product{prod(1545, "POY0000116", "X121T"), prod(1548, "POY0000116", "X 121T")},
+			[]want{{DecisionApply, "", 1545, "1.21"}, {DecisionApply, "", 1548, "1.13"}}},
+		{"unknown or inactive sysid", []ExcelRow{pin(3, "P", "S", 99, "1")}, []Product{prod(10, "P", "S")},
+			[]want{{DecisionReport, ReasonProductSysIDNotFound, 0, ""}}},
+		{"item mismatch", []ExcelRow{pin(3, "Q", "S", 10, "1")}, []Product{prod(10, "P", "S")},
+			[]want{{DecisionReport, ReasonProductSysIDItemMismatch, 0, ""}}},
+		{"duplicate sysid", []ExcelRow{pin(3, "P", "S", 10, "1"), pin(4, "P", "T", 10, "2")}, []Product{prod(10, "P", "S")},
+			[]want{{DecisionReview, ReasonDuplicateProductSysID, 0, ""}, {DecisionReview, ReasonDuplicateProductSysID, 0, ""}}},
+		{"mixed file: unpinned rows keep key rules", []ExcelRow{pin(3, "P", "S", 10, "1"), pin(4, "P", "S", 0, "2"), pin(5, "R", "S", 0, "3")},
+			[]Product{prod(10, "P", "S"), prod(11, "P", "S"), prod(20, "R", "S")},
+			[]want{{DecisionApply, "", 10, "1"}, {DecisionReview, "multiple_products(2)", 0, ""}, {DecisionApply, "", 20, "3"}}},
+		{"malformed pinned row", []ExcelRow{{Row: 3, ItemCode: "P", Shade: "S", Malformed: "PRODUCT_SYS_ID=x", Cells: map[string]string{}}},
+			[]Product{prod(10, "P", "S")}, []want{{DecisionReport, "excel_malformed: PRODUCT_SYS_ID=x", 0, ""}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			products := map[string][]Product{}
+			for _, p := range c.prods {
+				k := ProductKey(p.ItemCode, p.Shade)
+				products[k] = append(products[k], p)
+			}
+			plan := BuildPlan(c.rows, products, nil)
+			require.Len(t, plan.Rows, len(c.want))
+			for i, w := range c.want {
+				got := plan.Rows[i]
+				assert.Equal(t, w.decision, got.Decision, "row %d", i)
+				if w.reason != "" {
+					assert.Equal(t, w.reason, got.Reason, "row %d", i)
+				}
+				assert.Equal(t, w.product, got.ProductID, "row %d", i)
+				if w.doz != "" {
+					assert.Equal(t, w.doz, got.After["MB_SP_DOZING"], "row %d", i)
+				}
+			}
+		})
+	}
+}
+
+func TestParseExcelProductSysID(t *testing.T) {
+	head := make([]string, minCols+2)
+	head[minCols+1] = "PRODUCT_SYS_ID"
+	line := func(n, sys string) string {
+		rec := make([]string, minCols+2)
+		rec[0], rec[colItem], rec[colShade], rec[colSPDoz], rec[minCols+1] = n, "P", "S", "1", sys
+		return strings.Join(rec, ",")
+	}
+	f := filepath.Join(t.TempDir(), "x.csv")
+	body := strings.Join([]string{strings.Join(head, ","), line("3", "1545"), line("4", ""), line("5", "x1"), line("6", "-2")}, "\n")
+	require.NoError(t, os.WriteFile(f, []byte(body), 0o600))
+	rows, err := ParseExcel(f)
+	require.NoError(t, err)
+	require.Len(t, rows, 4)
+	assert.Equal(t, int64(1545), rows[0].ProductSysID)
+	assert.Empty(t, rows[0].Malformed)
+	assert.Equal(t, int64(0), rows[1].ProductSysID)
+	assert.Empty(t, rows[1].Malformed)
+	assert.Equal(t, "PRODUCT_SYS_ID=x1", rows[2].Malformed)
+	assert.NotEmpty(t, rows[3].Malformed)
+
+	// no PRODUCT_SYS_ID header -> column ignored (Finance check columns 17+ unaffected)
+	head[minCols+1] = "CHECK"
+	require.NoError(t, os.WriteFile(f, []byte(strings.Join([]string{strings.Join(head, ","), line("3", "1545")}, "\n")), 0o600))
+	rows, err = ParseExcel(f)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, int64(0), rows[0].ProductSysID)
+}

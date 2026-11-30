@@ -53,6 +53,14 @@ func ParseExcel(path string) ([]ExcelRow, error) {
 	if err != nil {
 		return nil, err
 	}
+	sysCol := -1 // optional PRODUCT_SYS_ID column, found by header name
+	if len(recs) > 0 {
+		for i, h := range recs[0] {
+			if strings.TrimSpace(h) == colProductSysIDHeader {
+				sysCol = i
+			}
+		}
+	}
 	out := make([]ExcelRow, 0, len(recs))
 	for i, rec := range recs {
 		if i == 0 || len(rec) < minCols {
@@ -62,9 +70,30 @@ func ParseExcel(path string) ([]ExcelRow, error) {
 		if err != nil {
 			continue
 		}
-		out = append(out, ParseRow(n, rec))
+		r := ParseRow(n, rec)
+		if sysCol >= 0 && sysCol < len(rec) {
+			parseProductSysID(&r, rec[sysCol])
+		}
+		out = append(out, r)
 	}
 	return out, nil
+}
+
+// colProductSysIDHeader names the optional column that pins a row to one cost product.
+const colProductSysIDHeader = "PRODUCT_SYS_ID"
+
+// parseProductSysID sets ProductSysID from a cell; blank = 0, anything but a positive integer is Malformed.
+func parseProductSysID(r *ExcelRow, raw string) {
+	c := strings.TrimSpace(raw)
+	if c == "" {
+		return
+	}
+	id, err := strconv.ParseInt(c, 10, 64)
+	if err != nil || id <= 0 {
+		r.Malformed = colProductSysIDHeader + "=" + c
+		return
+	}
+	r.ProductSysID = id
 }
 
 // ParseRow builds an ExcelRow from one record (>= minCols columns).
