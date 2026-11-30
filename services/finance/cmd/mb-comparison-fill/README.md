@@ -103,3 +103,29 @@ all `WOULD_APPLY`), canary `--limit 1`/`5` (counts spins), full `--commit`. One 
 the live LDR group must equal the plan snapshot, else `FAILED changed_since_plan`. Re-run is idempotent (`ALREADY_APPLIED`).
 Revert restores the LDR group only where the spin still equals the after-image (`CHANGED_SINCE_APPLY` otherwise). Result CSV carries
 `before_json` / `after_json`. Marker: `updated_by` = actor.
+
+## dozing-sync mode (mb-dozing-fill F3: MB_SP_DOZING = LDR of the linked spin)
+
+Writes ONLY `cost_product_parameter` `MB_SP_DOZING` (via `writeCPP`, `cpp_updated_by`/`cpp_filled_by` = actor). Never clears a
+value, never touches `RP_DOZING_ACTUAL`, `MB_RATE_MKT`, CC, DYE, `MB_SP_CODE`, any other param or any spin field. No input file.
+Scope = every product with an `MB_SP_DOZING` CAPP or CPP row. Spin = `MB_SP_CODE.cpp_value_mb_spin_id`; target =
+`mbspin.NumericFillReaders["mbs_run_ldr_pct"]` on the hydrated spin (the value Lookup Sync writes), rounded to numeric(20,6).
+
+```
+mb-comparison-fill dozing-sync plan   [--product-sysids 101,102] [--spin-ids UUID,UUID] --out-dir out/
+mb-comparison-fill dozing-sync apply  --plan-file out/mb-comparison-fill-dozing-sync-plan-*.csv --actor mbcmp-<env>            # dry-run
+mb-comparison-fill dozing-sync apply  --plan-file out/mb-comparison-fill-dozing-sync-plan-*.csv --actor mbcmp-<env> --limit 5 --commit
+mb-comparison-fill dozing-sync apply  --plan-file out/mb-comparison-fill-dozing-sync-plan-*.csv --actor mbcmp-<env> --commit
+mb-comparison-fill dozing-sync revert --results out/mb-comparison-fill-dozing-sync-apply-result-*.csv --actor mbcmp-<env>
+```
+
+Plan CSV: product_sys_id, item, shade, spin_id, spin_orion, run_ldr, calc, adj, old_mb_sp_dozing, old_existed, new_mb_sp_dozing, decision, reason.
+Decisions: `CHANGE`, `ALREADY` (old == new at numeric(20,6)), `SKIP` with reason `product_inactive` / `product_locked` / `no_pointer` /
+`spin_not_found` / `spin_inactive` (inactive or superseded) / `target_null_or_le0` / `old_null` (MB_SP_DOZING empty or absent: only
+existing values are corrected, empties are never filled, user decision 2026-11-30). Apply writes `CHANGE` rows only (a CHANGE row with
+new <= 0, an empty old, or old == new is `FAILED plan_tampered`). Per row: product `FOR UPDATE` (`cpm_is_active` / `cpm_is_locked`, no cost-period
+lock), live `MB_SP_DOZING` == plan old, pointer == plan spin, spin still live and its target == plan new, else
+`FAILED changed_since_plan:<MB_SP_DOZING|spin_ptr|spin|spin_ldr>`; live already == new -> `ALREADY_APPLIED`. One tx per `--batch`,
+savepoint per row. Revert restores old only while live == new (`CHANGED_SINCE_APPLY` otherwise). A result row without an existing positive numeric old is
+`FAILED result_tampered` (revert never clears or deletes a value). Revert does not re-check `cpm_is_active` (a product deactivated
+after apply can still be reverted).

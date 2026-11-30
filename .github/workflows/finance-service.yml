@@ -121,7 +121,9 @@ jobs:
         # restricting to infrastructure/ previously let broken integration
         # tests in internal/application and internal/delivery/grpc go
         # unexecuted (and unnoticed) by CI.
-        run: go test -v -race ./internal/...
+        # -timeout: internal/infrastructure/postgres alone took 582s of the default 10m on main
+        # (testcontainers suites), so any new integration test tipped it over.
+        run: go test -v -race -timeout 25m ./internal/...
 
       - name: Run tests with coverage
         working-directory: ${{ env.WORKING_DIR }}

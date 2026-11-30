@@ -17,6 +17,10 @@
 //	mb-comparison-fill spin-adj-clear apply  --plan-file PLAN.csv --actor mbcmp-<env> [--limit N] [--batch N] [--commit] [--out-dir D]
 //	mb-comparison-fill spin-adj-clear revert --results RESULT.csv[,R2.csv] --actor mbcmp-<env> [--out-dir D]
 //
+//	mb-comparison-fill dozing-sync plan   [--product-sysids 1,2] [--spin-ids UUID,UUID] [--out-dir D]
+//	mb-comparison-fill dozing-sync apply  --plan-file PLAN.csv --actor mbcmp-<env> [--limit N] [--batch N] [--commit] [--out-dir D]
+//	mb-comparison-fill dozing-sync revert --results RESULT.csv[,R2.csv] --actor mbcmp-<env> [--out-dir D]
+//
 // apply is a DRY-RUN (everything rolled back) unless --commit is given. See README.md.
 package main
 
@@ -49,6 +53,7 @@ const (
 	modeSpin   = "spin-ldr"
 	modeRelink = "relink"
 	modeAdj    = "spin-adj-clear"
+	modeDozing = "dozing-sync"
 )
 
 type options struct {
@@ -61,6 +66,8 @@ type options struct {
 	spin                         bool // spin-ldr mode: mode holds the sub-mode
 	relink                       bool // relink mode: mode holds the sub-mode
 	adj                          bool // spin-adj-clear mode: mode holds the sub-mode
+	dozing                       bool // dozing-sync mode: mode holds the sub-mode
+	dozFilter                    fill.DozingFilter
 	eFile, dFile, conflictFile   string
 }
 
@@ -69,16 +76,16 @@ func parseArgs(args []string, usage io.Writer) (o options, err error) {
 		return o, errors.New("mode required: plan | apply | revert")
 	}
 	o.mode = args[0]
-	if o.mode == modeSpin || o.mode == modeRelink || o.mode == modeAdj {
+	if o.mode == modeSpin || o.mode == modeRelink || o.mode == modeAdj || o.mode == modeDozing {
 		if len(args) < 2 {
 			return o, fmt.Errorf("%s needs a sub-mode: plan | apply | revert", o.mode)
 		}
-		o.spin, o.relink, o.adj = o.mode == modeSpin, o.mode == modeRelink, o.mode == modeAdj
+		o.spin, o.relink, o.adj, o.dozing = o.mode == modeSpin, o.mode == modeRelink, o.mode == modeAdj, o.mode == modeDozing
 		o.mode, args = args[1], args[1:]
 	}
 	fs := flag.NewFlagSet(cmdName+" "+o.mode, flag.ContinueOnError)
 	fs.SetOutput(usage)
-	var results string
+	var results, pids, sids string
 	fs.StringVar(&o.outDir, "out-dir", ".", "output directory")
 	switch o.mode {
 	case modePlan:
@@ -87,6 +94,8 @@ func parseArgs(args []string, usage io.Writer) (o options, err error) {
 		fs.StringVar(&o.dFile, "d", "", "relink: plan-D-names.csv (optional)")
 		fs.StringVar(&o.conflictFile, "conflict", "", "relink: plan-CONFLICT-child.csv (optional)")
 		fs.StringVar(&o.orion, "orion", "", "Oracle head dump O-01b-head-all-by-sysid.csv (empty MB_SP_CODE fallback)")
+		fs.StringVar(&pids, "product-sysids", "", "dozing-sync: only these product sysids (comma list)")
+		fs.StringVar(&sids, "spin-ids", "", "dozing-sync: only products pointing at these spin ids (comma list)")
 	case modeApply:
 		fs.StringVar(&o.planFile, "plan-file", "", "reviewed plan CSV")
 		fs.StringVar(&o.actor, "actor", "", "actor, mbcmp-<env>")
@@ -106,6 +115,9 @@ func parseArgs(args []string, usage io.Writer) (o options, err error) {
 		if p = strings.TrimSpace(p); p != "" {
 			o.results = append(o.results, p)
 		}
+	}
+	if o.dozFilter, err = dozingFilterFor(o.dozing, pids, sids); err != nil {
+		return o, err
 	}
 	return o, o.validate()
 }
@@ -130,7 +142,7 @@ func (o options) validate() error {
 }
 
 func (o options) validatePlan() error {
-	if o.adj {
+	if o.adj || o.dozing {
 		return nil // no input file: the plan reads the DB
 	}
 	if o.relink {
@@ -175,6 +187,9 @@ func run(ctx context.Context, o options) error {
 			log.Printf("WARN: close database: %v", cErr)
 		}
 	}()
+	if o.dozing {
+		return runDozing(ctx, o, postgres.NewMBComparisonDozingSync(db))
+	}
 	if o.adj {
 		return runAdj(ctx, o, postgres.NewMBComparisonSpinAdjClear(db))
 	}
