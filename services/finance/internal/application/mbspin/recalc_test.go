@@ -8,7 +8,6 @@ package mbspin_test
 import (
 	"context"
 	"encoding/json"
-	"math"
 	"testing"
 	"time"
 
@@ -18,7 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/application/mbspin"
-	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbcrosssection"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbdozing"
 	mbspindomain "github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 )
@@ -63,30 +61,6 @@ type fakeImpactRepo struct {
 func (f *fakeImpactRepo) ImpactBySpin(_ context.Context, _ string, _ int) ([]mbdozing.ImpactRow, mbdozing.Totals, error) {
 	f.calls++
 	return f.rows, f.totals, nil
-}
-
-// fakeFactorRepo is an in-memory mbcrosssection.FactorRepository used only for
-// GetByPair — every other method is unimplemented since runLDRCascade never
-// calls them. getByPairCalls counts invocations so a test can prove the
-// cross-section step was (or was NOT) reached, which is how ordering
-// (Scale-before-CrossSection) is proven when the two operations' final
-// numeric outputs are indistinguishable (both are scalar multiplications, so
-// composing them in either order yields the same real number — see
-// TestRunLDRCascade_ScaleRunsBeforeCrossSection_FactorLookupNeverReachedWhenScaleFails
-// for the actual order proof).
-type fakeFactorRepo struct {
-	mbcrosssection.FactorRepository
-	factor         *mbcrosssection.FactorEntity
-	err            error
-	getByPairCalls int
-}
-
-func (f *fakeFactorRepo) GetByPair(_ context.Context, _, _ string) (*mbcrosssection.FactorEntity, error) {
-	f.getByPairCalls++
-	if f.err != nil {
-		return nil, f.err
-	}
-	return f.factor, nil
 }
 
 // --- helpers -----------------------------------------------------------------
@@ -422,10 +396,10 @@ func TestUpdateHandler_RecalcTriggeredByDozingFields(t *testing.T) {
 func TestUpdateHandler_ParentDenierChange_CascadesLDRToNonActualChild(t *testing.T) {
 	parentID, headID := uuid.New(), uuid.New()
 	parent := newSpin(t, parentID, headID, "parent", ptrF(380), ptrI(108), ptrF(0.9), rnd())
-	ldrSpin(t, parent, ptrS("CS-A"), ptrF(0.8), ptrF(0.1), false) // effective LDR = 0.9
+	ldrSpin(t, parent, ptrS("CS-A"), ptrF(0.8), ptrF(0.1), false) // calc 0.8 is the cascade reference; adj ignored
 
 	child := newSpin(t, uuid.New(), headID, "child", ptrF(500), ptrI(96), ptrF(0.5), rnd())
-	ldrSpin(t, child, ptrS("CS-A"), nil, nil, false) // not actual, same cross-section => no XSECTION step
+	ldrSpin(t, child, ptrS("CS-A"), nil, nil, false) // not actual
 
 	h, _, rr := newUpdateFixture(t, parent, []*mbspindomain.Entity{child})
 
@@ -491,99 +465,102 @@ func TestRunLDRCascade_LDRIsActualChild_NeverTouched(t *testing.T) {
 	assert.Equal(t, mbspindomain.SkipReasonLDRActual, res.Skipped[0].Reason)
 }
 
-// --- P7-T4 property 3: Scale runs BEFORE CrossSection conversion. ----------
+// --- mb-doz-cross: LDR cascade = ScaleLDR(parent CALCULATED LDR) only. ----
 
-// TestRunLDRCascade_ScaleThenCrossSection_MatchesGoldenFormula proves the
-// cascade's numeric output follows the documented Scale-then-CrossSection
-// pipeline: scaled = ScaleLDR(parent effective LDR, parent operands, child
-// operands), then converted = scaled * factor (MULTIPLY). The expected value
-// is computed independently here via the same two formulas the production
-// code uses (mbdozing.Ratio / mbdozing.ScaleLDR semantics), so this is a
-// regression pin on the actual composed value, not a re-statement of the
-// implementation.
-//
-// ⚠ NOTE ON "the two orders would produce different results": Scale and
-// CrossSection convert are BOTH scalar multiplications of the LDR value
-// (LDR * ratioRef/ratioTarget, then LDR * factor or LDR / factor). Scalar
-// multiplication commutes, so Scale-then-Convert and Convert-then-Scale
-// produce the IDENTICAL real number for any given input in this codebase —
-// there is no valid denier/filament/factor combination that makes the two
-// orders diverge numerically. This was verified by deriving both compositions
-// algebraically (Convert(Scale(ref)) = Scale(ref)*factor = ref*ratioRef/
-// ratioTarget*factor; Scale(Convert(ref)) = (ref*factor)*ratioRef/ratioTarget
-// — same product, just re-associated) and confirmed empirically below by
-// computing the "reverse order" value and asserting it is NOT numerically
-// distinguishable from the forward order (same InDelta). The ordering
-// guarantee is real and load-bearing for a DIFFERENT reason than raw output
-// value: see TestRunLDRCascade_ScaleRunsBeforeCrossSection_FactorLookupNeverReachedWhenScaleFails
-// below, which proves the order via an observable side effect (whether the
-// cross-section factor repository is even consulted) rather than via a
-// numeric divergence that cannot exist for this formula shape.
-func TestRunLDRCascade_ScaleThenCrossSection_MatchesGoldenFormula(t *testing.T) {
-	parentID, headID := uuid.New(), uuid.New()
-	parent := newSpin(t, parentID, headID, "parent", ptrF(380), ptrI(108), ptrF(0.9), rnd())
-	ldrSpin(t, parent, ptrS("CS-A"), ptrF(0.8), ptrF(0.1), false) // effective LDR = 0.9
-
-	child := newSpin(t, uuid.New(), headID, "child", ptrF(500), ptrI(96), ptrF(0.5), rnd())
-	ldrSpin(t, child, ptrS("CS-B"), nil, nil, false) // different cross-section => XSECTION step required
-
-	factorEntity, err := mbcrosssection.NewFactorEntity("CS-A", "CS-B", 1.25, mbcrosssection.OperationMultiply, "", true, "tester")
+// applyLDROne runs Apply for a single R&D child and returns the result.
+func applyLDROne(t *testing.T, parent, child *mbspindomain.Entity) *mbspin.RecalcResult {
+	t.Helper()
+	rr := &fakeRecalcRepo{children: map[uuid.UUID][]*mbspindomain.Entity{parent.ID(): {child}}}
+	res, err := mbspin.NewRecalcService(nil, rr, nil, nil).Apply(context.Background(), mbspin.ApplyInput{Parent: parent, Actor: "tester"})
 	require.NoError(t, err)
-	fr := &fakeFactorRepo{factor: factorEntity}
-
-	rr := &fakeRecalcRepo{children: map[uuid.UUID][]*mbspindomain.Entity{parentID: {child}}}
-	svc := mbspin.NewRecalcService(nil, rr, nil, fr)
-
-	res, err := svc.Apply(context.Background(), mbspin.ApplyInput{Parent: parent, Actor: "tester"})
-	require.NoError(t, err)
-	require.Len(t, res.LDRRecalculated, 1)
-	require.Equal(t, 1, fr.getByPairCalls, "the factor must be looked up exactly once")
-
-	// Golden Scale-then-Convert value, computed independently of the SUT.
-	ratioRef := math.Sqrt(380.0 / 108.0)
-	ratioTarget := math.Sqrt(500.0 / 96.0)
-	scaled := 0.9 * ratioRef / ratioTarget
-	expectedForward := scaled * 1.25
-
-	// Algebraically equal "reverse order" value — included to make explicit
-	// that this formula shape cannot distinguish order numerically (see doc
-	// comment above); this is NOT a claim that the implementation runs in
-	// this order.
-	expectedReverse := (0.9 * 1.25) * (ratioRef / ratioTarget)
-
-	assert.InDelta(t, expectedForward, res.LDRRecalculated[0].NewLDRCalculatedPct, 1e-9)
-	assert.InDelta(t, expectedReverse, res.LDRRecalculated[0].NewLDRCalculatedPct, 1e-9,
-		"expected: for pure scalar multiplication, order-of-composition is not numerically observable")
+	return res
 }
 
-// TestRunLDRCascade_ScaleRunsBeforeCrossSection_FactorLookupNeverReachedWhenScaleFails
-// proves the ACTUAL call order (Scale, then CrossSection) via an observable
-// side effect: when the child's filament is invalid (0, not nil — so it
-// passes the nil-operand guard but ScaleLDR itself rejects it with
-// ErrZeroFilament), the pass must be recorded as LDR-incomplete and the
-// cross-section factor repository must NEVER be consulted. If the
-// implementation instead ran CrossSection first, GetByPair would fire before
-// Scale's failure was ever known.
-func TestRunLDRCascade_ScaleRunsBeforeCrossSection_FactorLookupNeverReachedWhenScaleFails(t *testing.T) {
-	parentID, headID := uuid.New(), uuid.New()
-	parent := newSpin(t, parentID, headID, "parent", ptrF(380), ptrI(108), ptrF(0.9), rnd())
-	ldrSpin(t, parent, ptrS("CS-A"), ptrF(0.8), ptrF(0.1), false)
+// TestRunLDRCascade_GoldenExcel pins the Excel golden cases (tolerance 1e-9):
+// LDR_child = calc_parent × √(den_p/fil_p) / √(den_c/fil_c).
+func TestRunLDRCascade_GoldenExcel(t *testing.T) {
+	cases := []struct {
+		name        string
+		pDen, pCalc float64
+		pFil        int
+		cDen        float64
+		cFil        int
+		want        float64
+	}{
+		{"250/36@2 -> 250/48", 250, 2, 36, 250, 48, 2.3094010767585},
+		{"250/36@2 -> 760/216", 250, 2, 36, 760, 216, 2.809757434745082},
+		{"380/144@1.76 -> 760/216", 380, 1.76, 144, 760, 216, 1.524204710660612},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			headID := uuid.New()
+			parent := ldrSpin(t, newSpin(t, uuid.New(), headID, "p", ptrF(tc.pDen), ptrI(tc.pFil), ptrF(0.9), rnd()), ptrS("RND"), ptrF(tc.pCalc), nil, false)
+			child := ldrSpin(t, newSpin(t, uuid.New(), headID, "c", ptrF(tc.cDen), ptrI(tc.cFil), ptrF(0.5), rnd()), ptrS("TBL"), nil, nil, false)
+			res := applyLDROne(t, parent, child)
+			require.Len(t, res.LDRRecalculated, 1)
+			assert.InDelta(t, tc.want, res.LDRRecalculated[0].NewLDRCalculatedPct, 1e-9)
+		})
+	}
+}
 
+// TestRunLDRCascade_ParentAdjustmentIgnored proves the parent's adjustment
+// never reaches the child: same calc with/without adj => identical child LDR.
+func TestRunLDRCascade_ParentAdjustmentIgnored(t *testing.T) {
+	headID := uuid.New()
+	run := func(adj *float64) float64 {
+		parent := ldrSpin(t, newSpin(t, uuid.New(), headID, "p", ptrF(250), ptrI(36), ptrF(0.9), rnd()), ptrS("RND"), ptrF(2), adj, false)
+		child := ldrSpin(t, newSpin(t, uuid.New(), headID, "c", ptrF(250), ptrI(48), ptrF(0.5), rnd()), ptrS("RND"), nil, nil, false)
+		res := applyLDROne(t, parent, child)
+		require.Len(t, res.LDRRecalculated, 1)
+		return res.LDRRecalculated[0].NewLDRCalculatedPct
+	}
+	assert.InDelta(t, run(nil), run(ptrF(0.7)), 1e-12)
+	assert.InDelta(t, 2.3094010767585, run(ptrF(0.7)), 1e-9)
+}
+
+// TestRunLDRCascade_AdjustmentOnlyParent_IsIncomplete: no calculated LDR on
+// the parent => no cascade, even when an adjustment exists.
+func TestRunLDRCascade_AdjustmentOnlyParent_IsIncomplete(t *testing.T) {
+	headID := uuid.New()
+	parent := ldrSpin(t, newSpin(t, uuid.New(), headID, "p", ptrF(250), ptrI(36), ptrF(0.9), rnd()), ptrS("RND"), nil, ptrF(0.5), false)
 	childID := uuid.New()
-	child := newSpin(t, childID, headID, "child", ptrF(500), ptrI(0), ptrF(0.5), rnd()) // filament=0, not nil
-	ldrSpin(t, child, ptrS("CS-B"), nil, nil, false)                                    // different cross-section: would need XSECTION IF reached
-
-	fr := &fakeFactorRepo{factor: nil, err: mbcrosssection.ErrFactorNotFound}
-
-	rr := &fakeRecalcRepo{children: map[uuid.UUID][]*mbspindomain.Entity{parentID: {child}}}
-	svc := mbspin.NewRecalcService(nil, rr, nil, fr)
-
-	res, err := svc.Apply(context.Background(), mbspin.ApplyInput{Parent: parent, Actor: "tester"})
-	require.NoError(t, err)
-
+	child := ldrSpin(t, newSpin(t, childID, headID, "c", ptrF(250), ptrI(48), ptrF(0.5), rnd()), ptrS("RND"), nil, nil, false)
+	res := applyLDROne(t, parent, child)
 	assert.Empty(t, res.LDRRecalculated)
 	assert.Equal(t, []uuid.UUID{childID}, res.LDRIncomplete)
-	assert.Equal(t, 0, fr.getByPairCalls, "Scale must fail and short-circuit BEFORE the cross-section step ever runs")
+}
+
+// TestRunLDRCascade_CrossSectionIrrelevant: differing, equal or missing cross
+// sections all yield the same scaled LDR (no conversion, never incomplete).
+func TestRunLDRCascade_CrossSectionIrrelevant(t *testing.T) {
+	headID := uuid.New()
+	for _, cs := range []struct{ p, c *string }{
+		{ptrS("RND"), ptrS("RND")},
+		{ptrS("RND"), ptrS("TBL")},
+		{nil, ptrS("TBL")},
+		{ptrS("RND"), nil},
+	} {
+		parent := ldrSpin(t, newSpin(t, uuid.New(), headID, "p", ptrF(250), ptrI(36), ptrF(0.9), rnd()), cs.p, ptrF(2), nil, false)
+		child := ldrSpin(t, newSpin(t, uuid.New(), headID, "c", ptrF(760), ptrI(216), ptrF(0.5), rnd()), cs.c, nil, nil, false)
+		res := applyLDROne(t, parent, child)
+		require.Len(t, res.LDRRecalculated, 1)
+		assert.Empty(t, res.LDRIncomplete)
+		assert.InDelta(t, 2.809757434745082, res.LDRRecalculated[0].NewLDRCalculatedPct, 1e-9)
+	}
+}
+
+// TestRunLDRCascade_MissingOrZeroOperand_IsIncomplete: LDRIncomplete only when
+// denier/filament is missing (or zero filament rejected by ScaleLDR).
+func TestRunLDRCascade_MissingOrZeroOperand_IsIncomplete(t *testing.T) {
+	headID := uuid.New()
+	for _, fil := range []*int{nil, ptrI(0)} {
+		parent := ldrSpin(t, newSpin(t, uuid.New(), headID, "p", ptrF(250), ptrI(36), ptrF(0.9), rnd()), ptrS("RND"), ptrF(2), nil, false)
+		childID := uuid.New()
+		child := ldrSpin(t, newSpin(t, childID, headID, "c", ptrF(250), fil, ptrF(0.5), rnd()), ptrS("RND"), nil, nil, false)
+		res := applyLDROne(t, parent, child)
+		assert.Empty(t, res.LDRRecalculated)
+		assert.Equal(t, []uuid.UUID{childID}, res.LDRIncomplete)
+	}
 }
 
 // --- P7-T4 property 4: mutating ONLY mbs_ldr_adjustment_pct must not trigger

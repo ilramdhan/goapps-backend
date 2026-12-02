@@ -14,7 +14,7 @@ import (
 )
 
 // Dozing-sync mode: MB_SP_DOZING of every product in scope <- the LDR of the spin its MB_SP_CODE
-// pointer (cpp_value_mb_spin_id) names, read through mbspin.NumericFillReaders["mbs_run_ldr_pct"]
+// pointer (cpp_value_mb_spin_id) names, read through mbspin.NumericFillReaders["mbs_ldr_final"]
 // (the same reader Lookup Sync uses). Writes only MB_SP_DOZING and never clears a value.
 
 // Dozing-sync decisions.

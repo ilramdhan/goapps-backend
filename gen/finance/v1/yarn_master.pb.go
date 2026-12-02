@@ -11882,9 +11882,16 @@ type DuplicateMBSpinRequest struct {
 	// gets run_ldr = ldr_calculated = this value, adjustment NULL and the LDR is
 	// locked as actual (immune to the parent's LDR cascade). Absent means the
 	// source LDR values are copied as before.
-	MbsRunLdrPct  *float64 `protobuf:"fixed64,7,opt,name=mbs_run_ldr_pct,json=mbsRunLdrPct,proto3,oneof" json:"mbs_run_ldr_pct,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MbsRunLdrPct *float64 `protobuf:"fixed64,7,opt,name=mbs_run_ldr_pct,json=mbsRunLdrPct,proto3,oneof" json:"mbs_run_ldr_pct,omitempty"`
+	// Optional target cross section code for the clone (master cross-section
+	// code, e.g. "TBL"); an unknown/inactive code is rejected. Absent means the
+	// source cross section is copied. The cross section never changes the LDR
+	// (conversion is display-only): without mbs_run_ldr_pct the clone's
+	// ldr_calculated is the source's calculated LDR scaled by denier/filament,
+	// with adjustment and run_ldr left NULL.
+	MbsCrossSection *string `protobuf:"bytes,8,opt,name=mbs_cross_section,json=mbsCrossSection,proto3,oneof" json:"mbs_cross_section,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DuplicateMBSpinRequest) Reset() {
@@ -11964,6 +11971,13 @@ func (x *DuplicateMBSpinRequest) GetMbsRunLdrPct() float64 {
 		return *x.MbsRunLdrPct
 	}
 	return 0
+}
+
+func (x *DuplicateMBSpinRequest) GetMbsCrossSection() string {
+	if x != nil && x.MbsCrossSection != nil {
+		return *x.MbsCrossSection
+	}
+	return ""
 }
 
 // MBSpinRecalcSkipped is one child spin that the duplicate/recalc pass did NOT
@@ -22435,7 +22449,7 @@ const file_finance_v1_yarn_master_proto_rawDesc = "" +
 	"\x1eDownloadMBSpinTemplateResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x12!\n" +
 	"\ffile_content\x18\x02 \x01(\fR\vfileContent\x12\x1b\n" +
-	"\tfile_name\x18\x03 \x01(\tR\bfileName\"\x9f\x03\n" +
+	"\tfile_name\x18\x03 \x01(\tR\bfileName\"\xf1\x03\n" +
 	"\x16DuplicateMBSpinRequest\x12\x1f\n" +
 	"\x06mbh_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x05mbhId\x12\x1f\n" +
 	"\x06mbs_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x05mbsId\x120\n" +
@@ -22445,11 +22459,13 @@ const file_finance_v1_yarn_master_proto_rawDesc = "" +
 	"mbs_denier\x18\x04 \x01(\x01B\x0e\xbaH\v\x12\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x01R\tmbsDenier\x88\x01\x01\x12/\n" +
 	"\fmbs_filament\x18\x05 \x01(\x05B\a\xbaH\x04\x1a\x02 \x00H\x02R\vmbsFilament\x88\x01\x01\x12+\n" +
 	"\rfg_product_id\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\vfgProductId\x12:\n" +
-	"\x0fmbs_run_ldr_pct\x18\a \x01(\x01B\x0e\xbaH\v\x12\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x03R\fmbsRunLdrPct\x88\x01\x01B\x0f\n" +
+	"\x0fmbs_run_ldr_pct\x18\a \x01(\x01B\x0e\xbaH\v\x12\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x03R\fmbsRunLdrPct\x88\x01\x01\x12:\n" +
+	"\x11mbs_cross_section\x18\b \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18\x14H\x04R\x0fmbsCrossSection\x88\x01\x01B\x0f\n" +
 	"\r_mbs_mgt_nameB\r\n" +
 	"\v_mbs_denierB\x0f\n" +
 	"\r_mbs_filamentB\x12\n" +
-	"\x10_mbs_run_ldr_pct\"\x99\x01\n" +
+	"\x10_mbs_run_ldr_pctB\x14\n" +
+	"\x12_mbs_cross_section\"\x99\x01\n" +
 	"\x13MBSpinRecalcSkipped\x12\x15\n" +
 	"\x06mbs_id\x18\x01 \x01(\tR\x05mbsId\x12 \n" +
 	"\fmbs_mgt_name\x18\x02 \x01(\tR\n" +

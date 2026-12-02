@@ -29,6 +29,25 @@ var NumericFillReaders = map[string]func(*Entity) (float64, bool){
 		}
 		return 0, false
 	},
+	// mb-doz-cross decision 2: final LDR = calculated + adjustment (adjustment nil = 0).
+	// Virtual column (no physical mbs_ldr_final); MB_SP_DOZING reads it (migration 000623).
+	// mb-doz-cross: run_ldr (actual) wins when set, so every spin that already has an
+	// actual keeps exactly the value it had before 000623 (P1 precheck: 0 spins where
+	// run_ldr != calc+adj). Only spins without run_ldr fall back to calculated+adjustment.
+	// ok=false when both are absent so the fill does not invent a value.
+	"mbs_ldr_final": func(e *Entity) (float64, bool) {
+		if v := e.MBSRunLdrPct(); v != nil {
+			return *v, true
+		}
+		c := e.LDRCalculatedPct()
+		if c == nil {
+			return 0, false
+		}
+		if a := e.LDRAdjustmentPct(); a != nil {
+			return *c + *a, true
+		}
+		return *c, true
+	},
 	// D30: mbs_ldr_prsn is the planned LDR, set while the product is still new.
 	"mbs_ldr_prsn": func(e *Entity) (float64, bool) {
 		if v := e.MBSLdrPrsn(); v != nil {

@@ -124,3 +124,26 @@ func TestRealOriginalMatchesNormalized(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSpecCrossSection(t *testing.T) {
+	tests := []struct {
+		name   string
+		poyNm  string
+		wantCS string
+	}{
+		{"tbl after 8 segments", "POY 380/144/TBL/DBR/SIM/NS/1/O", "TBL"},
+		{"tbl after space segment", "POY 380/108/2 (TWO PLY)/TBL/DBR", "TBL"},
+		{"rnd at position 3", "POY 250/36/RND/DSD/SIM/NS/1/O", "RND"},
+		{"no code keeps segment 3", "POY 250/36/XYZ/DSD", "XYZ"},
+		{"no code and no segment", "POY 250/36", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := FileRow{POYName: tc.poyNm}
+			parseSpec(&r)
+			if r.CS != tc.wantCS {
+				t.Fatalf("CS = %q, want %q", r.CS, tc.wantCS)
+			}
+		})
+	}
+}

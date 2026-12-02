@@ -36,3 +36,9 @@ func TestMBSpinEntityToProto_OrionItemCode(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "ORI-SPIN", mbSpinEntityToProto(e).MbsOrionItemCode)
 }
+
+func TestMBSpinErrorToBaseResponse_InvalidCrossSectionIsBadRequest(t *testing.T) {
+	base := mbSpinErrorToBaseResponse(fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, "XXX"))
+	assert.Equal(t, "400", base.StatusCode)
+	assert.False(t, base.IsSuccess)
+}

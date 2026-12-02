@@ -70,7 +70,7 @@ func TestMBComparisonDozingSync_Integration(t *testing.T) {
 		assert.Equal(t, newV, by[pid].New, "pid %d", pid)
 	}
 	check(pChange, fill.DozingChange, "", "1.6")
-	// adj≠0: the reader on main is raw run_ldr (effective-LDR reader reverted in 2eb784b8, user decision 2026-11-26).
+	// adj≠0: reader is mbs_ldr_final (mb-doz-cross): run_ldr wins when set, else calc+adj.
 	check(pEmpty, fill.DozingSkip, fill.DozingOldNull, "") // never fills an empty value (user 2026-11-30)
 	check(pSame, fill.DozingAlready, "", "1.6")
 	check(pGuard, fill.DozingChange, "", "1.6")

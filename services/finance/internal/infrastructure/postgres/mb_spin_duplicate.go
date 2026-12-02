@@ -343,14 +343,17 @@ func (r *MBSpinRepository) txParentLookup(ctx context.Context, tx *sql.Tx) mbspi
 //	mbs_status                                                => 'R and D' (D5)
 //	mbs_ldr_is_fixed / mbs_dozing_is_fixed                    => FALSE, explicit (ldr_is_fixed TRUE when an explicit LDR is given)
 //	mbs_mb_costing                                            => COPIED from source (D31=B)
-//	mbs_shade_code / mbs_shade_name / mbs_cross_section       => COPIED from source
+//	mbs_shade_code / mbs_shade_name                           => COPIED from source
+//	mbs_cross_section                                         => DuplicateInput.CrossSection, else COPIED
 //	mbs_vs_number / mbs_lusture_code                          => COPIED from source
-//	mbs_ldr_calculated_pct / mbs_ldr_adjustment_pct           => COPIED from source (D32=A)
-//	mbs_ldr_type                                              => source value, except
-//	                                                              ACTUAL source downgrades
-//	                                                              to CALCULATED on the clone (D32=A)
-//	mbs_ldr_is_actual                                         => ALWAYS FALSE, regardless of
-//	                                                              source (D32=A)
+//	LDR, explicit DuplicateInput.RunLDRPct                    => run_ldr = calculated = value,
+//	                                                              adjustment NULL, ACTUAL, actual+fixed TRUE
+//	LDR, RunLDRPct nil (mb-doz-cross)                         => run_ldr NULL, calculated =
+//	                                                              DuplicateInput.LDRCalculatedPct (the
+//	                                                              application-scaled value) else source,
+//	                                                              adjustment NULL, CALCULATED
+//	                                                              (NOT_CALCULATED when calculated is NULL),
+//	                                                              actual/fixed FALSE
 //	mbs_fg_product_id / mbs_fg_item_code / mbs_fg_link_source => the chosen FG + item-code
 //	                                                              snapshot + 'DUPLICATE' when
 //	                                                              DuplicateInput.FgProductID is
@@ -373,16 +376,26 @@ func (r *MBSpinRepository) insertClone(
 		filament = sql.NullInt64{Int64: int64(*in.Filament), Valid: true}
 	}
 
-	// D32=A: a clone never inherits an ACTUAL LDR type — it is always demoted
-	// to CALCULATED, since mbs_ldr_is_actual on the clone is unconditionally
-	// FALSE below.
-	ldrType := src.LDRType
-	if ldrType == mbspin.LDRTypeActual {
+	crossSection := src.CrossSection
+	if in.CrossSection != nil {
+		crossSection = sql.NullString{String: *in.CrossSection, Valid: true}
+	}
+
+	// Default (no explicit LDR): the clone gets only a CALCULATED LDR — the
+	// source's scaled to the clone's denier/filament by the application layer
+	// (or copied verbatim when it could not be scaled). The parent's run_ldr and
+	// adjustment are never inherited: they belong to the parent's own plan.
+	ldrCalc := src.LDRCalculatedPct
+	if in.LDRCalculatedPct != nil {
+		ldrCalc = sql.NullFloat64{Float64: math.Round(*in.LDRCalculatedPct*1e4) / 1e4, Valid: true}
+	}
+	runLDR, ldrAdj, ldrActual := sql.NullFloat64{}, sql.NullFloat64{}, false
+	ldrType := mbspin.LDRTypeNotCalculated
+	if ldrCalc.Valid {
 		ldrType = mbspin.LDRTypeCalculated
 	}
 	// Explicit LDR for the clone: run_ldr = calculated = value, adjustment NULL,
 	// locked ACTUAL + fixed (SetActualLDR semantics) so the parent's cascade skips it.
-	runLDR, ldrCalc, ldrAdj, ldrActual := src.MBSRunLdrPct, src.LDRCalculatedPct, src.LDRAdjustmentPct, false
 	if in.RunLDRPct != nil {
 		// Round to 4dp (the column scale) so the stored value is deterministic.
 		v := sql.NullFloat64{Float64: math.Round(*in.RunLDRPct*1e4) / 1e4, Valid: true}
@@ -439,7 +452,7 @@ func (r *MBSpinRepository) insertClone(
 		denier, filament, src.Dozing,
 		src.CC, src.CostRateMkt,
 		mbspin.StatusRnD, src.MBSLdrPrsn, runLDR, src.MBSFinalProduct, src.Lesture,
-		src.ShadeCode, src.ShadeName, src.CrossSection,
+		src.ShadeCode, src.ShadeName, crossSection,
 		src.VSNumber, src.LustureCode,
 		ldrCalc, ldrAdj, ldrType,
 		in.SourceSpinID, now, in.ActorUserID,

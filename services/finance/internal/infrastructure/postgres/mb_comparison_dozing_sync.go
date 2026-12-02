@@ -104,7 +104,7 @@ func loadDozingSpin(ctx context.Context, q supersedeQuerier, id string) (*mbspin
 
 // dozingTarget is the effective LDR used by Lookup Sync for MB_SP_DOZING (nil = reader empty).
 func dozingTarget(e *mbspin.Entity) *float64 {
-	if v, ok := mbspin.NumericFillReaders["mbs_run_ldr_pct"](e); ok {
+	if v, ok := mbspin.NumericFillReaders["mbs_ldr_final"](e); ok {
 		return &v
 	}
 	return nil

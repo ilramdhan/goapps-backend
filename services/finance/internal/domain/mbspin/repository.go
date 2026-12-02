@@ -122,11 +122,15 @@ const MaxRecalcChildren = 20
 // still writes:
 //
 //	COPIED  : mbs_mbh_id, mbs_denier, mbs_filament, mbs_dozing, mbs_cc,
-//	          mbs_cost_rate_mkt, mbs_ldr_prsn, mbs_run_ldr_pct,
+//	          mbs_cost_rate_mkt, mbs_ldr_prsn,
 //	          mbs_final_product, mbs_lesture, mbs_shade_code, mbs_shade_name,
-//	          mbs_cross_section, mbs_vs_number, mbs_lusture_code,
-//	          mbs_ldr_calculated_pct, mbs_ldr_adjustment_pct,
+//	          mbs_cross_section (unless CrossSection overrides it),
+//	          mbs_vs_number, mbs_lusture_code,
 //	          mbs_mb_costing (D31=B — copied; previously nulled)
+//	LDR     : RunLDRPct set => run_ldr = calculated = value, adjustment NULL,
+//	          ACTUAL + fixed. RunLDRPct nil (mb-doz-cross) => run_ldr NULL,
+//	          calculated = LDRCalculatedPct (scaled) or source, adjustment NULL,
+//	          CALCULATED / NOT_CALCULATED, not actual, not fixed.
 //	NULLED  : mbs_oracle_sys_id, mbs_orion_item_code
 //	          (ERP/identity keys — a clone is not yet known to any ERP)
 //	SET     : mbs_id (fresh uuid), mbs_mgt_name (source name + " (copy)"
@@ -138,9 +142,6 @@ const MaxRecalcChildren = 20
 //	          mbs_ldr_is_fixed = FALSE and mbs_dozing_is_fixed = FALSE — written
 //	          EXPLICITLY, never left NULL, because NULL means "fixed" and would
 //	          permanently exclude the clone from recalc,
-//	          mbs_ldr_type = source value, EXCEPT an ACTUAL source is demoted
-//	          to CALCULATED on the clone (D32=A),
-//	          mbs_ldr_is_actual = ALWAYS FALSE regardless of source (D32=A),
 //	          created_at/by,
 //	          mbs_fg_product_id/mbs_fg_item_code = DuplicateInput.FgProductID's
 //	          POY (item code snapshot), mbs_fg_link_source = DUPLICATE — only
@@ -167,8 +168,17 @@ type DuplicateInput struct {
 	FgProductID *int64
 	// RunLDRPct, when non-nil (> 0), is the clone's own LDR: run_ldr and
 	// ldr_calculated = value, adjustment NULL, LDR locked ACTUAL (immune to the
-	// parent's LDR cascade). nil => copy the source LDR values (legacy behavior).
+	// parent's LDR cascade). nil => run_ldr NULL, ldr_calculated =
+	// LDRCalculatedPct (or the source's when that is nil too), adjustment NULL,
+	// type CALCULATED (NOT_CALCULATED when calculated is NULL), not actual/fixed.
 	RunLDRPct *float64
+	// LDRCalculatedPct is the clone's calculated LDR, used only when RunLDRPct is
+	// nil. The application layer passes the source LDR scaled to the clone's
+	// denier/filament (mbdozing.ScaleLDR). nil => copy the source value.
+	LDRCalculatedPct *float64
+	// CrossSection overrides the copied mbs_cross_section (already validated
+	// against active mst_mb_cross_section codes). nil => copy the source value.
+	CrossSection *string
 	// RequireLiveHead makes DuplicateSpin reject (ErrDuplicateSourceNotLive) a
 	// source whose MB head is soft-deleted or inactive. Set by the user-facing
 	// handler only; the active-sync tool duplicates onto inactive heads on purpose.
