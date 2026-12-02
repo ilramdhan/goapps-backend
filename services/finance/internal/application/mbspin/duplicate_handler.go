@@ -137,10 +137,11 @@ func (h *DuplicateHandler) Handle(ctx context.Context, cmd DuplicateCommand) (*D
 		return nil, err
 	}
 
-	crossSection, err := h.resolveCrossSection(ctx, cmd.CrossSection)
+	csCode, err := h.resolveCrossSection(ctx, cmd.CrossSection)
 	if err != nil {
 		return nil, err
 	}
+	crossSection := optionalString(csCode)
 	var ldrCalc *float64
 	if cmd.RunLDRPct == nil {
 		ldrCalc = scaledCloneLDR(source, cmd.Denier, cmd.Filament)
@@ -182,30 +183,30 @@ func (h *DuplicateHandler) Handle(ctx context.Context, cmd DuplicateCommand) (*D
 	return res, nil
 }
 
-// resolveCrossSection trims the override; empty => nil (keep the source value).
+// resolveCrossSection trims the override; "" means keep the source value.
 // A non-empty code must be a live, active mst_mb_cross_section row.
-func (h *DuplicateHandler) resolveCrossSection(ctx context.Context, in *string) (*string, error) {
+func (h *DuplicateHandler) resolveCrossSection(ctx context.Context, in *string) (string, error) {
 	if in == nil {
-		return nil, nil
+		return "", nil
 	}
 	code := strings.TrimSpace(*in)
 	if code == "" {
-		return nil, nil
+		return "", nil
 	}
 	if h.crossSections == nil {
-		return nil, fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
+		return "", fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
 	}
 	cs, err := h.crossSections.GetByCode(ctx, code)
 	if errors.Is(err, mbcrosssection.ErrNotFound) {
-		return nil, fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
+		return "", fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
 	}
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if !cs.IsActive() {
-		return nil, fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
+		return "", fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
 	}
-	return &code, nil
+	return code, nil
 }
 
 // scaledCloneLDR returns the source's calculated LDR scaled from the source
@@ -277,4 +278,12 @@ func validateDuplicateCommand(cmd DuplicateCommand) error {
 		return mbspin.ErrInvalidDuplicateLDR
 	}
 	return nil
+}
+
+// optionalString maps "" to nil (keep the source value).
+func optionalString(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
