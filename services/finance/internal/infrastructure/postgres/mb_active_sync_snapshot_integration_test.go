@@ -156,7 +156,7 @@ func TestMBActiveSyncSnapshotReader(t *testing.T) {
 		}
 	}
 	require.True(t, gotPOY)
-	require.Equal(t, "mbs_run_ldr_pct", snap.DozingSourceColumn)
+	require.Equal(t, "mbs_ldr_final", snap.DozingSourceColumn) // 000623 repoint (mb-doz-cross)
 
 	// The snapshot tx must be read-only: a write issued the same way is rejected.
 	require.NoError(t, postgres.ProbeMBActiveSyncSnapshotTxReadOnly(ctx, postgres.NewDBFromSQL(raw)))
