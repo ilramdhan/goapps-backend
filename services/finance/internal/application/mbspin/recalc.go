@@ -11,7 +11,6 @@ package mbspin
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -65,11 +64,10 @@ type RecalcResult struct {
 	// or vice versa.
 	LDRRecalculated []mbspin.ChildLDRRecalcUpdate
 	// LDRIncomplete lists LDR-eligible candidate children (IsRnD() AND
-	// LDRIsActual()==false) that COULD NOT be scaled/converted this pass — the
-	// parent had no effective LDR at all, an operand (denier/filament) was
-	// absent, the cross-section data was missing on either side, or the
-	// mbcrosssection factor lookup returned "not found" (Task D business rules
-	// 3-5). They were left untouched. Kept as a SEPARATE bucket from Incomplete
+	// LDRIsActual()==false) that COULD NOT be scaled this pass — the parent
+	// had no CALCULATED LDR, or an operand (denier/filament) was absent/zero.
+	// Cross section never makes a child incomplete (mb-doz-cross decision 1).
+	// They were left untouched. Kept as a SEPARATE bucket from Incomplete
 	// on purpose (Task D business rule 7) — never merged into the dozing bucket.
 	LDRIncomplete []uuid.UUID
 	// ImpactRows / ImpactTotals / ImpactTruncated are the D24 PREVIEW: which
@@ -82,26 +80,23 @@ type RecalcResult struct {
 // RecalcService classifies a parent spin's direct children and, on Apply,
 // rewrites the dozing AND the LDR (Task D) of the eligible ones.
 //
-// It owns FOUR collaborators and no others — deliberately: the spin reads, the
-// spin recalc writes, the READ-ONLY product-impact SELECT, and (Task D) the
-// cross-section factor lookup the LDR cascade's optional XSECTION step needs.
+// It owns THREE collaborators and no others — deliberately: the spin reads, the
+// spin recalc writes, and the READ-ONLY product-impact SELECT.
 // ⛔ There is no costing engine here.
 type RecalcService struct {
 	repo       mbspin.Repository
 	recalcRepo mbspin.RecalcRepository
 	impactRepo mbdozing.ImpactRepository
-	factorRepo mbcrosssection.FactorRepository
 }
 
 // NewRecalcService constructs a RecalcService. impactRepo may be nil, in which
 // case the impact preview is simply absent (the recalc itself still runs).
-// factorRepo (Task D) is used only by the LDR cascade's cross-section
-// conversion step; a nil factorRepo would make GetByPair panic, so callers
-// that want the LDR cascade to function MUST supply a real one — this mirrors
-// the existing recalcRepo contract (never nil) rather than impactRepo's
-// nil-safe one.
-func NewRecalcService(repo mbspin.Repository, recalcRepo mbspin.RecalcRepository, impactRepo mbdozing.ImpactRepository, factorRepo mbcrosssection.FactorRepository) *RecalcService {
-	return &RecalcService{repo: repo, recalcRepo: recalcRepo, impactRepo: impactRepo, factorRepo: factorRepo}
+// The fourth parameter (cross-section factor repo) is IGNORED since
+// mb-doz-cross: the LDR cascade no longer converts across cross sections.
+// ponytail: kept only to avoid wiring churn in main.go/tests; drop it in a
+// follow-up cleanup together with its callers.
+func NewRecalcService(repo mbspin.Repository, recalcRepo mbspin.RecalcRepository, impactRepo mbdozing.ImpactRepository, _ mbcrosssection.FactorRepository) *RecalcService {
+	return &RecalcService{repo: repo, recalcRepo: recalcRepo, impactRepo: impactRepo}
 }
 
 // Preview classifies the direct children of parent and gathers the product
@@ -120,9 +115,7 @@ func (s *RecalcService) Preview(ctx context.Context, parent *mbspin.Entity) (*Re
 		return nil, err
 	}
 	res := &RecalcResult{Skipped: skipped}
-	if err := s.runLDRCascade(ctx, parent, candidates, res); err != nil {
-		return nil, err
-	}
+	runLDRCascade(parent, candidates, res)
 	if err := s.attachImpact(ctx, parent, res); err != nil {
 		return nil, err
 	}
@@ -178,9 +171,7 @@ func (s *RecalcService) Apply(ctx context.Context, in ApplyInput) (*RecalcResult
 		})
 	}
 
-	if err := s.runLDRCascade(ctx, in.Parent, candidates, res); err != nil {
-		return nil, err
-	}
+	runLDRCascade(in.Parent, candidates, res)
 
 	if err := s.attachImpact(ctx, in.Parent, res); err != nil {
 		return nil, err
@@ -286,7 +277,7 @@ func scaleChildDozing(parent, child *mbspin.Entity) (float64, bool) {
 
 // runLDRCascade is the Task D counterpart of the dozing loop in Apply/Preview:
 // it filters candidates (already dozing-candidates per classify's IsRnD() gate)
-// down to the LDR-eligible subset and scales/converts each one, populating
+// down to the LDR-eligible subset and scales each one, populating
 // res.LDRRecalculated / res.LDRIncomplete.
 //
 // Eligibility: an R&D child locked ACTUAL (LDRIsActual, e.g. a duplicate
@@ -298,15 +289,12 @@ func scaleChildDozing(parent, child *mbspin.Entity) (float64, bool) {
 // Called from BOTH Preview and Apply: it only ever appends to res, it never
 // writes to the database — the actual persistence happens in Apply, via
 // RecalcApplyInput.LDRUpdates.
-func (s *RecalcService) runLDRCascade(ctx context.Context, parent *mbspin.Entity, candidates []*mbspin.Entity, res *RecalcResult) error {
+func runLDRCascade(parent *mbspin.Entity, candidates []*mbspin.Entity, res *RecalcResult) {
 	for _, child := range candidates {
 		if child.LDRIsActual() {
 			continue
 		}
-		newLDR, ok, err := scaleAndConvertChildLDR(ctx, s.factorRepo, parent, child)
-		if err != nil {
-			return err
-		}
+		newLDR, ok := scaleChildLDR(parent, child)
 		if !ok {
 			res.LDRIncomplete = append(res.LDRIncomplete, child.ID())
 			continue
@@ -315,52 +303,38 @@ func (s *RecalcService) runLDRCascade(ctx context.Context, parent *mbspin.Entity
 			SpinID: child.ID(), NewLDRCalculatedPct: newLDR,
 		})
 	}
-	return nil
 }
 
-// parentEffectiveLDR returns the parent's "current effective LDR" (Task D
-// business rule 3): LDRCalculatedPct value-or-0 plus LDRAdjustmentPct
-// value-or-0. ok is false only when BOTH are nil — i.e. the parent has no LDR
-// data at all, in which case there is nothing to scale from and the caller
-// must NOT fabricate a zero-value cascade.
-func parentEffectiveLDR(parent *mbspin.Entity) (float64, bool) {
-	calc, adj := parent.LDRCalculatedPct(), parent.LDRAdjustmentPct()
-	if calc == nil && adj == nil {
+// parentCalculatedLDR returns the parent's CALCULATED LDR — the only cascade
+// reference (mb-doz-cross decision 1). The parent's adjustment is deliberately
+// ignored: it is a manual correction local to that spin and must never leak
+// into children. ok is false when the parent has no calculated LDR, in which
+// case the caller must NOT fabricate a cascade (not even from an adjustment).
+func parentCalculatedLDR(parent *mbspin.Entity) (float64, bool) {
+	calc := parent.LDRCalculatedPct()
+	if calc == nil {
 		return 0, false
 	}
-	var out float64
-	if calc != nil {
-		out += *calc
-	}
-	if adj != nil {
-		out += *adj
-	}
-	return out, true
+	return *calc, true
 }
 
-// scaleAndConvertChildLDR implements the Task D LDR cascade for one child:
-// Scale FIRST (mbdozing.ScaleLDR, same operand pattern as scaleChildDozing —
-// reference operands from the parent, target operands from the child), THEN,
-// only if BOTH sides carry a non-empty CrossSection() AND they differ, convert
-// across cross-section codes via mbdozing.ConvertCrossSection using the factor
-// looked up from factorRepo.GetByPair (Task D business rules 3-5).
+// scaleChildLDR implements the LDR cascade for one child:
+// LDR_child = calc_parent × √(den_p/fil_p) / √(den_c/fil_c) (mbdozing.ScaleLDR,
+// same operand pattern as scaleChildDozing). Cross section plays NO part here:
+// mbdozing.ConvertCrossSection is a display-only reference and is never
+// persisted (mb-doz-cross decision 1).
 //
-// Returns ok=false (no error) for every "can't compute yet" outcome: parent has
-// no effective LDR at all, a denier/filament operand is absent on either side,
-// cross-section data is missing on one side (never assume "same" when it is
-// actually unknown), or the factor lookup reports mbcrosssection.ErrFactorNotFound.
-// It returns a real error only when factorRepo.GetByPair fails for an
-// infrastructure reason distinct from "not found" — that must propagate rather
-// than being silently swallowed as incomplete.
-func scaleAndConvertChildLDR(ctx context.Context, factorRepo mbcrosssection.FactorRepository, parent, child *mbspin.Entity) (float64, bool, error) {
-	ref, ok := parentEffectiveLDR(parent)
+// Returns ok=false for every "can't compute yet" outcome: the parent has no
+// calculated LDR, or a denier/filament operand is absent/zero on either side.
+func scaleChildLDR(parent, child *mbspin.Entity) (float64, bool) {
+	ref, ok := parentCalculatedLDR(parent)
 	if !ok {
-		return 0, false, nil
+		return 0, false
 	}
 	pdn, pf := parent.Denier(), parent.Filament()
 	cdn, cf := child.Denier(), child.Filament()
 	if pdn == nil || pf == nil || cdn == nil || cf == nil {
-		return 0, false, nil
+		return 0, false
 	}
 	scaled, err := mbdozing.ScaleLDR(mbdozing.ScaleInput{
 		LDRRef:         ref,
@@ -370,39 +344,10 @@ func scaleAndConvertChildLDR(ctx context.Context, factorRepo mbcrosssection.Fact
 		FilamentTarget: float64(*cf),
 	})
 	if err != nil {
-		// ScaleLDR's error is a rejected-arithmetic case (zero filament), not an
-		// infrastructure failure — same "incomplete, no error" shape scaleChildDozing
-		// already uses for its own ScaleLDR call.
-		return 0, false, nil //nolint:nilerr // arithmetic rejection => incomplete, not an error
+		// Rejected arithmetic (zero filament) => incomplete, not an error.
+		return 0, false
 	}
-
-	pcs, ccs := parent.CrossSection(), child.CrossSection()
-	if pcs == nil || ccs == nil || *pcs == "" || *ccs == "" {
-		// Cross-section unknown on at least one side: Task D business rule 4
-		// forbids assuming "same" when the data is actually missing.
-		return 0, false, nil
-	}
-	if *pcs == *ccs {
-		// Same cross section on both sides: skip the XSECTION step entirely,
-		// the Scale result stands as-is.
-		return scaled, true, nil
-	}
-
-	factor, err := factorRepo.GetByPair(ctx, *pcs, *ccs)
-	if err != nil {
-		if errors.Is(err, mbcrosssection.ErrFactorNotFound) {
-			return 0, false, nil
-		}
-		return 0, false, fmt.Errorf("look up cross-section factor %s->%s: %w", *pcs, *ccs, err)
-	}
-	converted, err := mbdozing.ConvertCrossSection(scaled, factor)
-	if err != nil {
-		// A non-positive factor or unrecognized operation is bad master data, not
-		// an infrastructure failure — treated as incomplete for this pass rather
-		// than propagated, same rationale as the ScaleLDR branch above.
-		return 0, false, nil //nolint:nilerr // rejected factor data => incomplete, not an error
-	}
-	return converted, true, nil
+	return scaled, true
 }
 
 // attachImpact fills the D24 preview fields.
