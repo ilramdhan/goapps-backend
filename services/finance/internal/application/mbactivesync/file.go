@@ -177,7 +177,19 @@ func parseSpec(r *FileRow) {
 	if len(seg) > 2 {
 		r.CS = seg[2]
 	}
+	// Cross section can sit after a space-containing segment (e.g. "2 (TWO PLY)"),
+	// so scan the whole name's '/' segments after denier/filament for a known code.
+	// ponytail: known codes hardcoded; add to mst_mb_cross_section lookup when codes change.
+	all := strings.Split(strings.Join(parts[1:], " "), "/")
+	for _, s := range all[min(2, len(all)):] {
+		if v := strings.ToUpper(strings.TrimSpace(s)); knownCrossSections[v] {
+			r.CS = v
+			return
+		}
+	}
 }
+
+var knownCrossSections = map[string]bool{"RND": true, "TBL": true, "OTL": true, "SPC": true, "PLS": true, "RSD": true}
 
 func isDigits(s string) bool {
 	if s == "" {
