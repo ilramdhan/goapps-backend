@@ -7,10 +7,14 @@ package mbspin
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
+	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbcrosssection"
+	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbdozing"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 )
 
@@ -43,7 +47,12 @@ type DuplicateCommand struct {
 	// FgProductID optionally links the clone to an FG (POY) product (>0 = set).
 	FgProductID *int64
 	// RunLDRPct optionally gives the clone its own locked-actual LDR (> 0).
+	// nil => the clone gets the source's calculated LDR scaled to its own
+	// denier/filament (mbdozing.ScaleLDR), with run_ldr and adjustment NULL.
 	RunLDRPct *float64
+	// CrossSection optionally overrides the copied cross section. It is trimmed;
+	// empty => keep the source value. Must be an active mst_mb_cross_section code.
+	CrossSection *string
 	// ActorUserID lands in created_by and mbs_duplicated_by.
 	ActorUserID string
 }
@@ -62,8 +71,15 @@ type DuplicateResult struct {
 
 // DuplicateHandler orchestrates the duplicate-spin use case.
 type DuplicateHandler struct {
-	repo   mbspin.Repository
-	recalc *RecalcService
+	repo          mbspin.Repository
+	recalc        *RecalcService
+	crossSections CrossSectionLookup
+}
+
+// CrossSectionLookup is the slice of mbcrosssection.Repository the duplicate
+// path needs to validate a cross-section override.
+type CrossSectionLookup interface {
+	GetByCode(ctx context.Context, code string) (*mbcrosssection.Entity, error)
 }
 
 // NewDuplicateHandler creates a DuplicateHandler. recalc may be nil, in which
@@ -72,16 +88,23 @@ func NewDuplicateHandler(repo mbspin.Repository, recalc *RecalcService) *Duplica
 	return &DuplicateHandler{repo: repo, recalc: recalc}
 }
 
+// WithCrossSections wires the cross-section master used to validate
+// DuplicateCommand.CrossSection. Without it any override is rejected.
+func (h *DuplicateHandler) WithCrossSections(cs CrossSectionLookup) *DuplicateHandler {
+	h.crossSections = cs
+	return h
+}
+
 // Handle validates, clones, and previews.
 //
 // Order matters: the ORION uniqueness gate runs BEFORE DuplicateSpin so a
 // rejected code costs no write, and the preview runs AFTER the commit so it
 // reports the tree as it actually stands.
 //
-// ⛔ NO RECALCULATION HAPPENS HERE. A clone copies its source's dozing verbatim,
-// so no number moved and there is nothing to recompute — not on the child spins
-// (they are only classified and reported), and above all not on yarn products
-// (D24). The impact_* figures are counted with a SELECT.
+// ⛔ NO RECALCULATION HAPPENS HERE beyond the clone's own calculated LDR (the
+// source's scaled to the clone's denier/filament). Nothing is recomputed on the
+// child spins (they are only classified and reported), and above all not on yarn
+// products (D24). The impact_* figures are counted with a SELECT.
 func (h *DuplicateHandler) Handle(ctx context.Context, cmd DuplicateCommand) (*DuplicateResult, error) {
 	if err := validateDuplicateCommand(cmd); err != nil {
 		return nil, err
@@ -114,15 +137,26 @@ func (h *DuplicateHandler) Handle(ctx context.Context, cmd DuplicateCommand) (*D
 		return nil, err
 	}
 
+	crossSection, err := h.resolveCrossSection(ctx, cmd.CrossSection)
+	if err != nil {
+		return nil, err
+	}
+	var ldrCalc *float64
+	if cmd.RunLDRPct == nil {
+		ldrCalc = scaledCloneLDR(source, cmd.Denier, cmd.Filament)
+	}
+
 	out, err := h.repo.DuplicateSpin(ctx, mbspin.DuplicateInput{
-		SourceSpinID:    cmd.SourceSpinID,
-		MgtName:         cmd.MgtName,
-		Denier:          cmd.Denier,
-		Filament:        cmd.Filament,
-		FgProductID:     cmd.FgProductID,
-		RunLDRPct:       cmd.RunLDRPct,
-		RequireLiveHead: cmd.RequireLiveHead,
-		ActorUserID:     cmd.ActorUserID,
+		SourceSpinID:     cmd.SourceSpinID,
+		MgtName:          cmd.MgtName,
+		Denier:           cmd.Denier,
+		Filament:         cmd.Filament,
+		FgProductID:      cmd.FgProductID,
+		RunLDRPct:        cmd.RunLDRPct,
+		LDRCalculatedPct: ldrCalc,
+		CrossSection:     crossSection,
+		RequireLiveHead:  cmd.RequireLiveHead,
+		ActorUserID:      cmd.ActorUserID,
 	})
 	if err != nil {
 		return nil, err
@@ -146,6 +180,59 @@ func (h *DuplicateHandler) Handle(ctx context.Context, cmd DuplicateCommand) (*D
 	}
 	res.Recalc = preview
 	return res, nil
+}
+
+// resolveCrossSection trims the override; empty => nil (keep the source value).
+// A non-empty code must be a live, active mst_mb_cross_section row.
+func (h *DuplicateHandler) resolveCrossSection(ctx context.Context, in *string) (*string, error) {
+	if in == nil {
+		return nil, nil
+	}
+	code := strings.TrimSpace(*in)
+	if code == "" {
+		return nil, nil
+	}
+	if h.crossSections == nil {
+		return nil, fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
+	}
+	cs, err := h.crossSections.GetByCode(ctx, code)
+	if errors.Is(err, mbcrosssection.ErrNotFound) {
+		return nil, fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !cs.IsActive() {
+		return nil, fmt.Errorf("%w: %q", mbspin.ErrInvalidCrossSection, code)
+	}
+	return &code, nil
+}
+
+// scaledCloneLDR returns the source's calculated LDR scaled from the source
+// denier/filament to the clone's (override or source), or nil when any operand
+// is missing/non-positive — the repository then copies the source value.
+func scaledCloneLDR(src *mbspin.Entity, denier *float64, filament *int) *float64 {
+	calc, srcDen, srcFil := src.LDRCalculatedPct(), src.Denier(), src.Filament()
+	if calc == nil || srcDen == nil || srcFil == nil {
+		return nil
+	}
+	if denier == nil {
+		denier = srcDen
+	}
+	if filament == nil {
+		filament = srcFil
+	}
+	if *srcDen <= 0 || *denier <= 0 {
+		return nil
+	}
+	v, err := mbdozing.ScaleLDR(mbdozing.ScaleInput{
+		LDRRef: *calc, DenierRef: *srcDen, FilamentRef: float64(*srcFil),
+		DenierTarget: *denier, FilamentTarget: float64(*filament),
+	})
+	if err != nil { // non-positive filament
+		return nil
+	}
+	return &v
 }
 
 // ensureOrionItemCodeUnique is the SOLE enforcer of ORION item-code uniqueness:

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/application/mbspin"
+	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbcrosssection"
 	mbspindomain "github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 )
 
@@ -133,5 +134,93 @@ func TestDuplicateHandler_Handle(t *testing.T) {
 		_, err := handler.Handle(ctx, mbspin.DuplicateCommand{SourceSpinID: sourceID, ActorUserID: "admin"})
 		require.NoError(t, err)
 		mockRepo.AssertExpectations(t)
+	})
+}
+
+// fakeCrossSections serves mbcrosssection rows by code (nil map entry => not found).
+type fakeCrossSections map[string]bool // code -> isActive
+
+func (f fakeCrossSections) GetByCode(_ context.Context, code string) (*mbcrosssection.Entity, error) {
+	active, ok := f[code]
+	if !ok {
+		return nil, mbcrosssection.ErrNotFound
+	}
+	return mbcrosssection.Reconstruct("id-"+code, code, code, "", 1, active, "", "", "", "", "", ""), nil
+}
+
+// newLDRSpin builds a root source spin with denier/filament and a calculated LDR.
+func newLDRSpin(t *testing.T, headID uuid.UUID, den *float64, fil *int, calc *float64) *mbspindomain.Entity {
+	t.Helper()
+	e, err := mbspindomain.New(headID, "Spin LDR", nil, nil, den, fil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "admin")
+	require.NoError(t, err)
+	adj := -0.1
+	e.HydrateShadeAndLDR(mbspindomain.ShadeAndLDR{LDRType: mbspindomain.LDRTypeCalculated, LDRCalculatedPct: calc, LDRAdjustmentPct: &adj})
+	return e
+}
+
+func TestDuplicateHandler_CrossSectionAndScale(t *testing.T) {
+	ctx := context.Background()
+	f64 := func(v float64) *float64 { return &v }
+	i := func(v int) *int { return &v }
+	str := func(v string) *string { return &v }
+
+	// run executes one duplicate and returns the DuplicateInput the repo saw.
+	run := func(t *testing.T, src *mbspindomain.Entity, cmd mbspin.DuplicateCommand) (mbspindomain.DuplicateInput, error) {
+		t.Helper()
+		repo := new(MockRepository)
+		h := mbspin.NewDuplicateHandler(repo, nil).WithCrossSections(fakeCrossSections{"TBL": true, "OLD": false})
+		sourceID, newID := uuid.New(), uuid.New()
+		var got mbspindomain.DuplicateInput
+		repo.On("GetByID", ctx, sourceID).Return(src, nil)
+		repo.On("DuplicateSpin", ctx, mock.Anything).Run(func(a mock.Arguments) {
+			got = a.Get(1).(mbspindomain.DuplicateInput)
+		}).Return(mbspindomain.DuplicateOutput{NewSpinID: newID, ParentSpinID: sourceID, HeadID: src.HeadID()}, nil).Maybe()
+		repo.On("GetByID", ctx, newID).Return(src, nil).Maybe()
+		cmd.SourceSpinID, cmd.ActorUserID = sourceID, "admin"
+		_, err := h.Handle(ctx, cmd)
+		if err != nil {
+			repo.AssertNotCalled(t, "DuplicateSpin", mock.Anything, mock.Anything)
+		}
+		return got, err
+	}
+	head := uuid.New()
+
+	t.Run("valid override is trimmed and passed", func(t *testing.T) {
+		in, err := run(t, newLDRSpin(t, head, nil, nil, nil), mbspin.DuplicateCommand{CrossSection: str("  TBL ")})
+		require.NoError(t, err)
+		require.NotNil(t, in.CrossSection)
+		assert.Equal(t, "TBL", *in.CrossSection)
+	})
+	t.Run("empty override keeps source", func(t *testing.T) {
+		in, err := run(t, newLDRSpin(t, head, nil, nil, nil), mbspin.DuplicateCommand{CrossSection: str("   ")})
+		require.NoError(t, err)
+		assert.Nil(t, in.CrossSection)
+	})
+	for _, code := range []string{"NOPE", "OLD"} {
+		t.Run("unknown or inactive override rejected: "+code, func(t *testing.T) {
+			_, err := run(t, newLDRSpin(t, head, nil, nil, nil), mbspin.DuplicateCommand{CrossSection: str(code)})
+			assert.ErrorIs(t, err, mbspindomain.ErrInvalidCrossSection)
+		})
+	}
+
+	t.Run("golden scale 380/144@1.76 -> 760/216", func(t *testing.T) {
+		in, err := run(t, newLDRSpin(t, head, f64(380), i(144), f64(1.76)),
+			mbspin.DuplicateCommand{Denier: f64(760), Filament: i(216)})
+		require.NoError(t, err)
+		require.NotNil(t, in.LDRCalculatedPct)
+		assert.InDelta(t, 1.524204710660612, *in.LDRCalculatedPct, 1e-12)
+		assert.Nil(t, in.RunLDRPct)
+	})
+	t.Run("missing denier/filament => no scaled value (repo copies source)", func(t *testing.T) {
+		in, err := run(t, newLDRSpin(t, head, nil, i(144), f64(1.76)), mbspin.DuplicateCommand{Denier: f64(760)})
+		require.NoError(t, err)
+		assert.Nil(t, in.LDRCalculatedPct)
+	})
+	t.Run("explicit RunLDRPct skips scaling", func(t *testing.T) {
+		in, err := run(t, newLDRSpin(t, head, f64(380), i(144), f64(1.76)),
+			mbspin.DuplicateCommand{Denier: f64(760), Filament: i(216), RunLDRPct: f64(0.5)})
+		require.NoError(t, err)
+		assert.Nil(t, in.LDRCalculatedPct)
+		assert.InDelta(t, 0.5, *in.RunLDRPct, 1e-12)
 	})
 }

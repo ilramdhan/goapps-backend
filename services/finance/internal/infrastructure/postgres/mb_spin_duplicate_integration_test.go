@@ -458,7 +458,9 @@ func (s *MBSpinDuplicateSuite) TestDuplicateSpin_FgRules() {
 }
 
 // TestDuplicateSpin_ExplicitLDR: run_ldr = calculated = value, adjustment NULL,
-// LDR locked ACTUAL; without the field the source values are copied.
+// LDR locked ACTUAL; without the field (mb-doz-cross) run_ldr and adjustment are
+// NULL, calculated = LDRCalculatedPct (application-scaled) or the source's, type
+// CALCULATED, and the cross section takes the override.
 func (s *MBSpinDuplicateSuite) TestDuplicateSpin_ExplicitLDR() {
 	src := s.insertSource(mbspin.StatusRnD)
 	_, err := s.db.ExecContext(s.ctx,
@@ -481,9 +483,35 @@ func (s *MBSpinDuplicateSuite) TestDuplicateSpin_ExplicitLDR() {
 	require.NoError(s.T(), err)
 	c2, err := s.repo.GetByID(s.ctx, out2.NewSpinID)
 	require.NoError(s.T(), err)
-	require.InDelta(s.T(), 1.75, *c2.MBSRunLdrPct(), 1e-9)
+	require.Nil(s.T(), c2.MBSRunLdrPct())
 	require.False(s.T(), c2.LDRIsActual())
-	require.InDelta(s.T(), -0.15, *c2.LDRAdjustmentPct(), 1e-9)
+	require.False(s.T(), c2.IsFixedLDR())
+	require.Nil(s.T(), c2.LDRAdjustmentPct())
+	require.InDelta(s.T(), 0.5, *c2.LDRCalculatedPct(), 1e-9)
+	require.Equal(s.T(), mbspin.LDRTypeCalculated, c2.LDRType())
+
+	scaled, xs := 1.524204710660612, "TBL"
+	out3, err := s.repo.DuplicateSpin(s.ctx, mbspin.DuplicateInput{
+		SourceSpinID: src, ActorUserID: "itest-actor", LDRCalculatedPct: &scaled, CrossSection: &xs,
+	})
+	require.NoError(s.T(), err)
+	c3, err := s.repo.GetByID(s.ctx, out3.NewSpinID)
+	require.NoError(s.T(), err)
+	require.InDelta(s.T(), 1.5242, *c3.LDRCalculatedPct(), 1e-9, "rounded to the column scale")
+	require.Nil(s.T(), c3.MBSRunLdrPct())
+	require.Nil(s.T(), c3.LDRAdjustmentPct())
+	require.NotNil(s.T(), c3.CrossSection())
+	require.Equal(s.T(), xs, *c3.CrossSection())
+
+	// No calculated LDR anywhere => NOT_CALCULATED.
+	_, err = s.db.ExecContext(s.ctx, `UPDATE mst_mb_spin SET mbs_ldr_calculated_pct = NULL WHERE mbs_id = $1`, src)
+	require.NoError(s.T(), err)
+	out4, err := s.repo.DuplicateSpin(s.ctx, mbspin.DuplicateInput{SourceSpinID: src, ActorUserID: "itest-actor"})
+	require.NoError(s.T(), err)
+	c4, err := s.repo.GetByID(s.ctx, out4.NewSpinID)
+	require.NoError(s.T(), err)
+	require.Nil(s.T(), c4.LDRCalculatedPct())
+	require.Equal(s.T(), mbspin.LDRTypeNotCalculated, c4.LDRType())
 }
 
 // TestDuplicateSpin_RequireLiveHead: an inactive head is rejected only when the

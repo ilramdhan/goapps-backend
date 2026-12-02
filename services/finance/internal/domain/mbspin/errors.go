@@ -48,6 +48,10 @@ var (
 	ErrDuplicateSourceNotLive = errors.New("mb spin or its MB head is not live (deleted or inactive) and cannot be duplicated")
 	// ErrInvalidDuplicateLDR is returned when the duplicate LDR override is not > 0.
 	ErrInvalidDuplicateLDR = errors.New("duplicate ldr must be greater than zero")
+	// ErrInvalidCrossSection is returned when a duplicate cross-section override
+	// is not an active code of mst_mb_cross_section. The message contains
+	// "invalid" so the generic delivery mapper answers 400.
+	ErrInvalidCrossSection = errors.New("mb spin cross section is invalid or inactive")
 	// ErrAlreadyDuplicated is returned when the SOURCE spin passed to
 	// DuplicateMBSpin already has a non-nil mbs_parent_spin_id, i.e. it is
 	// itself the result of a prior duplicate. Only a root spin (mbs_parent_spin_id
