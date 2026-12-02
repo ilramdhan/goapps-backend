@@ -10,6 +10,8 @@ UPDATE mst_parameter
 
 DELETE FROM public.mst_lookup_master_column
  WHERE lmc_master_code = 'MB_SPIN'
-   AND lmc_column_name = 'mbs_ldr_final';
+   AND lmc_column_name = 'mbs_ldr_final'
+   AND NOT EXISTS (SELECT 1 FROM mst_parameter
+                    WHERE lookup_source_column = 'mbs_ldr_final' AND deleted_at IS NULL);
 
 COMMIT;
