@@ -92,6 +92,16 @@ func newMBSpinHandler(
 	return h, nil
 }
 
+// WithCrossSections enables the cross-section override on DuplicateMBSpin.
+// Without it any mbs_cross_section override is rejected. No-op when the
+// handler was built without the duplicate collaborators.
+func (h *MBSpinHandler) WithCrossSections(cs appmbspin.CrossSectionLookup) *MBSpinHandler {
+	if h.duplicateHandler != nil {
+		h.duplicateHandler = h.duplicateHandler.WithCrossSections(cs)
+	}
+	return h
+}
+
 // CreateMBSpin creates a new MB spin record.
 func (h *MBSpinHandler) CreateMBSpin(ctx context.Context, req *financev1.CreateMBSpinRequest) (*financev1.CreateMBSpinResponse, error) {
 	if baseResp := h.validation.ValidateRequest(req); baseResp != nil {
@@ -471,6 +481,7 @@ func (h *MBSpinHandler) DuplicateMBSpin(ctx context.Context, req *financev1.Dupl
 		RequireLiveHead: true,
 		FgProductID:     fgID,
 		RunLDRPct:       req.MbsRunLdrPct,
+		CrossSection:    req.MbsCrossSection,
 		SourceSpinID:    spinID,
 		HeadID:          &headID,
 		MgtName:         req.MbsMgtName,
@@ -599,6 +610,7 @@ func mbSpinErrorToBaseResponse(err error) *commonv1.BaseResponse {
 		errors.Is(err, mbspin.ErrAlreadyDeleted),
 		errors.Is(err, mbspin.ErrDuplicateSourceNotLive),
 		errors.Is(err, mbspin.ErrInvalidDuplicateLDR),
+		errors.Is(err, mbspin.ErrInvalidCrossSection),
 		errors.Is(err, mbspin.ErrLDRLockedActual):
 		return BadRequestResponse(err.Error())
 	case errors.Is(err, mbspin.ErrTooManyChildren):
