@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+	"github.com/rs/zerolog/log"
 	"github.com/shopspring/decimal"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/erpintegration"
@@ -65,20 +66,20 @@ const erpDemandInsertSQL = `
 		ced_batch_id, ced_period, ced_txn_code, ced_item_kind, ced_item_code, ced_item_name,
 		ced_grade_code, ced_shade_code, ced_item_count, ced_rate_variants, ced_qty_kg,
 		ced_min_rate, ced_max_rate, ced_adj_val, ced_approved_items, ced_posted_items,
-		ced_goapps_batch, ced_goapps_source, ced_loaded_at)
+		ced_goapps_batch, ced_goapps_source, ced_loaded_at, ced_shade_name)
 	SELECT $1, u.period, u.txn, u.kind, u.item, u.item_name,
 	       u.grade, u.shade, u.item_count, u.rate_variants, u.qty,
 	       u.min_rate, u.max_rate, u.adj_val, u.approved, u.posted,
-	       u.gbatch, u.gsource, u.loaded_at
+	       u.gbatch, u.gsource, u.loaded_at, u.shade_name
 	  FROM unnest(
 		$2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
 		$7::text[], $8::text[], $9::int[], $10::int[], $11::numeric[],
 		$12::numeric[], $13::numeric[], $14::numeric[], $15::int[], $16::int[],
-		$17::text[], $18::text[], $19::timestamptz[]
+		$17::text[], $18::text[], $19::timestamptz[], $20::text[]
 	  ) AS u(period, txn, kind, item, item_name,
 	         grade, shade, item_count, rate_variants, qty,
 	         min_rate, max_rate, adj_val, approved, posted,
-	         gbatch, gsource, loaded_at)`
+	         gbatch, gsource, loaded_at, shade_name)`
 
 // replaceDemand is the tx-scoped DELETE + INSERT.
 func replaceDemand(ctx context.Context, q erpQuerier, batchID int64, lines []erpintegration.DemandLine) (int64, error) {
@@ -119,6 +120,7 @@ func demandInsertArgs(batchID int64, lines []erpintegration.DemandLine) []any {
 		qty                            = make([]string, c)
 		minRate, maxRate, adjVal       = make([]sql.NullString, c), make([]sql.NullString, c), make([]sql.NullString, c)
 		loadedAt                       = make([]string, c)
+		shadeName                      = make([]sql.NullString, c)
 	)
 	for i, l := range lines {
 		period[i], txn[i], kind[i], item[i] = l.Period, l.TxnCode, string(l.Kind), l.ItemCode
@@ -129,19 +131,20 @@ func demandInsertArgs(batchID int64, lines []erpintegration.DemandLine) []any {
 		minRate[i], maxRate[i], adjVal[i] = nullDecimalText(l.MinRate), nullDecimalText(l.MaxRate), nullDecimalText(l.AdjVal)
 		gbatch[i], gsource[i] = nullString(l.GoappsBatch), nullString(l.GoappsSource)
 		loadedAt[i] = loadedAtText(l.LoadedAt)
+		shadeName[i] = nullString(l.ShadeName)
 	}
 	return []any{
 		batchID,
 		pq.Array(period), pq.Array(txn), pq.Array(kind), pq.Array(item), pq.Array(name),
 		pq.Array(grade), pq.Array(shade), pq.Array(itemCount), pq.Array(rateVar), pq.Array(qty),
 		pq.Array(minRate), pq.Array(maxRate), pq.Array(adjVal), pq.Array(appr), pq.Array(post),
-		pq.Array(gbatch), pq.Array(gsource), pq.Array(loadedAt),
+		pq.Array(gbatch), pq.Array(gsource), pq.Array(loadedAt), pq.Array(shadeName),
 	}
 }
 
 const erpDemandListSQL = `
 	SELECT ced_batch_id, ced_period, ced_txn_code, ced_item_kind, ced_item_code,
-	       COALESCE(ced_item_name, ''), ced_grade_code, ced_shade_code,
+	       COALESCE(ced_item_name, ''), ced_grade_code, ced_shade_code, COALESCE(ced_shade_name, ''),
 	       ced_item_count, ced_rate_variants, ced_qty_kg::text,
 	       ced_min_rate::text, ced_max_rate::text, ced_adj_val::text,
 	       ced_approved_items, ced_posted_items,
@@ -176,7 +179,7 @@ func scanDemandLine(s rowScanner) (erpintegration.DemandLine, error) {
 		minRate, maxRate, adjVal sql.NullString
 	)
 	if err := s.Scan(&l.BatchID, &l.Period, &l.TxnCode, &kind, &l.ItemCode,
-		&l.ItemName, &l.GradeCode, &l.ShadeCode,
+		&l.ItemName, &l.GradeCode, &l.ShadeCode, &l.ShadeName,
 		&l.ItemCount, &l.RateVariants, &qty,
 		&minRate, &maxRate, &adjVal,
 		&l.ApprovedItems, &l.PostedItems,
@@ -223,4 +226,21 @@ func loadedAtText(t time.Time) string {
 		t = time.Now()
 	}
 	return t.UTC().Format(time.RFC3339Nano)
+}
+
+const erpDemandNamesSQL = `
+	SELECT COALESCE(MAX(ced_item_name), ''), COALESCE(MAX(ced_shade_name), '')
+	  FROM cst_erp_adj_demand
+	 WHERE ced_batch_id = $1
+	   AND upper(trim(ced_item_code)) = upper(trim($2))
+	   AND upper(trim(ced_shade_code)) = upper(trim($3))`
+
+// DemandNames returns the ERP item and shade names snapshotted for a demand
+// line ("" = unknown). Best effort: an error is logged and yields empty names.
+func (r *ErpDemandRepository) DemandNames(ctx context.Context, batchID int64, itemCode, shadeCode string) (itemName, shadeName string) {
+	if err := r.db.QueryRowContext(ctx, erpDemandNamesSQL, batchID, itemCode, shadeCode).Scan(&itemName, &shadeName); err != nil {
+		log.Warn().Err(err).Int64("batch_id", batchID).Msg("erp demand names lookup failed")
+		return "", ""
+	}
+	return itemName, shadeName
 }

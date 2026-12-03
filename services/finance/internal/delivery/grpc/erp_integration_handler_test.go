@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -196,4 +197,20 @@ func TestErpIntegrationHandler_ListErpCoverage_Pagination(t *testing.T) {
 	assert.Equal(t, "IC", resp.Data[0].ErpItemCode)
 	assert.Equal(t, int64(5), resp.Pagination.TotalItems)
 	assert.Equal(t, int32(3), resp.Pagination.TotalPages)
+}
+
+func TestErpIntegrationHandler_ListErpCoverage_DisplayFields(t *testing.T) {
+	l := domain.CoverageLine{ItemCode: "I1", ShadeCode: "S1", ShadeName: "Navy", ItemName: "Yarn", ProductCode: "P-1",
+		GradeCodes: []string{"A", "B"}, QtyKg: decimal.RequireFromString("12.5"), Status: domain.CoverageOK}
+	h := NewErpIntegrationGRPCHandler(ErpIntegrationDeps{Coverage: fakeCoverage{[]domain.CoverageLine{l}}})
+	resp, err := h.ListErpCoverage(ctxWith(), &financev1.ListErpCoverageRequest{BatchId: 1})
+	require.NoError(t, err)
+	require.Len(t, resp.Data, 1)
+	r := resp.Data[0]
+	assert.Equal(t, "P-1", r.ProductCode)
+	assert.Equal(t, "12.5", r.Qty)
+	assert.Equal(t, "S1", r.ShadeCode)
+	assert.Equal(t, "Navy", r.ShadeName)
+	assert.Equal(t, "Yarn", r.ItemName)
+	assert.Equal(t, []string{"A", "B"}, r.GradeCodes)
 }

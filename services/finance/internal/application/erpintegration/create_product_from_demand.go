@@ -27,6 +27,7 @@ type NewDemandProduct struct {
 	ProductTypeID int32
 	ProductName   string
 	ShadeCode     string
+	ShadeName     string // optional; "" = unknown
 	ActorUserID   string
 }
 
@@ -58,9 +59,10 @@ type ProductFromDemandTypes interface {
 	GetByCode(ctx context.Context, code string) (*cptdomain.CostProductType, error)
 }
 
-// ProductFromDemandNames optionally resolves the ERP item name ("" = unknown).
+// ProductFromDemandNames optionally resolves the snapshotted ERP item and
+// shade names of a demand line ("" = unknown). Best effort: never fails.
 type ProductFromDemandNames interface {
-	ItemName(ctx context.Context, itemCode string) string
+	DemandNames(ctx context.Context, batchID int64, itemCode, shadeCode string) (itemName, shadeName string)
 }
 
 // CreateProductFromDemand creates a yarn product master from a NO_MAPPING
@@ -98,14 +100,16 @@ func (u *CreateProductFromDemand) Handle(ctx context.Context, batchID, cecID int
 	if err != nil {
 		return 0, err
 	}
-	name := code
+	name, shadeName := code, ""
 	if u.names != nil {
-		if n := strings.TrimSpace(u.names.ItemName(ctx, code)); n != "" {
+		itemName, sn := u.names.DemandNames(ctx, batchID, code, line.ShadeCode)
+		if n := strings.TrimSpace(itemName); n != "" {
 			name = n
 		}
+		shadeName = strings.TrimSpace(sn)
 	}
 	id, err := u.create.CreateProduct(ctx, NewDemandProduct{
-		ProductTypeID: pt.TypeID(), ProductName: name, ShadeCode: line.ShadeCode, ActorUserID: actor,
+		ProductTypeID: pt.TypeID(), ProductName: name, ShadeCode: line.ShadeCode, ShadeName: shadeName, ActorUserID: actor,
 	})
 	if err != nil {
 		return 0, err

@@ -13,7 +13,7 @@ package oracle
 // exposes PERIOD (YYYYMM), TXN_CODE, ITEM_CODE, ITEM_NAME, GRADE_CODE_1,
 // GRADE_CODE_2, HEAD_COUNT, ITEM_COUNT, RATE_VARIANTS, QTY_KG, MIN_RATE,
 // MAX_RATE, ADJ_VAL, APPROVED_ITEMS, POSTED_ITEMS, GOAPPS_BATCH,
-// GOAPPS_SOURCE. The base-table query returns the same columns (I-4).
+// GOAPPS_SOURCE, SHADE_NAME. The base-table query returns the same columns (I-4).
 
 import (
 	"context"
@@ -36,7 +36,7 @@ const (
        TO_CHAR(MIN_RATE, 'TM9', 'NLS_NUMERIC_CHARACTERS=''.,''') MIN_RATE,
        TO_CHAR(MAX_RATE, 'TM9', 'NLS_NUMERIC_CHARACTERS=''.,''') MAX_RATE,
        TO_CHAR(ADJ_VAL, 'TM9', 'NLS_NUMERIC_CHARACTERS=''.,''') ADJ_VAL,
-       APPROVED_ITEMS, POSTED_ITEMS, GOAPPS_BATCH, GOAPPS_SOURCE
+       APPROVED_ITEMS, POSTED_ITEMS, GOAPPS_BATCH, GOAPPS_SOURCE, SHADE_NAME
   FROM MGTDAT.V_GOAPPS_ADJ_DEMAND
  WHERE PERIOD = :1
    AND TXN_CODE IN ('INVADJ', 'MBINVADJ', 'MBINVADJRP')`
@@ -55,10 +55,12 @@ const (
        TO_CHAR(SUM(i.ADJI_VAL), 'TM9', 'NLS_NUMERIC_CHARACTERS=''.,''') ADJ_VAL,
        SUM(CASE WHEN h.ADJH_APPR_STATUS = 3 THEN 1 ELSE 0 END) APPROVED_ITEMS,
        SUM(CASE WHEN h.ADJH_POST_STATUS IS NOT NULL THEN 1 ELSE 0 END) POSTED_ITEMS,
-       MAX(i.ADJI_FLEX_13) GOAPPS_BATCH, MAX(i.ADJI_FLEX_14) GOAPPS_SOURCE
+       MAX(i.ADJI_FLEX_13) GOAPPS_BATCH, MAX(i.ADJI_FLEX_14) GOAPPS_SOURCE,
+       MAX(g2.GRADE_NAME) SHADE_NAME
   FROM MGTDAT.OT_ADJ_HEAD h
   JOIN MGTDAT.OT_ADJ_ITEM i ON i.ADJI_ADJH_SYS_ID = h.ADJH_SYS_ID
   LEFT JOIN MGTDAT.OM_ITEM it ON it.ITEM_CODE = i.ADJI_ITEM_CODE
+  LEFT JOIN MGTDAT.OM_GRADE_CODE_2 g2 ON g2.GRADE_CODE = i.ADJI_GRADE_CODE_2
  WHERE h.ADJH_TXN_CODE IN ('INVADJ', 'MBINVADJ', 'MBINVADJRP')
    AND h.ADJH_DT >= TO_DATE(:1, 'YYYYMM')
    AND h.ADJH_DT < ADD_MONTHS(TO_DATE(:2, 'YYYYMM'), 1)
@@ -144,13 +146,13 @@ func (r *ErpDemandReader) LoadAdjDemand(ctx context.Context, period string) (out
 // scanDemandRow scans one demand row in the column-contract order.
 func scanDemandRow(rows Rows) (erpintegration.ErpDemandRow, error) {
 	var (
-		period, txn, item, name, grade, shade, batch, src sql.NullString
-		heads, items, variants, approved, posted          sql.NullInt64
-		qty, minRate, maxRate, adjVal                     sql.NullString
+		period, txn, item, name, grade, shade, batch, src, shadeName sql.NullString
+		heads, items, variants, approved, posted                     sql.NullInt64
+		qty, minRate, maxRate, adjVal                                sql.NullString
 	)
 	if err := rows.Scan(&period, &txn, &item, &name, &grade, &shade,
 		&heads, &items, &variants, &qty, &minRate, &maxRate, &adjVal,
-		&approved, &posted, &batch, &src); err != nil {
+		&approved, &posted, &batch, &src, &shadeName); err != nil {
 		return erpintegration.ErpDemandRow{}, fmt.Errorf("scan: %w", err)
 	}
 	row := erpintegration.ErpDemandRow{
@@ -160,6 +162,7 @@ func scanDemandRow(rows Rows) (erpintegration.ErpDemandRow, error) {
 		ItemName:      trimNull(name),
 		GradeCode:     trimNull(grade),
 		ShadeCode:     trimNull(shade),
+		ShadeName:     trimNull(shadeName),
 		HeadCount:     heads.Int64,
 		ItemCount:     items.Int64,
 		RateVariants:  variants.Int64,

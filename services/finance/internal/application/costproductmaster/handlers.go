@@ -27,6 +27,7 @@ type CreateCommand struct {
 	ProductTypeID int32
 	ProductName   string
 	ShadeCode     string
+	ShadeName     string // optional; used only when the shade master is auto-created
 	GradeCode     string
 	Description   string
 	Flex01        string // legacy_erp_compound_key
@@ -181,7 +182,7 @@ func (h *CreateHandler) Handle(ctx context.Context, cmd CreateCommand) (*domain.
 		return nil, err
 	}
 	if cmd.ShadeCode != "" {
-		appshade.EnsureShadeMaster(ctx, h.shades, cmd.ShadeCode, "", cmd.ActorUserID)
+		appshade.EnsureShadeMaster(ctx, h.shades, cmd.ShadeCode, cmd.ShadeName, cmd.ActorUserID)
 	}
 	if h.autoFill != nil {
 		h.autoFill.BestEffort(ctx, []int64{p.ProductSysID()}, cmd.ActorUserID)

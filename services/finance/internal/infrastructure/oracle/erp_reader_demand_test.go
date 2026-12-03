@@ -92,7 +92,7 @@ func TestErpDemandReader_View(t *testing.T) {
 	}
 
 	r0 := rows[0]
-	if r0.TxnCode != erpintegration.TxnInvAdj || r0.ItemCode != "FGX0001" || r0.GradeCode != "AX" || r0.ShadeCode != "SH01" ||
+	if r0.TxnCode != erpintegration.TxnInvAdj || r0.ItemCode != "FGX0001" || r0.GradeCode != "AX" || r0.ShadeCode != "SH01" || r0.ShadeName != "Shade One" ||
 		r0.HeadCount != 2 || r0.ItemCount != 5 || r0.RateVariants != 1 {
 		t.Errorf("row 0 mapping wrong: %+v", r0)
 	}
@@ -102,7 +102,7 @@ func TestErpDemandReader_View(t *testing.T) {
 	}
 	// Row 1: trimmed code, blank shade, NULL rates/value.
 	r1 := rows[1]
-	if r1.ItemCode != "FGX0002" || r1.ShadeCode != "" || r1.MinRate.Valid || r1.MaxRate.Valid || r1.AdjVal.Valid {
+	if r1.ItemCode != "FGX0002" || r1.ShadeCode != "" || r1.ShadeName != "" || r1.MinRate.Valid || r1.MaxRate.Valid || r1.AdjVal.Valid {
 		t.Errorf("row 1 NULL/trim handling wrong: %+v", r1)
 	}
 	if !r1.QtyKg.Equal(dec(t, "0.001")) {
@@ -134,7 +134,7 @@ func TestErpDemandReader_BaseTables(t *testing.T) {
 	}
 	assertReadOnly(t, rec.Querier)
 	sql := rec.Queries()[0]
-	for _, want := range []string{"MGTDAT.OT_ADJ_HEAD", "MGTDAT.OT_ADJ_ITEM", "'INVADJ', 'MBINVADJ', 'MBINVADJRP'", "/ 1000"} {
+	for _, want := range []string{"MGTDAT.OT_ADJ_HEAD", "MGTDAT.OT_ADJ_ITEM", "LEFT JOIN MGTDAT.OM_GRADE_CODE_2", "'INVADJ', 'MBINVADJ', 'MBINVADJRP'", "/ 1000"} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("base SQL missing %q", want)
 		}
@@ -212,16 +212,16 @@ func TestErpDemandReader_Errors(t *testing.T) {
 	}
 
 	cols := []string{"PERIOD", "TXN_CODE", "ITEM_CODE", "ITEM_NAME", "GRADE_CODE_1", "GRADE_CODE_2", "HEAD_COUNT", "ITEM_COUNT",
-		"RATE_VARIANTS", "QTY_KG", "MIN_RATE", "MAX_RATE", "ADJ_VAL", "APPROVED_ITEMS", "POSTED_ITEMS", "GOAPPS_BATCH", "GOAPPS_SOURCE"}
+		"RATE_VARIANTS", "QTY_KG", "MIN_RATE", "MAX_RATE", "ADJ_VAL", "APPROVED_ITEMS", "POSTED_ITEMS", "GOAPPS_BATCH", "GOAPPS_SOURCE", "SHADE_NAME"}
 	bad := map[string][]string{
-		"period mismatch": {"202607", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "", "", "", "0", "0", "", ""},
-		"null qty":        {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "", "", "", "", "0", "0", "", ""},
-		"bad qty":         {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1,5", "", "", "", "0", "0", "", ""},
-		"bad min rate":    {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "x", "", "", "0", "0", "", ""},
-		"bad max rate":    {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "1", "x", "", "0", "0", "", ""},
-		"bad adj val":     {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "1", "1", "x", "0", "0", "", ""},
-		"blank item":      {"202608", "INVADJ", "  ", "", "AX", "S", "1", "1", "1", "1", "", "", "", "0", "0", "", ""},
-		"bad int":         {"202608", "INVADJ", "FGX1", "", "AX", "S", "one", "1", "1", "1", "", "", "", "0", "0", "", ""},
+		"period mismatch": {"202607", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "", "", "", "0", "0", "", "", ""},
+		"null qty":        {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "", "", "", "", "0", "0", "", "", ""},
+		"bad qty":         {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1,5", "", "", "", "0", "0", "", "", ""},
+		"bad min rate":    {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "x", "", "", "0", "0", "", "", ""},
+		"bad max rate":    {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "1", "x", "", "0", "0", "", "", ""},
+		"bad adj val":     {"202608", "INVADJ", "FGX1", "", "AX", "S", "1", "1", "1", "1", "1", "1", "x", "0", "0", "", "", ""},
+		"blank item":      {"202608", "INVADJ", "  ", "", "AX", "S", "1", "1", "1", "1", "", "", "", "0", "0", "", "", ""},
+		"bad int":         {"202608", "INVADJ", "FGX1", "", "AX", "S", "one", "1", "1", "1", "", "", "", "0", "0", "", "", ""},
 	}
 	for name, row := range bad {
 		q := fakeoracle.New()
