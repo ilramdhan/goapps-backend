@@ -28,7 +28,8 @@ var bulkTransitionEvents = map[string]string{
 
 // BulkTransitionByFilter moves every row matching f (Status forced to from) to
 // status to in one transaction and one statement: rows are locked FOR UPDATE,
-// MB rows and ACTUAL rows of a locked period stay untouched and are reported,
+// MB rows stay untouched and are only counted (MB Push to Head approves them),
+// ACTUAL rows of a locked period stay untouched and are reported,
 // and one cost_audit_log row is written per transitioned row. The period lock
 // is read FOR SHARE inside the same transaction, as in MarkVerified.
 func (r *CostResultRepository) BulkTransitionByFilter(
@@ -76,25 +77,24 @@ WITH sel AS (
 	  FROM upd u
 )
 SELECT (SELECT count(*) FROM upd),
-       (SELECT count(*) FROM sel WHERE is_mb OR is_locked),
-       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', s.cpc_cost_id, 'code', s.code, 'mb', s.is_mb, 'locked', s.is_locked))
-                   FROM (SELECT * FROM sel WHERE is_mb OR is_locked ORDER BY cpc_cost_id LIMIT $%[4]d) s), '[]')`,
+       (SELECT count(*) FROM sel WHERE NOT is_mb AND is_locked),
+       (SELECT count(*) FROM sel WHERE is_mb),
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', s.cpc_cost_id, 'code', s.code))
+                   FROM (SELECT * FROM sel WHERE NOT is_mb AND is_locked ORDER BY cpc_cost_id LIMIT $%[4]d) s), '[]')`,
 			pLocked, pBy, pEvt, pMax, whereSQL, fmt.Sprintf(set, fmt.Sprintf("$%d", pBy)), fmt.Sprintf("'%s'", to), pFrom)
 		var failuresJSON []byte
-		if err := tx.QueryRowContext(ctx, q, args...).Scan(&out.OK, &out.Failed, &failuresJSON); err != nil {
+		if err := tx.QueryRowContext(ctx, q, args...).Scan(&out.OK, &out.Failed, &out.SkippedMB, &failuresJSON); err != nil {
 			return fmt.Errorf("bulk transition %s->%s: %w", from, to, err)
 		}
 		var rows []struct {
-			ID     int64  `json:"id"`
-			Code   string `json:"code"`
-			MB     bool   `json:"mb"`
-			Locked bool   `json:"locked"`
+			ID   int64  `json:"id"`
+			Code string `json:"code"`
 		}
 		if err := json.Unmarshal(failuresJSON, &rows); err != nil {
 			return fmt.Errorf("bulk transition failures: %w", err)
 		}
 		for _, x := range rows {
-			out.Failures = append(out.Failures, costcalc.BulkTransitionFailure{CostID: x.ID, ProductCode: x.Code, MB: x.MB, Locked: x.Locked})
+			out.Failures = append(out.Failures, costcalc.BulkTransitionFailure{CostID: x.ID, ProductCode: x.Code, Locked: true})
 		}
 		return nil
 	})

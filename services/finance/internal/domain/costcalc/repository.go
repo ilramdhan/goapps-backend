@@ -90,25 +90,26 @@ type ResultRepository interface {
 
 // ResultBulkTransitioner is an optional ResultRepository capability: one
 // set-based status transition (from -> to) of every row matching f, in a single
-// transaction, writing one cost_audit_log row per transitioned row. MB rows and
-// ACTUAL rows of a locked period are skipped. Failed counts every matching row
-// left in the source status; Failures lists at most maxFailures of them.
+// transaction, writing one cost_audit_log row per transitioned row. MB rows are
+// not eligible (MB Push to Head approves them) and are only counted in
+// SkippedMB. ACTUAL rows of a locked period are refused: Failed counts them and
+// Failures lists at most maxFailures of them.
 type ResultBulkTransitioner interface {
 	BulkTransitionByFilter(ctx context.Context, f ResultListFilter, from, to, by string, maxFailures int) (BulkTransitionOutcome, error)
 }
 
 // BulkTransitionOutcome is the result of BulkTransitionByFilter.
 type BulkTransitionOutcome struct {
-	OK       int
-	Failed   int
-	Failures []BulkTransitionFailure
+	OK        int
+	Failed    int
+	SkippedMB int
+	Failures  []BulkTransitionFailure
 }
 
 // BulkTransitionFailure is one matching row that was not transitioned.
 type BulkTransitionFailure struct {
 	CostID      int64
 	ProductCode string
-	MB          bool
 	Locked      bool
 }
 

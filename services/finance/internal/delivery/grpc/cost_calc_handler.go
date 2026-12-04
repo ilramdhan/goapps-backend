@@ -778,7 +778,11 @@ func (h *CostCalcHandler) runBulk(ctx context.Context, bh *costcalc.BulkTransiti
 			CostId: f.CostID, ProductCode: f.ProductCode, Reason: bulkFailureReason(f.Err),
 		})
 	}
-	return res, successResponse(strconv.Itoa(out.OK) + " cost results " + verb + ", " + strconv.Itoa(out.Failed) + " failed")
+	msg := strconv.Itoa(out.OK) + " cost results " + verb + ", " + strconv.Itoa(out.Failed) + " failed"
+	if out.SkippedMB > 0 {
+		msg += ", " + strconv.Itoa(out.SkippedMB) + " MB rows skipped (approved by MB Push to Head)"
+	}
+	return res, successResponse(msg)
 }
 
 // bulkFailureReason turns a per-row error into a client-safe reason; unknown
