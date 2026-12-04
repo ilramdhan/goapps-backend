@@ -66,14 +66,16 @@ func TestCostResultBulkTransitionIntegration(t *testing.T) {
 	}
 	actual202608 := costcalc.ResultListFilter{Period: "202608", CalcType: costcalc.CalcTypeActual}
 
-	// Verify all matching: 3000 CALCULATED ACTUAL rows - BLK-1 (already VERIFIED) - MB.
+	// Verify all matching: 3000 CALCULATED ACTUAL rows - BLK-1 (already VERIFIED);
+	// the MB row is skipped (counted, not a failure) and stays CALCULATED.
 	out, err := repo.BulkTransitionByFilter(ctx, actual202608, "CALCULATED", "VERIFIED", "alice", 5)
 	require.NoError(t, err)
 	assert.Equal(t, n-1, out.OK)
-	assert.Equal(t, 1, out.Failed)
-	require.Len(t, out.Failures, 1)
-	assert.True(t, out.Failures[0].MB)
-	assert.Equal(t, "BLK-MB", out.Failures[0].ProductCode)
+	assert.Zero(t, out.Failed)
+	assert.Empty(t, out.Failures)
+	assert.Equal(t, 1, out.SkippedMB)
+	assert.Equal(t, 1, count(`SELECT count(*) FROM cst_product_cost cpc JOIN cost_product_master pm ON pm.cpm_product_sys_id = cpc.cpc_product_sys_id
+		 WHERE pm.cpm_product_code='BLK-MB' AND cpc.cpc_period='202608' AND cpc.cpc_calculation_type='ACTUAL' AND cpc.cpc_status='CALCULATED'`))
 	assert.Equal(t, n, count(`SELECT count(*) FROM cst_product_cost WHERE cpc_period='202608' AND cpc_calculation_type='ACTUAL' AND cpc_status='VERIFIED'`))
 	assert.Equal(t, n-1, count(`SELECT count(*) FROM cst_product_cost WHERE cpc_period='202608' AND cpc_calculation_type='ACTUAL' AND cpc_verified_by='alice'`))
 	assert.Zero(t, count(`SELECT count(*) FROM cst_product_cost WHERE cpc_calculation_type='FORECAST' AND cpc_verified_by IS NOT NULL`), "FORECAST untouched")
@@ -100,7 +102,8 @@ func TestCostResultBulkTransitionIntegration(t *testing.T) {
 	out, err = repo.BulkTransitionByFilter(ctx, costcalc.ResultListFilter{Period: "202609", CalcType: costcalc.CalcTypeActual}, "CALCULATED", "VERIFIED", "carol", 5)
 	require.NoError(t, err)
 	assert.Zero(t, out.OK)
-	assert.Equal(t, before, out.Failed)
+	assert.Equal(t, before-1, out.Failed, "locked non-MB rows")
+	assert.Equal(t, 1, out.SkippedMB, "MB stays a skip even when locked")
 	assert.Len(t, out.Failures, 5)
 	assert.Equal(t, before, count(`SELECT count(*) FROM cst_product_cost WHERE cpc_period='202609' AND cpc_status='CALCULATED'`))
 }

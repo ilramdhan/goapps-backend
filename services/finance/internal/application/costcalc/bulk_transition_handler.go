@@ -42,11 +42,13 @@ type BulkFailure struct {
 }
 
 // BulkResult summarizes a bulk transition. Failed counts every refused row;
-// Failures lists at most BulkTransitionMaxRows of them.
+// Failures lists at most BulkTransitionMaxRows of them. SkippedMB counts MB rows
+// a filter selection left out (they are approved by MB Push to Head).
 type BulkResult struct {
-	OK       int
-	Failed   int
-	Failures []BulkFailure
+	OK        int
+	Failed    int
+	SkippedMB int
+	Failures  []BulkFailure
 }
 
 // BulkTransitionHandler applies the single-row verify or approve handler to
@@ -105,21 +107,20 @@ func (h *BulkTransitionHandler) Handle(ctx context.Context, sel BulkSelection, a
 	return out, nil
 }
 
-// handleSetBased transitions every matching row in one repository statement,
-// with the same per-row rules as the loop (MB rows and ACTUAL rows of a locked
-// period are refused, rows in another status are not selected).
+// handleSetBased transitions every matching row in one repository statement.
+// MB rows are left out and counted (not failures: MB Push to Head owns them),
+// ACTUAL rows of a locked period are refused, rows in another status are not
+// selected.
 func (h *BulkTransitionHandler) handleSetBased(ctx context.Context, bt costcalcdom.ResultBulkTransitioner, sel BulkSelection, actor string) (*BulkResult, error) {
 	res, err := bt.BulkTransitionByFilter(ctx, h.filter(sel), h.sourceStatus, h.targetStatus, actor, BulkTransitionMaxRows)
 	if err != nil {
 		return nil, fmt.Errorf("bulk %s: %w", h.targetStatus, err)
 	}
-	out := &BulkResult{OK: res.OK, Failed: res.Failed, Failures: make([]BulkFailure, 0, len(res.Failures))}
+	out := &BulkResult{OK: res.OK, Failed: res.Failed, SkippedMB: res.SkippedMB, Failures: make([]BulkFailure, 0, len(res.Failures))}
 	for _, f := range res.Failures {
-		reason := fmt.Errorf("cost %d: %w", f.CostID, costcalcdom.ErrPeriodLocked)
-		if f.MB {
-			reason = fmt.Errorf("cost %d: %w", f.CostID, ErrMBCostNotManuallyTransitionable)
-		}
-		out.Failures = append(out.Failures, BulkFailure{CostID: f.CostID, ProductCode: f.ProductCode, Err: reason})
+		out.Failures = append(out.Failures, BulkFailure{
+			CostID: f.CostID, ProductCode: f.ProductCode, Err: fmt.Errorf("cost %d: %w", f.CostID, costcalcdom.ErrPeriodLocked),
+		})
 	}
 	return out, nil
 }

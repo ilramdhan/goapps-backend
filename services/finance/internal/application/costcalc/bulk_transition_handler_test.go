@@ -162,8 +162,8 @@ func (r *setBasedRepo) BulkTransitionByFilter(_ context.Context, f costcalcdom.R
 func TestBulkApprove_FilterMode_SetBasedHasNoRowCap(t *testing.T) {
 	t.Parallel()
 	repo := &setBasedRepo{outcome: costcalcdom.BulkTransitionOutcome{
-		OK: 59000, Failed: 3,
-		Failures: []costcalcdom.BulkTransitionFailure{{CostID: 1, ProductCode: "MB1", MB: true}, {CostID: 2, Locked: true}},
+		OK: 59000, Failed: 3, SkippedMB: 2001,
+		Failures: []costcalcdom.BulkTransitionFailure{{CostID: 1, ProductCode: "P1", Locked: true}, {CostID: 2, Locked: true}},
 	}}
 	svc := NewService(nil, nil, nil, repo, nil, nil, nil, nil, nil)
 	out, err := NewBulkApproveHandler(svc, NewApproveCostHandler(svc)).Handle(context.Background(),
@@ -171,8 +171,10 @@ func TestBulkApprove_FilterMode_SetBasedHasNoRowCap(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 59000, out.OK)
 	assert.Equal(t, 3, out.Failed, "total refused, not only the listed ones")
+	assert.Equal(t, 2001, out.SkippedMB, "MB rows are skipped, not failures")
 	require.Len(t, out.Failures, 2)
-	assert.ErrorIs(t, out.Failures[0].Err, ErrMBCostNotManuallyTransitionable)
+	assert.Equal(t, "P1", out.Failures[0].ProductCode)
+	assert.ErrorIs(t, out.Failures[0].Err, costcalcdom.ErrPeriodLocked)
 	assert.ErrorIs(t, out.Failures[1].Err, costcalcdom.ErrPeriodLocked)
 	assert.Equal(t, "VERIFIED", repo.gotFrom)
 	assert.Equal(t, "APPROVED", repo.gotTo)
