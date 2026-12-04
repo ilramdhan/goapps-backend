@@ -218,7 +218,7 @@ func GroupDemandCombos(batchID int64, demand []domain.DemandLine) []domain.Cover
 
 // ClassifyCoverage decides the status of one combo (pure):
 //
-//   - 0 active AX products for the key            -> NO_MAPPING
+//   - 0 active AX products for the key            -> NO_MAPPING (CMB: item code only)
 //   - > 1 (V-04 ambiguous; never guessed)          -> DUP_MAPPING + candidates
 //   - V-12: CMB item on a non-MB product, or a yarn item on an MB product -> INVALID
 //   - no active ACTUAL cost for the period         -> NO_COST
@@ -232,6 +232,9 @@ func ClassifyCoverage(period string, combo domain.CoverageLine, candidates []Pro
 	case 0:
 		l.Status = domain.CoverageNoMapping
 		l.Reason = "no active AX product with cpm_erp_item_code + cpm_shade_code = " + comboLabel(l)
+		if l.Kind == domain.ItemKindMB {
+			l.Reason = "no active AX product with cpm_erp_item_code = " + l.ItemCode + " (item code only for CMB)"
+		}
 		return l
 	case 1:
 	default:

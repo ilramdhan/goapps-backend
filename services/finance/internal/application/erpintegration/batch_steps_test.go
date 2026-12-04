@@ -184,6 +184,12 @@ func TestClassifyCoverageStatuses(t *testing.T) {
 		{"202605 usd outlier error", "202605", combo("POY1", "X"), yarnP, map[int64]ActualCost{10: {CostID: 1, Status: "APPROVED", Currency: "USD", CostPerUnit: decimal.NewFromInt(35000)}}, domain.CoverageNotUSD},
 		{"202605 usd ok", "202605", combo("POY1", "X"), yarnP, usd(10, "APPROVED"), domain.CoverageOK},
 	}
+	t.Run("no mapping cmb names item code only", func(t *testing.T) {
+		got := ClassifyCoverage(tPeriod, combo("CMB1", "NL"), nil, nil)
+		assert.Equal(t, domain.CoverageNoMapping, got.Status)
+		assert.Contains(t, got.Reason, "item code only for CMB")
+		assert.Equal(t, "NL", got.ShadeCode, "demand shade kept")
+	})
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := ClassifyCoverage(tc.period, tc.combo, tc.cands, tc.costs)
