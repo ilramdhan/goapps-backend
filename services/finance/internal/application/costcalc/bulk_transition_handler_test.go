@@ -144,3 +144,52 @@ func TestBulkVerify_CanceledContext_MarksRemainingFailed(t *testing.T) {
 	require.Len(t, out.Failures, 2)
 	assert.ErrorIs(t, out.Failures[0].Err, context.Canceled)
 }
+
+// setBasedRepo also implements ResultBulkTransitioner.
+type setBasedRepo struct {
+	bulkRepo
+	gotFilter      costcalcdom.ResultListFilter
+	gotFrom, gotTo string
+	gotMax         int
+	outcome        costcalcdom.BulkTransitionOutcome
+}
+
+func (r *setBasedRepo) BulkTransitionByFilter(_ context.Context, f costcalcdom.ResultListFilter, from, to, _ string, maxFailures int) (costcalcdom.BulkTransitionOutcome, error) {
+	r.gotFilter, r.gotFrom, r.gotTo, r.gotMax = f, from, to, maxFailures
+	return r.outcome, nil
+}
+
+func TestBulkApprove_FilterMode_SetBasedHasNoRowCap(t *testing.T) {
+	t.Parallel()
+	repo := &setBasedRepo{outcome: costcalcdom.BulkTransitionOutcome{
+		OK: 59000, Failed: 3,
+		Failures: []costcalcdom.BulkTransitionFailure{{CostID: 1, ProductCode: "MB1", MB: true}, {CostID: 2, Locked: true}},
+	}}
+	svc := NewService(nil, nil, nil, repo, nil, nil, nil, nil, nil)
+	out, err := NewBulkApproveHandler(svc, NewApproveCostHandler(svc)).Handle(context.Background(),
+		BulkSelection{Period: "202608", CalcType: costcalcdom.CalcTypeActual, Search: "x"}, "u")
+	require.NoError(t, err)
+	assert.Equal(t, 59000, out.OK)
+	assert.Equal(t, 3, out.Failed, "total refused, not only the listed ones")
+	require.Len(t, out.Failures, 2)
+	assert.ErrorIs(t, out.Failures[0].Err, ErrMBCostNotManuallyTransitionable)
+	assert.ErrorIs(t, out.Failures[1].Err, costcalcdom.ErrPeriodLocked)
+	assert.Equal(t, "VERIFIED", repo.gotFrom)
+	assert.Equal(t, "APPROVED", repo.gotTo)
+	assert.Equal(t, "VERIFIED", repo.gotFilter.Status)
+	assert.Equal(t, "x", repo.gotFilter.Search)
+	assert.Equal(t, BulkTransitionMaxRows, repo.gotMax)
+	assert.Empty(t, repo.filters, "no paging through ListResults")
+	assert.Empty(t, repo.approved, "no per-row loop")
+}
+
+func TestBulkVerify_ExplicitIDs_StillUsePerRowLoop(t *testing.T) {
+	t.Parallel()
+	repo := &setBasedRepo{}
+	svc := NewService(nil, nil, nil, repo, nil, nil, nil, nil, nil)
+	out, err := NewBulkVerifyHandler(svc, NewVerifyCostHandler(svc)).Handle(context.Background(), BulkSelection{CostIDs: []int64{4, 5}}, "u")
+	require.NoError(t, err)
+	assert.Equal(t, 2, out.OK)
+	assert.Equal(t, []int64{4, 5}, repo.verified)
+	assert.Empty(t, repo.gotFrom)
+}

@@ -8,9 +8,9 @@ import (
 	costcalcdom "github.com/mutugading/goapps-backend/services/finance/internal/domain/costcalc"
 )
 
-// BulkTransitionMaxRows caps one synchronous bulk verify / approve.
-// ponytail: synchronous loop, one tx per row; move to an async job if 2000 rows
-// ever take longer than the gateway deadline.
+// BulkTransitionMaxRows caps an explicit id selection and the per-row loop
+// fallback. Filter mode on a repository with ResultBulkTransitioner has no row
+// cap (one set-based statement); it only caps the listed failures.
 const BulkTransitionMaxRows = 2000
 
 // bulkListPageSize matches the repository's ListResults page cap.
@@ -41,9 +41,11 @@ type BulkFailure struct {
 	Err         error
 }
 
-// BulkResult summarizes a bulk transition.
+// BulkResult summarizes a bulk transition. Failed counts every refused row;
+// Failures lists at most BulkTransitionMaxRows of them.
 type BulkResult struct {
 	OK       int
+	Failed   int
 	Failures []BulkFailure
 }
 
@@ -53,12 +55,13 @@ type BulkResult struct {
 type BulkTransitionHandler struct {
 	svc          *Service
 	sourceStatus string
+	targetStatus string
 	apply        func(ctx context.Context, costID int64, actor string) error
 }
 
 // NewBulkVerifyHandler wraps the single-row verify handler (CALCULATED → VERIFIED).
 func NewBulkVerifyHandler(svc *Service, verify *VerifyCostHandler) *BulkTransitionHandler {
-	return &BulkTransitionHandler{svc: svc, sourceStatus: "CALCULATED",
+	return &BulkTransitionHandler{svc: svc, sourceStatus: "CALCULATED", targetStatus: "VERIFIED",
 		apply: func(ctx context.Context, id int64, actor string) error {
 			return verify.Handle(ctx, VerifyCostCommand{CostID: id, Actor: actor})
 		}}
@@ -66,7 +69,7 @@ func NewBulkVerifyHandler(svc *Service, verify *VerifyCostHandler) *BulkTransiti
 
 // NewBulkApproveHandler wraps the single-row approve handler (VERIFIED → APPROVED).
 func NewBulkApproveHandler(svc *Service, approve *ApproveCostHandler) *BulkTransitionHandler {
-	return &BulkTransitionHandler{svc: svc, sourceStatus: "VERIFIED",
+	return &BulkTransitionHandler{svc: svc, sourceStatus: "VERIFIED", targetStatus: "APPROVED",
 		apply: func(ctx context.Context, id int64, actor string) error {
 			return approve.Handle(ctx, ApproveCostCommand{CostID: id, Actor: actor})
 		}}
@@ -76,6 +79,9 @@ func NewBulkApproveHandler(svc *Service, approve *ApproveCostHandler) *BulkTrans
 func (h *BulkTransitionHandler) Handle(ctx context.Context, sel BulkSelection, actor string) (*BulkResult, error) {
 	if actor == "" {
 		return nil, errors.New(errMsgActorRequired)
+	}
+	if bt, ok := h.svc.resultRepo.(costcalcdom.ResultBulkTransitioner); ok && len(sel.CostIDs) == 0 && sel.Period != "" {
+		return h.handleSetBased(ctx, bt, sel, actor)
 	}
 	ids, codes, err := h.resolve(ctx, sel)
 	if err != nil {
@@ -95,7 +101,34 @@ func (h *BulkTransitionHandler) Handle(ctx context.Context, sel BulkSelection, a
 		}
 		out.OK++
 	}
+	out.Failed = len(out.Failures)
 	return out, nil
+}
+
+// handleSetBased transitions every matching row in one repository statement,
+// with the same per-row rules as the loop (MB rows and ACTUAL rows of a locked
+// period are refused, rows in another status are not selected).
+func (h *BulkTransitionHandler) handleSetBased(ctx context.Context, bt costcalcdom.ResultBulkTransitioner, sel BulkSelection, actor string) (*BulkResult, error) {
+	res, err := bt.BulkTransitionByFilter(ctx, h.filter(sel), h.sourceStatus, h.targetStatus, actor, BulkTransitionMaxRows)
+	if err != nil {
+		return nil, fmt.Errorf("bulk %s: %w", h.targetStatus, err)
+	}
+	out := &BulkResult{OK: res.OK, Failed: res.Failed, Failures: make([]BulkFailure, 0, len(res.Failures))}
+	for _, f := range res.Failures {
+		reason := fmt.Errorf("cost %d: %w", f.CostID, costcalcdom.ErrPeriodLocked)
+		if f.MB {
+			reason = fmt.Errorf("cost %d: %w", f.CostID, ErrMBCostNotManuallyTransitionable)
+		}
+		out.Failures = append(out.Failures, BulkFailure{CostID: f.CostID, ProductCode: f.ProductCode, Err: reason})
+	}
+	return out, nil
+}
+
+func (h *BulkTransitionHandler) filter(sel BulkSelection) costcalcdom.ResultListFilter {
+	return costcalcdom.ResultListFilter{
+		Period: sel.Period, CalcType: sel.CalcType, Status: h.sourceStatus, Search: sel.Search,
+		ProductTypeIDs: sel.ProductTypeIDs, ShadeCodes: sel.ShadeCodes, RMGroupCodes: sel.RMGroupCodes,
+	}
 }
 
 // resolve returns the ids to process (input order, de-duplicated) plus product
@@ -131,11 +164,8 @@ func dedupCostIDs(in []int64) ([]int64, error) {
 
 // resolveByFilter pages the list query restricted to the source status.
 func (h *BulkTransitionHandler) resolveByFilter(ctx context.Context, sel BulkSelection) ([]int64, map[int64]string, error) {
-	f := costcalcdom.ResultListFilter{
-		Period: sel.Period, CalcType: sel.CalcType, Status: h.sourceStatus, Search: sel.Search,
-		ProductTypeIDs: sel.ProductTypeIDs, ShadeCodes: sel.ShadeCodes, RMGroupCodes: sel.RMGroupCodes,
-		PageSize: bulkListPageSize,
-	}
+	f := h.filter(sel)
+	f.PageSize = bulkListPageSize
 	var ids []int64
 	codes := map[int64]string{}
 	for page := 1; ; page++ {
