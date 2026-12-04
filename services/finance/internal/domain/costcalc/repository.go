@@ -88,6 +88,30 @@ type ResultRepository interface {
 	ListDistinctPeriods(ctx context.Context) ([]string, error)
 }
 
+// ResultBulkTransitioner is an optional ResultRepository capability: one
+// set-based status transition (from -> to) of every row matching f, in a single
+// transaction, writing one cost_audit_log row per transitioned row. MB rows and
+// ACTUAL rows of a locked period are skipped. Failed counts every matching row
+// left in the source status; Failures lists at most maxFailures of them.
+type ResultBulkTransitioner interface {
+	BulkTransitionByFilter(ctx context.Context, f ResultListFilter, from, to, by string, maxFailures int) (BulkTransitionOutcome, error)
+}
+
+// BulkTransitionOutcome is the result of BulkTransitionByFilter.
+type BulkTransitionOutcome struct {
+	OK       int
+	Failed   int
+	Failures []BulkTransitionFailure
+}
+
+// BulkTransitionFailure is one matching row that was not transitioned.
+type BulkTransitionFailure struct {
+	CostID      int64
+	ProductCode string
+	MB          bool
+	Locked      bool
+}
+
 // ResultListFilter is the filter for ListResults. Empty Period means "latest
 // period present in cst_product_cost"; empty CalcType/Status means no filter
 // (Status additionally excludes SUPERSEDED when unset).
