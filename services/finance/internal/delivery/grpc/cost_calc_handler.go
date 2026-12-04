@@ -770,7 +770,7 @@ func (h *CostCalcHandler) runBulk(ctx context.Context, bh *costcalc.BulkTransiti
 	}
 	res := &bulkProtoResult{
 		ok:       safeIntToInt32(out.OK),
-		failed:   safeIntToInt32(len(out.Failures)),
+		failed:   safeIntToInt32(out.Failed),
 		failures: make([]*financev1.CostResultBulkFailure, 0, len(out.Failures)),
 	}
 	for _, f := range out.Failures {
@@ -778,7 +778,7 @@ func (h *CostCalcHandler) runBulk(ctx context.Context, bh *costcalc.BulkTransiti
 			CostId: f.CostID, ProductCode: f.ProductCode, Reason: bulkFailureReason(f.Err),
 		})
 	}
-	return res, successResponse(strconv.Itoa(out.OK) + " cost results " + verb + ", " + strconv.Itoa(len(out.Failures)) + " failed")
+	return res, successResponse(strconv.Itoa(out.OK) + " cost results " + verb + ", " + strconv.Itoa(out.Failed) + " failed")
 }
 
 // bulkFailureReason turns a per-row error into a client-safe reason; unknown
