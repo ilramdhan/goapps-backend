@@ -68,6 +68,9 @@ func TestErpCoverageSourceIntegration(t *testing.T) {
 	idr := e.product(yarn, shadeOf("I1"), "AX", true, "POY0000600")
 	yarnOnMB := e.product(mb, shadeOf("Y1"), "AX", true, "POY0000700")
 	cmbOnYarn := e.product(yarn, shadeOf("RED"), "AX", true, "CMB0000001")
+	cmbOK := e.product(mb, shadeOf("X127T"), "AX", true, "CMB0000005")
+	cmbDup1 := e.product(mb, shadeOf("X160T"), "AX", true, "CMB0000027")
+	cmbDup2 := e.product(mb, shadeOf("X161T"), "AX", true, "CMB0000027")
 
 	okCost := e.actualCost(okP, period, "APPROVED", "USD", "2.345600")
 	_ = e.actualCost(okP, "202606", "APPROVED", "USD", "9") // other period ignored
@@ -79,6 +82,7 @@ func TestErpCoverageSourceIntegration(t *testing.T) {
 	demand := []struct{ item, shade string }{
 		{"POY0000275", "X419T"}, {"POY0000300", "D1"}, {"POY0000400", ""}, {"POY0000500", "N1"},
 		{"POY0000600", "I1"}, {"POY0000700", "Y1"}, {"CMB0000001", "RED"}, {"POY0009999", "ZZ"},
+		{"CMB0000005", "NL"}, {"CMB0000027", "NL"}, {"POY0000275", "NL"}, {"CMB0009999", "NL"},
 	}
 	keys := make([]app.ErpProductKey, len(demand))
 	for i, d := range demand {
@@ -96,6 +100,12 @@ func TestErpCoverageSourceIntegration(t *testing.T) {
 		assert.Equal(t, noCost, got[keys[2]][0].SysID)
 		assert.Equal(t, "MB", got[keys[5]][0].TypeCode)
 		assert.Empty(t, got[keys[7]])
+		// CMB: item code only (demand shade NL vs product X127T), keyed by the demand key.
+		require.Len(t, got[keys[8]], 1)
+		assert.Equal(t, cmbOK, got[keys[8]][0].SysID)
+		assert.Equal(t, []int64{cmbDup1, cmbDup2}, []int64{got[keys[9]][0].SysID, got[keys[9]][1].SysID})
+		assert.Empty(t, got[keys[10]], "yarn still needs the shade")
+		assert.Empty(t, got[keys[11]])
 	})
 
 	t.Run("actual costs and full classification", func(t *testing.T) {
@@ -114,6 +124,7 @@ func TestErpCoverageSourceIntegration(t *testing.T) {
 		want := []domain.CoverageStatus{
 			domain.CoverageOK, domain.CoverageDupMapping, domain.CoverageNoCost, domain.CoverageNotApproved,
 			domain.CoverageNotUSD, domain.CoverageInvalid, domain.CoverageInvalid, domain.CoverageNoMapping,
+			domain.CoverageNoCost, domain.CoverageDupMapping, domain.CoverageNoMapping, domain.CoverageNoMapping,
 		}
 		for i, d := range demand {
 			combo := domain.CoverageLine{BatchID: 1, Kind: domain.ItemKindForCode(d.item), ItemCode: d.item, ShadeCode: d.shade}

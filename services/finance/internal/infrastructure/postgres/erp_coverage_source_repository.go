@@ -8,12 +8,15 @@ import (
 	"github.com/shopspring/decimal"
 
 	app "github.com/mutugading/goapps-backend/services/finance/internal/application/erpintegration"
+	domain "github.com/mutugading/goapps-backend/services/finance/internal/domain/erpintegration"
 )
 
 // ErpCoverageSourceRepository implements erpintegration.CoverageSource over
 // cost_product_master / cost_product_type / cst_product_cost (plan-04
 // P3-T4; D-LINK). Read-only. The D-LINK key is cpm_erp_item_code +
-// cpm_shade_code on active AX products; cpm_erp_grade_code_1/2 are never read.
+// cpm_shade_code on active AX products; CMB (MB) items match on
+// cpm_erp_item_code only, because Oracle books every CMB demand with shade NL
+// while MB products keep their real shade. cpm_erp_grade_code_1/2 are never read.
 type ErpCoverageSourceRepository struct{ db *DB }
 
 // NewErpCoverageSourceRepository constructs the repository.
@@ -24,15 +27,16 @@ func NewErpCoverageSourceRepository(db *DB) *ErpCoverageSourceRepository {
 var _ app.CoverageSource = (*ErpCoverageSourceRepository)(nil)
 
 // erpCoverageResolveSQL uses the same predicate as cpmErpKeyPredicate
-// (active, erp item set, AX-or-empty grade; trimmed/upper matching).
+// (active, erp item set, AX-or-empty grade; trimmed/upper matching). k.any_shade
+// (CMB items) skips the shade predicate; rows stay keyed by the demand item+shade.
 const erpCoverageResolveSQL = `
 	SELECT k.item, k.shade, cpm.cpm_product_sys_id, cpm.cpm_product_code, COALESCE(cpt.cpt_type_code, '')
-	FROM UNNEST($1::text[], $2::text[]) AS k(item, shade)
+	FROM UNNEST($1::text[], $2::text[], $3::bool[]) AS k(item, shade, any_shade)
 	JOIN cost_product_master cpm
 	  ON cpm.cpm_is_active
 	 AND cpm.cpm_erp_item_code IS NOT NULL
 	 AND UPPER(TRIM(cpm.cpm_erp_item_code)) = k.item
-	 AND UPPER(TRIM(COALESCE(cpm.cpm_shade_code, ''))) = k.shade
+	 AND (k.any_shade OR UPPER(TRIM(COALESCE(cpm.cpm_shade_code, ''))) = k.shade)
 	 AND UPPER(COALESCE(NULLIF(TRIM(cpm.cpm_grade_code), ''), 'AX')) = 'AX'
 	LEFT JOIN cost_product_type cpt ON cpt.cpt_type_id = cpm.cpm_product_type_id
 	ORDER BY k.item, k.shade, cpm.cpm_product_sys_id`
@@ -46,10 +50,12 @@ func (r *ErpCoverageSourceRepository) ResolveProducts(ctx context.Context, keys 
 	}
 	items := make([]string, len(keys))
 	shades := make([]string, len(keys))
+	anyShade := make([]bool, len(keys))
 	for i, k := range keys {
 		items[i], shades[i] = k.ItemCode, k.ShadeCode
+		anyShade[i] = domain.ItemKindForCode(k.ItemCode) == domain.ItemKindMB
 	}
-	rows, err := r.db.QueryContext(ctx, erpCoverageResolveSQL, pq.Array(items), pq.Array(shades))
+	rows, err := r.db.QueryContext(ctx, erpCoverageResolveSQL, pq.Array(items), pq.Array(shades), pq.Array(anyShade))
 	if err != nil {
 		return nil, fmt.Errorf("resolve ERP products: %w", err)
 	}
