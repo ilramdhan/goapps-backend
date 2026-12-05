@@ -469,12 +469,19 @@ func cascadeHeadToSpinsTx(ctx context.Context, tx *sql.Tx, entity *mbhead.Entity
 // in step with the head. The cpm_source guard keeps a hand-made product that happens to
 // be linked untouched. Shade code + name mirror syncCostProductMasterShadeFromHead: when
 // $6 (either is non-empty on the head) both are written as a pair — an empty one as NULL —
-// otherwise the product keeps its shade.
+// otherwise the product keeps its shade. cpm_erp_item_code ($8, CMB orion code) is fill-empty
+// only (a manual D-LINK value wins) and skipped when another active product already holds it.
 const mbCascadeProductQuery = `
 		UPDATE cost_product_master SET
 			cpm_product_name = $1,
 			cpm_shade_code   = CASE WHEN $6 THEN $2 ELSE cpm_shade_code END,
 			cpm_shade_name   = CASE WHEN $6 THEN $3 ELSE cpm_shade_name END,
+			cpm_erp_item_code = COALESCE(cpm_erp_item_code,
+				CASE WHEN CAST($8 AS VARCHAR) IS NOT NULL AND NOT EXISTS (
+					SELECT 1 FROM cost_product_master o
+					WHERE o.cpm_is_active AND o.cpm_product_sys_id <> $5
+					  AND UPPER(TRIM(o.cpm_erp_item_code)) = CAST($8 AS VARCHAR))
+				THEN CAST($8 AS VARCHAR) END),
 			cpm_updated_at   = NOW(),
 			cpm_updated_by   = $4
 		WHERE cpm_product_sys_id = $5 AND cpm_source = $7`
@@ -485,7 +492,7 @@ func cascadeHeadToCostProductTx(ctx context.Context, tx *sql.Tx, entity *mbhead.
 	writeShade := shadeCode != nil || shadeName != nil
 	if _, err := tx.ExecContext(ctx, mbCascadeProductQuery,
 		entity.MBCosting(), shadeCode, shadeName,
-		actor, productID, writeShade, mbCostProductSource,
+		actor, productID, writeShade, mbCostProductSource, mbErpItemCode(entity),
 	); err != nil {
 		return fmt.Errorf("cascade mb head to cost product: %w", err)
 	}
