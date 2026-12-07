@@ -185,7 +185,7 @@ jobs:
 
   deploy-staging:
     name: Deploy to Staging
-    runs-on: [self-hosted, staging, goapps-runner]
+    runs-on: ubuntu-latest  # echo-only; self-hosted kept free for kubectl jobs
     needs: docker
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment:
@@ -203,7 +203,7 @@ jobs:
 
   deploy-production:
     name: Deploy to Production
-    runs-on: [self-hosted, production, goapps-runner]
+    runs-on: ubuntu-latest  # echo-only; self-hosted kept free for kubectl jobs
     needs: deploy-staging
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment:
