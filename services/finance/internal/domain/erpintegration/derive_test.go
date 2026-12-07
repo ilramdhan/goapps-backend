@@ -319,13 +319,20 @@ func TestDeriveRow_ZeroAndNegativeInputs(t *testing.T) {
 	t.Parallel()
 	rs := testRuleSet(t)
 	zero := &AxComponents{CostPerUnit: decimal.Zero, TotalRMCost: decimal.Zero, FgType: "Type 1"}
-	r := DeriveRow(DeriveInput{Key: key("POY0001", "AX", "NL"), Ax: zero}, rs)
-	require.Equal(t, DeriveOK, r.Status, "std = 0 is caught by V-01 at validate, not by derive")
-	assertNums(t, r, wantNums{"0", "1", "0", "0", "0", "0", "0", "0", "0", "0"})
-
-	rd := DeriveRow(DeriveInput{Key: key("POY0001", "A", "NL"), Ax: zero}, rs)
-	require.Equal(t, DeriveOK, rd.Status)
-	assertNums(t, rd, wantNums{"0", "1", "0", "-0.05", "-0.05", "0", "0.05", "0", "-0.05", "-0.05"})
+	// No raw material (total_rm_cost 0): a COST yarn row would push conversion only.
+	for _, grade := range []string{"AX", "A"} {
+		r := DeriveRow(DeriveInput{Key: key("POY0001", grade, "NL"), Ax: zero}, rs)
+		require.Equal(t, DeriveInvalid, r.Status, grade)
+		require.NotEmpty(t, r.Issues)
+		assert.Equal(t, IssueV03, r.Issues[len(r.Issues)-1].Code)
+		assert.Contains(t, r.Issues[len(r.Issues)-1].Message, "chp_cost must be > 0")
+	}
+	convOnly := &AxComponents{CostPerUnit: d("0.373006"), TotalRMCost: decimal.Zero, FgType: "Type 1"}
+	require.Equal(t, DeriveInvalid, DeriveRow(DeriveInput{Key: key("PTY0001", "AX", "NL RMP"), Ax: convOnly}, rs).Status)
+	// SP basis ignores the chip, so it stays OK.
+	require.Equal(t, DeriveOK, DeriveRow(DeriveInput{Key: key("POY0001", "B", "NL"), Ax: zero}, rs).Status)
+	// MB takes cost per unit as-is (no chip check).
+	require.Equal(t, DeriveOK, DeriveRow(DeriveInput{Key: key("CMB0001", "A", "NL"), Ax: convOnly}, rs).Status)
 
 	// Cost per unit below the RM cost: negative conversion, ties away from zero.
 	neg := &AxComponents{CostPerUnit: d("1.0000000"), TotalRMCost: d("1.0000150"), FgType: "Type 1"}

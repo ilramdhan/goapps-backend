@@ -423,6 +423,12 @@ func (r *StdRow) checkPushable() {
 	}
 	if !r.ChpConKg.Valid || !r.ChpConKg.Decimal.IsPositive() {
 		*r = r.withStatus(DeriveInvalid, IssueV03, "chp_con_kg must be > 0")
+		return
+	}
+	// A yarn COST row without raw material (cost result total_rm_cost = 0,
+	// e.g. a routing without RM) would push conversion cost only.
+	if r.Source != SourceMB && r.Basis == erprule.BasisCost && (!r.ChpCost.Valid || !r.ChpCost.Decimal.IsPositive()) {
+		*r = r.withStatus(DeriveInvalid, IssueV03, "chp_cost must be > 0 for a COST basis yarn row (AX cost has no raw material)")
 	}
 }
 
