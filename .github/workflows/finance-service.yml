@@ -112,6 +112,10 @@ jobs:
         working-directory: ${{ env.WORKING_DIR }}
         env:
           INTEGRATION_TEST: true
+          # Ryuk (testcontainers reaper) only cleans up leaked containers; GitHub runners are
+          # ephemeral and pgcontainer terminates its containers in t.Cleanup. Its start-up
+          # timed out on main (run 47743611791, "wait for reaper ... deadline exceeded").
+          TESTCONTAINERS_RYUK_DISABLED: "true"
           TEST_DB_HOST: localhost
           TEST_DB_PORT: 5434
           TEST_DB_USER: finance
