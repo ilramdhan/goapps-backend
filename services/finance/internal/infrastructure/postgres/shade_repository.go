@@ -329,15 +329,15 @@ func (r *ShadeRepository) query(ctx context.Context, query string, args ...inter
 // *sql.Row and *sql.Rows) is defined once in cost_calc_job_repository.go.
 func scanShadeRow(row rowScanner) (*shade.ReconstructParams, error) {
 	var (
-		id                                                     int64
-		code, name                                             string
-		shortName, sourceCreatedBy, sourceUpdatedBy, updatedBy sql.NullString
-		isActive                                               bool
-		source                                                 string
-		sourceCreatedAt, sourceUpdatedAt, syncedAt, updatedAt  sql.NullTime
-		createdAt                                              time.Time
-		createdBy                                              string
-		usageCount                                             int64
+		id                                                           int64
+		code                                                         string
+		name, shortName, sourceCreatedBy, sourceUpdatedBy, updatedBy sql.NullString
+		isActive                                                     bool
+		source                                                       string
+		sourceCreatedAt, sourceUpdatedAt, syncedAt, updatedAt        sql.NullTime
+		createdAt                                                    time.Time
+		createdBy                                                    string
+		usageCount                                                   int64
 	)
 
 	err := row.Scan(
@@ -352,7 +352,7 @@ func scanShadeRow(row rowScanner) (*shade.ReconstructParams, error) {
 	}
 
 	return &shade.ReconstructParams{
-		ID: id, Code: code, Name: name,
+		ID: id, Code: code, Name: name.String, // ponytail: NULL name (e.g. MB-seeded codes) reads as ""
 		ShortName:       nullStringPtr(shortName),
 		IsActive:        isActive,
 		Source:          source,
