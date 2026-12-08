@@ -60,6 +60,10 @@ type fakeStd struct{}
 
 func (fakeStd) List(context.Context, int64) ([]domain.StdRow, error) { return nil, nil }
 
+func (fakeStd) ListDetail(context.Context, domain.StdDetailFilter) ([]domain.StdDetailRow, int, error) {
+	return nil, 0, nil
+}
+
 type fakeRecon struct{}
 
 func (fakeRecon) ListRecon(context.Context, int64) ([]domain.ReconExportRow, error) { return nil, nil }

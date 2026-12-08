@@ -271,7 +271,9 @@ func listStdRows(ctx context.Context, q erpQuerier, batchID int64) (out []erpint
 	return out, nil
 }
 
-func scanStdRow(s rowScanner) (erpintegration.StdRow, error) {
+// scanStdRow scans the erpStdListSQL column list followed by extra (the
+// detail query appends its own columns after the std columns).
+func scanStdRow(s rowScanner, extra ...any) (erpintegration.StdRow, error) {
 	var (
 		r                                            erpintegration.StdRow
 		kind, source, prodType, gradeGroup, basis    string
@@ -281,14 +283,16 @@ func scanStdRow(s rowScanner) (erpintegration.StdRow, error) {
 		chpKg, chpCost, axConv, conv, c1, c2, c4, c5 sql.NullString
 		sell, vloss, axCost, std, pvl, prdDay        sql.NullString
 	)
-	if err := s.Scan(&r.Key.ItemCode, &r.Key.GradeCode, &r.Key.ShadeCode,
+	dest := make([]any, 0, 33+len(extra))
+	dest = append(dest, &r.Key.ItemCode, &r.Key.GradeCode, &r.Key.ShadeCode,
 		&r.ItemName, &r.ShadeName, &kind,
 		&source, &axID, &axVer, &prodID,
 		&prodType, &gradeGroup, &r.FgType, &basis, &r.ChpItemCode,
 		&chpKg, &chpCost, &axConv, &conv, &c1, &c2, &c4, &c5,
 		&sell, &vloss, &axCost, &std, &pvl,
 		&r.MsBatchItem, &r.ItemType, &prdDay,
-		&status, &validation); err != nil {
+		&status, &validation)
+	if err := s.Scan(append(dest, extra...)...); err != nil {
 		return erpintegration.StdRow{}, fmt.Errorf("erp std scan: %w", err)
 	}
 	k, err := erpintegration.ParseItemKind(kind)
@@ -432,4 +436,107 @@ func (r *ErpStdCostRepository) ListRecon(ctx context.Context, batchID int64) (ou
 		return nil, fmt.Errorf("erp recon list rows: %w", err)
 	}
 	return out, nil
+}
+
+// erpStdDetailMaxLimit caps one detail page. The legacy-compare panel pages
+// with 1000 rows, so the cap stays at 1000.
+const erpStdDetailMaxLimit = 1000
+
+// erpStdDetailBaseSQL is the filtered std detail set of one batch: the std
+// rows LEFT JOIN the batch's backtest line (SHADOW batches) and the batch
+// demand summed over transaction codes, both on the trimmed key. Backtest
+// ONLY_LEGACY keys have no std row and so never appear. The column list
+// matches scanStdRow followed by the detail extras.
+//
+// $1 batch, $2 source, $3 basis, $4 derive status, $5 recon status,
+// $6 backtest class, $7 search (” = no filter).
+const erpStdDetailBaseSQL = `
+	WITH d AS (
+		SELECT btrim(ced_item_code) AS i, btrim(ced_grade_code) AS g, btrim(ced_shade_code) AS s,
+		       SUM(ced_qty_kg) AS qty
+		  FROM cst_erp_adj_demand WHERE ced_batch_id = $1
+		 GROUP BY 1, 2, 3
+	)
+	SELECT c.cesc_item_code, c.cesc_grade_code, c.cesc_shade_code,
+	       COALESCE(c.cesc_item_name, ''), COALESCE(c.cesc_shade_name, ''), c.cesc_item_kind,
+	       COALESCE(c.cesc_source, ''), c.cesc_ax_cost_sys_id, c.cesc_ax_cost_version, c.cesc_product_sys_id,
+	       COALESCE(c.cesc_prod_type, ''), COALESCE(c.cesc_grade_group, ''), COALESCE(c.cesc_fg_type, ''),
+	       COALESCE(c.cesc_basis, ''), COALESCE(c.cesc_chp_item_code, ''),
+	       c.cesc_chp_con_kg::text, c.cesc_chp_cost::text, c.cesc_ax_conv_cost::text, c.cesc_conv_cost::text,
+	       c.cesc_conv_cost1::text, c.cesc_conv_cost2::text, c.cesc_conv_cost4::text, c.cesc_conv_cost5::text,
+	       c.cesc_selling_price::text, c.cesc_value_loss::text, c.cesc_ax_cost::text, c.cesc_std_cost::text,
+	       c.cesc_prod_value_loss::text,
+	       COALESCE(c.cesc_ms_batch_item, ''), COALESCE(c.cesc_item_type, ''), c.cesc_prd_per_day::text,
+	       c.cesc_status, c.cesc_validation::text,
+	       c.cesc_id, COALESCE(c.cesc_recon_status, ''), c.cesc_erp_rate::text,
+	       COALESCE(b.cebl_class, ''), b.cebl_legacy::text, b.cebl_delta::text, b.cebl_delta_pct::text,
+	       d.qty::text
+	  FROM cst_erp_std_cost c
+	  LEFT JOIN cst_erp_backtest_line b
+	    ON b.cebl_batch_id = c.cesc_batch_id AND b.cebl_item_code = btrim(c.cesc_item_code)
+	   AND b.cebl_grade_code = btrim(c.cesc_grade_code) AND b.cebl_shade_code = btrim(c.cesc_shade_code)
+	  LEFT JOIN d
+	    ON d.i = btrim(c.cesc_item_code) AND d.g = btrim(c.cesc_grade_code) AND d.s = btrim(c.cesc_shade_code)
+	 WHERE c.cesc_batch_id = $1
+	   AND ($2::text = '' OR c.cesc_source = $2)
+	   AND ($3::text = '' OR c.cesc_basis = $3)
+	   AND ($4::text = '' OR c.cesc_status = $4)
+	   AND ($5::text = '' OR c.cesc_recon_status = $5)
+	   AND ($6::text = '' OR b.cebl_class = $6)
+	   AND ($7::text = '' OR strpos(lower(c.cesc_item_code), lower($7)) > 0
+	        OR strpos(lower(COALESCE(c.cesc_item_name, '')), lower($7)) > 0)`
+
+const erpStdDetailPageSQL = erpStdDetailBaseSQL + `
+	 ORDER BY c.cesc_item_code COLLATE "C", c.cesc_shade_code COLLATE "C", c.cesc_grade_code COLLATE "C"
+	 LIMIT $8 OFFSET $9`
+
+const erpStdDetailCountSQL = `SELECT COUNT(*) FROM (` + erpStdDetailBaseSQL + `) q`
+
+// ListDetail returns one page of the batch's std detail rows (with recon
+// read-back, legacy backtest line and demand qty) and the filtered total.
+// Limit is clamped to 1..erpStdDetailMaxLimit, Offset to >= 0.
+func (r *ErpStdCostRepository) ListDetail(ctx context.Context, f erpintegration.StdDetailFilter) (out []erpintegration.StdDetailRow, total int, err error) {
+	args := []any{f.BatchID, f.Source, f.Basis, f.Status, f.ReconStatus, f.BacktestClass, f.Search}
+	if err := r.db.QueryRowContext(ctx, erpStdDetailCountSQL, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("erp std detail count: %w", err)
+	}
+	limit := min(max(f.Limit, 1), erpStdDetailMaxLimit)
+	rows, err := r.db.QueryContext(ctx, erpStdDetailPageSQL, append(args, limit, max(f.Offset, 0))...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("erp std detail list: %w", err)
+	}
+	defer closeRowsInto(rows, &err, "erp std detail list")
+	for rows.Next() {
+		x, err := scanStdDetailRow(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, x)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("erp std detail rows: %w", err)
+	}
+	return out, total, nil
+}
+
+func scanStdDetailRow(s rowScanner) (erpintegration.StdDetailRow, error) {
+	var (
+		x                                     erpintegration.StdDetailRow
+		erpRate, legacy, delta, deltaPct, qty sql.NullString
+	)
+	std, err := scanStdRow(s, &x.ID, &x.ReconStatus, &erpRate,
+		&x.BacktestClass, &legacy, &delta, &deltaPct, &qty)
+	if err != nil {
+		return x, err
+	}
+	x.StdRow = std
+	for _, p := range []struct {
+		src sql.NullString
+		dst *decimal.NullDecimal
+	}{{erpRate, &x.ErpRate}, {legacy, &x.LegacyRate}, {delta, &x.LegacyDelta}, {deltaPct, &x.LegacyDeltaPct}, {qty, &x.QtyKg}} {
+		if *p.dst, err = parseNullDecimalText(p.src); err != nil {
+			return x, fmt.Errorf("erp std detail decimal %s: %w", x.Key.String(), err)
+		}
+	}
+	return x, nil
 }
