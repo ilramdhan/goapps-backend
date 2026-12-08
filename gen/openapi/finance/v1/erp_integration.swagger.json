@@ -1091,6 +1091,20 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "search",
+            "description": "Case-insensitive contains match on item code or item name.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "backtestClass",
+            "description": "Backtest class filter; empty = all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -2196,6 +2210,85 @@
         },
         "shadeCode": {
           "type": "string"
+        },
+        "itemName": {
+          "type": "string",
+          "description": "Detail components from cst_erp_std_cost (decimals as 5 dp strings)."
+        },
+        "shadeName": {
+          "type": "string"
+        },
+        "gradeGroup": {
+          "type": "string"
+        },
+        "prodType": {
+          "type": "string"
+        },
+        "fgType": {
+          "type": "string"
+        },
+        "chpItemCode": {
+          "type": "string"
+        },
+        "chpCost": {
+          "type": "string"
+        },
+        "chpConKg": {
+          "type": "string"
+        },
+        "axConvCost": {
+          "type": "string"
+        },
+        "axCost": {
+          "type": "string"
+        },
+        "convCost": {
+          "type": "string"
+        },
+        "sellingPrice": {
+          "type": "string"
+        },
+        "valueLoss": {
+          "type": "string"
+        },
+        "prodValueLoss": {
+          "type": "string"
+        },
+        "axCostSysId": {
+          "type": "string",
+          "format": "int64"
+        },
+        "axCostVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "productSysId": {
+          "type": "string",
+          "format": "int64"
+        },
+        "legacyRate": {
+          "type": "string",
+          "description": "Legacy backtest comparison (cst_erp_backtest_line), empty when no line."
+        },
+        "legacyDelta": {
+          "type": "string"
+        },
+        "legacyDeltaPct": {
+          "type": "string"
+        },
+        "backtestClass": {
+          "type": "string"
+        },
+        "qtyKg": {
+          "type": "string",
+          "description": "Adjusted demand quantity (kg) summed over transaction codes."
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Validation issue messages (cesc_validation)."
         }
       },
       "description": "ErpStdCostRow is one derived standard cost row."

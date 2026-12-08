@@ -43,6 +43,14 @@ type covStd struct {
 
 func (f covStd) List(context.Context, int64) ([]domain.StdRow, error) { return f.rows, f.err }
 
+func (f covStd) ListDetail(_ context.Context, sf domain.StdDetailFilter) ([]domain.StdDetailRow, int, error) {
+	out := make([]domain.StdDetailRow, 0, len(f.rows))
+	for _, r := range f.rows {
+		out = append(out, domain.StdDetailRow{StdRow: r})
+	}
+	return out, len(out) + sf.Offset, f.err
+}
+
 type covOracle struct {
 	rows []domain.OracleCallRow
 	err  error
@@ -177,14 +185,8 @@ func TestErpHandler_Lists(t *testing.T) {
 	})
 	s, _ := h.ListErpStdCost(c, &financev1.ListErpStdCostRequest{BatchId: 1})
 	assert.Len(t, s.Data, 2)
-	s, _ = h.ListErpStdCost(c, &financev1.ListErpStdCostRequest{BatchId: 1, Basis: "AX", Status: "OK"})
-	assert.Len(t, s.Data, 1)
-	s, _ = h.ListErpStdCost(c, &financev1.ListErpStdCostRequest{BatchId: 1, Basis: "ZZ"})
-	assert.Empty(t, s.Data)
-	s, _ = h.ListErpStdCost(c, &financev1.ListErpStdCostRequest{BatchId: 1, Status: "BAD"})
-	assert.Empty(t, s.Data)
-	s, _ = h.ListErpStdCost(c, &financev1.ListErpStdCostRequest{BatchId: 1, Source: financev1.ErpStdSource(99)})
-	assert.Empty(t, s.Data)
+	assert.Equal(t, "2", s.Data[0].StdCost)
+	assert.Equal(t, int32(20), s.Pagination.PageSize)
 
 	o, _ := h.ListErpOracleCalls(c, &financev1.ListErpOracleCallsRequest{BatchId: 1})
 	require.Len(t, o.Data, 2)

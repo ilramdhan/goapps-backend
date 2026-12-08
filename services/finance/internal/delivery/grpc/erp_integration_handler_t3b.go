@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -34,6 +35,7 @@ type (
 	}
 	erpStdCostLister interface {
 		List(ctx context.Context, batchID int64) ([]domain.StdRow, error)
+		ListDetail(ctx context.Context, f domain.StdDetailFilter) ([]domain.StdDetailRow, int, error)
 	}
 	erpOracleCallLister interface {
 		ListByBatch(ctx context.Context, batchID int64) ([]domain.OracleCallRow, error)
@@ -63,18 +65,37 @@ func erpNullDec(d decimal.NullDecimal) string {
 	return d.Decimal.String()
 }
 
+// erpDec5 renders a nullable decimal rounded to 5 dp (Round5), "" for NULL.
+func erpDec5(d decimal.NullDecimal) string {
+	if !d.Valid {
+		return ""
+	}
+	return domain.Round5(d.Decimal).String()
+}
+
 func erpEnum(m map[string]int32, prefix, v string) int32 { return m[prefix+v] }
 
-func erpPage(p *commonv1.PaginationRequest, total int) (lo, hi int, resp *commonv1.PaginationResponse) {
-	page, size := int32(1), int32(20)
-	if p != nil {
-		if p.GetPage() > 0 {
-			page = p.GetPage()
-		}
-		if p.GetPageSize() > 0 {
-			size = p.GetPageSize()
-		}
+// erpPageReq returns the requested page (default 1) and page size
+// (default 20).
+func erpPageReq(p *commonv1.PaginationRequest) (page, size int32) {
+	page, size = 1, 20
+	if p.GetPage() > 0 {
+		page = p.GetPage()
 	}
+	if p.GetPageSize() > 0 {
+		size = p.GetPageSize()
+	}
+	return page, size
+}
+
+func erpPageResp(page, size int32, total int) *commonv1.PaginationResponse {
+	t := int64(total)
+	pages := int32((t + int64(size) - 1) / int64(size)) //nolint:gosec // bounded by page size
+	return &commonv1.PaginationResponse{CurrentPage: page, PageSize: size, TotalItems: t, TotalPages: pages}
+}
+
+func erpPage(p *commonv1.PaginationRequest, total int) (lo, hi int, resp *commonv1.PaginationResponse) {
+	page, size := erpPageReq(p)
 	t := int64(total)
 	l := min(int64(page-1)*int64(size), t)
 	h := min(l+int64(size), t)
@@ -258,33 +279,76 @@ func (h *ErpIntegrationHandler) ListErpCoverage(ctx context.Context, req *financ
 	return &financev1.ListErpCoverageResponse{Base: erpOK("OK"), Data: rows[lo:hi], Pagination: pg}, nil
 }
 
-// ListErpStdCost lists the derived standard-cost rows.
+// erpStdMaxPageSize caps ListErpStdCost pages (the legacy-compare panel
+// pages with 1000 rows).
+const erpStdMaxPageSize = 1000
+
+// ListErpStdCost lists the derived standard-cost rows with every component,
+// the recon read-back, the legacy backtest line and the demand qty. Filtering
+// and paging run in SQL.
 func (h *ErpIntegrationHandler) ListErpStdCost(ctx context.Context, req *financev1.ListErpStdCostRequest) (*financev1.ListErpStdCostResponse, error) {
-	all, err := h.d.StdCost.List(ctx, req.GetBatchId())
+	page, size := erpPageReq(req.GetPagination())
+	size = min(size, erpStdMaxPageSize)
+	rows, total, err := h.d.StdCost.ListDetail(ctx, erpStdFilter(req, int(page-1)*int(size), int(size)))
 	if err != nil {
 		return &financev1.ListErpStdCostResponse{Base: erpErrBase(err)}, nil
 	}
-	rows := make([]*financev1.ErpStdCostRow, 0, len(all))
-	for _, r := range all {
-		src := financev1.ErpStdSource(erpEnum(financev1.ErpStdSource_value, "ERP_STD_SOURCE_", string(r.Source)))
-		if req.GetSource() != financev1.ErpStdSource_ERP_STD_SOURCE_UNSPECIFIED && src != req.GetSource() {
-			continue
-		}
-		if b := req.GetBasis(); b != "" && string(r.Basis) != b {
-			continue
-		}
-		if s := req.GetStatus(); s != "" && string(r.Status) != s {
-			continue
-		}
-		rows = append(rows, &financev1.ErpStdCostRow{
-			ErpItemCode: r.Key.ItemCode, GradeCode: r.Key.GradeCode, ShadeCode: r.Key.ShadeCode,
-			Basis: string(r.Basis), Source: src,
-			DeriveStatus: financev1.ErpDeriveStatus(erpEnum(financev1.ErpDeriveStatus_value, "ERP_DERIVE_STATUS_", string(r.Status))),
-			StdCost:      erpNullDec(r.StdCost),
-		})
+	out := make([]*financev1.ErpStdCostRow, 0, len(rows))
+	for i := range rows {
+		out = append(out, erpStdCostRow(&rows[i]))
 	}
-	lo, hi, pg := erpPage(req.GetPagination(), len(rows))
-	return &financev1.ListErpStdCostResponse{Base: erpOK("OK"), Data: rows[lo:hi], Pagination: pg}, nil
+	return &financev1.ListErpStdCostResponse{Base: erpOK("OK"), Data: out, Pagination: erpPageResp(page, size, total)}, nil
+}
+
+// erpStdFilter maps the request filters; an unknown enum value maps to a
+// value no row has, so it matches nothing (as before).
+func erpStdFilter(req *financev1.ListErpStdCostRequest, offset, limit int) domain.StdDetailFilter {
+	f := domain.StdDetailFilter{
+		BatchID: req.GetBatchId(), Basis: req.GetBasis(), Status: req.GetStatus(),
+		BacktestClass: req.GetBacktestClass(), Search: strings.TrimSpace(req.GetSearch()),
+		Offset: offset, Limit: limit,
+	}
+	if s := req.GetSource(); s != financev1.ErpStdSource_ERP_STD_SOURCE_UNSPECIFIED {
+		f.Source = trimPrefix(s.String(), "ERP_STD_SOURCE_")
+	}
+	if s := req.GetReconStatus(); s != financev1.ErpReconStatus_ERP_RECON_STATUS_UNSPECIFIED {
+		f.ReconStatus = trimPrefix(s.String(), "ERP_RECON_STATUS_")
+	}
+	return f
+}
+
+func erpStdCostRow(r *domain.StdDetailRow) *financev1.ErpStdCostRow {
+	out := &financev1.ErpStdCostRow{
+		Id: r.ID, ErpItemCode: r.Key.ItemCode, GradeCode: r.Key.GradeCode, ShadeCode: r.Key.ShadeCode,
+		Basis:        string(r.Basis),
+		Source:       financev1.ErpStdSource(erpEnum(financev1.ErpStdSource_value, "ERP_STD_SOURCE_", string(r.Source))),
+		DeriveStatus: financev1.ErpDeriveStatus(erpEnum(financev1.ErpDeriveStatus_value, "ERP_DERIVE_STATUS_", string(r.Status))),
+		ReconStatus:  financev1.ErpReconStatus(erpEnum(financev1.ErpReconStatus_value, "ERP_RECON_STATUS_", r.ReconStatus)),
+		StdCost:      erpNullDec(r.StdCost), OracleStdCost: erpDec5(r.ErpRate),
+		ItemName: r.ItemName, ShadeName: r.ShadeName, GradeGroup: string(r.GradeGroup),
+		ProdType: string(r.ProdType), FgType: r.FgType, ChpItemCode: r.ChpItemCode,
+		ChpCost: erpNullDec(r.ChpCost), ChpConKg: erpNullDec(r.ChpConKg),
+		AxConvCost: erpNullDec(r.AxConvCost), AxCost: erpNullDec(r.AxCost), ConvCost: erpNullDec(r.ConvCost),
+		SellingPrice: erpNullDec(r.SellingPrice), ValueLoss: erpNullDec(r.ValueLoss), ProdValueLoss: erpNullDec(r.ProdValLoss),
+		LegacyRate: erpDec5(r.LegacyRate), LegacyDelta: erpDec5(r.LegacyDelta), LegacyDeltaPct: erpDec5(r.LegacyDeltaPct),
+		BacktestClass: r.BacktestClass, QtyKg: erpDec5(r.QtyKg),
+	}
+	if r.StdCost.Valid && r.ErpRate.Valid {
+		out.Diff = domain.Round5(r.StdCost.Decimal.Sub(r.ErpRate.Decimal)).String()
+	}
+	if r.AxCostSysID != nil {
+		out.AxCostSysId = *r.AxCostSysID
+	}
+	if r.AxCostVersion != nil {
+		out.AxCostVersion = *r.AxCostVersion
+	}
+	if r.ProductSysID != nil {
+		out.ProductSysId = *r.ProductSysID
+	}
+	for _, is := range r.Issues {
+		out.Issues = append(out.Issues, is.Message)
+	}
+	return out
 }
 
 // ListErpOracleCalls lists the batch's Oracle call log.

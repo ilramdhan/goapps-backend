@@ -844,6 +844,33 @@ type ErpStdCostRow struct {
 	Message       string                 `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
 	GradeCode     string                 `protobuf:"bytes,11,opt,name=grade_code,json=gradeCode,proto3" json:"grade_code,omitempty"`
 	ShadeCode     string                 `protobuf:"bytes,12,opt,name=shade_code,json=shadeCode,proto3" json:"shade_code,omitempty"`
+	// Detail components from cst_erp_std_cost (decimals as 5 dp strings).
+	ItemName      string `protobuf:"bytes,13,opt,name=item_name,json=itemName,proto3" json:"item_name,omitempty"`
+	ShadeName     string `protobuf:"bytes,14,opt,name=shade_name,json=shadeName,proto3" json:"shade_name,omitempty"`
+	GradeGroup    string `protobuf:"bytes,15,opt,name=grade_group,json=gradeGroup,proto3" json:"grade_group,omitempty"`
+	ProdType      string `protobuf:"bytes,16,opt,name=prod_type,json=prodType,proto3" json:"prod_type,omitempty"`
+	FgType        string `protobuf:"bytes,17,opt,name=fg_type,json=fgType,proto3" json:"fg_type,omitempty"`
+	ChpItemCode   string `protobuf:"bytes,18,opt,name=chp_item_code,json=chpItemCode,proto3" json:"chp_item_code,omitempty"`
+	ChpCost       string `protobuf:"bytes,19,opt,name=chp_cost,json=chpCost,proto3" json:"chp_cost,omitempty"`
+	ChpConKg      string `protobuf:"bytes,20,opt,name=chp_con_kg,json=chpConKg,proto3" json:"chp_con_kg,omitempty"`
+	AxConvCost    string `protobuf:"bytes,21,opt,name=ax_conv_cost,json=axConvCost,proto3" json:"ax_conv_cost,omitempty"`
+	AxCost        string `protobuf:"bytes,22,opt,name=ax_cost,json=axCost,proto3" json:"ax_cost,omitempty"`
+	ConvCost      string `protobuf:"bytes,23,opt,name=conv_cost,json=convCost,proto3" json:"conv_cost,omitempty"`
+	SellingPrice  string `protobuf:"bytes,24,opt,name=selling_price,json=sellingPrice,proto3" json:"selling_price,omitempty"`
+	ValueLoss     string `protobuf:"bytes,25,opt,name=value_loss,json=valueLoss,proto3" json:"value_loss,omitempty"`
+	ProdValueLoss string `protobuf:"bytes,26,opt,name=prod_value_loss,json=prodValueLoss,proto3" json:"prod_value_loss,omitempty"`
+	AxCostSysId   int64  `protobuf:"varint,27,opt,name=ax_cost_sys_id,json=axCostSysId,proto3" json:"ax_cost_sys_id,omitempty"`
+	AxCostVersion int32  `protobuf:"varint,28,opt,name=ax_cost_version,json=axCostVersion,proto3" json:"ax_cost_version,omitempty"`
+	ProductSysId  int64  `protobuf:"varint,29,opt,name=product_sys_id,json=productSysId,proto3" json:"product_sys_id,omitempty"`
+	// Legacy backtest comparison (cst_erp_backtest_line), empty when no line.
+	LegacyRate     string `protobuf:"bytes,30,opt,name=legacy_rate,json=legacyRate,proto3" json:"legacy_rate,omitempty"`
+	LegacyDelta    string `protobuf:"bytes,31,opt,name=legacy_delta,json=legacyDelta,proto3" json:"legacy_delta,omitempty"`
+	LegacyDeltaPct string `protobuf:"bytes,32,opt,name=legacy_delta_pct,json=legacyDeltaPct,proto3" json:"legacy_delta_pct,omitempty"`
+	BacktestClass  string `protobuf:"bytes,33,opt,name=backtest_class,json=backtestClass,proto3" json:"backtest_class,omitempty"`
+	// Adjusted demand quantity (kg) summed over transaction codes.
+	QtyKg string `protobuf:"bytes,34,opt,name=qty_kg,json=qtyKg,proto3" json:"qty_kg,omitempty"`
+	// Validation issue messages (cesc_validation).
+	Issues        []string `protobuf:"bytes,35,rep,name=issues,proto3" json:"issues,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -960,6 +987,167 @@ func (x *ErpStdCostRow) GetShadeCode() string {
 		return x.ShadeCode
 	}
 	return ""
+}
+
+func (x *ErpStdCostRow) GetItemName() string {
+	if x != nil {
+		return x.ItemName
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetShadeName() string {
+	if x != nil {
+		return x.ShadeName
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetGradeGroup() string {
+	if x != nil {
+		return x.GradeGroup
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetProdType() string {
+	if x != nil {
+		return x.ProdType
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetFgType() string {
+	if x != nil {
+		return x.FgType
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetChpItemCode() string {
+	if x != nil {
+		return x.ChpItemCode
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetChpCost() string {
+	if x != nil {
+		return x.ChpCost
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetChpConKg() string {
+	if x != nil {
+		return x.ChpConKg
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetAxConvCost() string {
+	if x != nil {
+		return x.AxConvCost
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetAxCost() string {
+	if x != nil {
+		return x.AxCost
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetConvCost() string {
+	if x != nil {
+		return x.ConvCost
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetSellingPrice() string {
+	if x != nil {
+		return x.SellingPrice
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetValueLoss() string {
+	if x != nil {
+		return x.ValueLoss
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetProdValueLoss() string {
+	if x != nil {
+		return x.ProdValueLoss
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetAxCostSysId() int64 {
+	if x != nil {
+		return x.AxCostSysId
+	}
+	return 0
+}
+
+func (x *ErpStdCostRow) GetAxCostVersion() int32 {
+	if x != nil {
+		return x.AxCostVersion
+	}
+	return 0
+}
+
+func (x *ErpStdCostRow) GetProductSysId() int64 {
+	if x != nil {
+		return x.ProductSysId
+	}
+	return 0
+}
+
+func (x *ErpStdCostRow) GetLegacyRate() string {
+	if x != nil {
+		return x.LegacyRate
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetLegacyDelta() string {
+	if x != nil {
+		return x.LegacyDelta
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetLegacyDeltaPct() string {
+	if x != nil {
+		return x.LegacyDeltaPct
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetBacktestClass() string {
+	if x != nil {
+		return x.BacktestClass
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetQtyKg() string {
+	if x != nil {
+		return x.QtyKg
+	}
+	return ""
+}
+
+func (x *ErpStdCostRow) GetIssues() []string {
+	if x != nil {
+		return x.Issues
+	}
+	return nil
 }
 
 // ErpOracleCall is one audited Oracle call.
@@ -3351,13 +3539,17 @@ func (x *AckErpWarningsResponse) GetData() *ErpBatch {
 }
 
 type ListErpStdCostRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BatchId       int64                  `protobuf:"varint,1,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
-	Source        ErpStdSource           `protobuf:"varint,2,opt,name=source,proto3,enum=finance.v1.ErpStdSource" json:"source,omitempty"`
-	ReconStatus   ErpReconStatus         `protobuf:"varint,3,opt,name=recon_status,json=reconStatus,proto3,enum=finance.v1.ErpReconStatus" json:"recon_status,omitempty"`
-	Basis         string                 `protobuf:"bytes,4,opt,name=basis,proto3" json:"basis,omitempty"`
-	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
-	Pagination    *v1.PaginationRequest  `protobuf:"bytes,6,opt,name=pagination,proto3" json:"pagination,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	BatchId     int64                  `protobuf:"varint,1,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
+	Source      ErpStdSource           `protobuf:"varint,2,opt,name=source,proto3,enum=finance.v1.ErpStdSource" json:"source,omitempty"`
+	ReconStatus ErpReconStatus         `protobuf:"varint,3,opt,name=recon_status,json=reconStatus,proto3,enum=finance.v1.ErpReconStatus" json:"recon_status,omitempty"`
+	Basis       string                 `protobuf:"bytes,4,opt,name=basis,proto3" json:"basis,omitempty"`
+	Status      string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	Pagination  *v1.PaginationRequest  `protobuf:"bytes,6,opt,name=pagination,proto3" json:"pagination,omitempty"`
+	// Case-insensitive contains match on item code or item name.
+	Search string `protobuf:"bytes,7,opt,name=search,proto3" json:"search,omitempty"`
+	// Backtest class filter; empty = all.
+	BacktestClass string `protobuf:"bytes,8,opt,name=backtest_class,json=backtestClass,proto3" json:"backtest_class,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3432,6 +3624,20 @@ func (x *ListErpStdCostRequest) GetPagination() *v1.PaginationRequest {
 		return x.Pagination
 	}
 	return nil
+}
+
+func (x *ListErpStdCostRequest) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+func (x *ListErpStdCostRequest) GetBacktestClass() string {
+	if x != nil {
+		return x.BacktestClass
+	}
+	return ""
 }
 
 type ListErpStdCostResponse struct {
@@ -5888,7 +6094,7 @@ const file_finance_v1_erp_integration_proto_rawDesc = "" +
 	" \x01(\tR\tshadeName\x12\x1b\n" +
 	"\titem_name\x18\v \x01(\tR\bitemName\x12\x1f\n" +
 	"\vgrade_codes\x18\f \x03(\tR\n" +
-	"gradeCodes\"\xbb\x03\n" +
+	"gradeCodes\"\xa6\t\n" +
 	"\rErpStdCostRow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\"\n" +
 	"\rerp_item_code\x18\x02 \x01(\tR\verpItemCode\x12\x14\n" +
@@ -5904,7 +6110,36 @@ const file_finance_v1_erp_integration_proto_rawDesc = "" +
 	"\n" +
 	"grade_code\x18\v \x01(\tR\tgradeCode\x12\x1d\n" +
 	"\n" +
-	"shade_code\x18\f \x01(\tR\tshadeCode\"\x98\x02\n" +
+	"shade_code\x18\f \x01(\tR\tshadeCode\x12\x1b\n" +
+	"\titem_name\x18\r \x01(\tR\bitemName\x12\x1d\n" +
+	"\n" +
+	"shade_name\x18\x0e \x01(\tR\tshadeName\x12\x1f\n" +
+	"\vgrade_group\x18\x0f \x01(\tR\n" +
+	"gradeGroup\x12\x1b\n" +
+	"\tprod_type\x18\x10 \x01(\tR\bprodType\x12\x17\n" +
+	"\afg_type\x18\x11 \x01(\tR\x06fgType\x12\"\n" +
+	"\rchp_item_code\x18\x12 \x01(\tR\vchpItemCode\x12\x19\n" +
+	"\bchp_cost\x18\x13 \x01(\tR\achpCost\x12\x1c\n" +
+	"\n" +
+	"chp_con_kg\x18\x14 \x01(\tR\bchpConKg\x12 \n" +
+	"\fax_conv_cost\x18\x15 \x01(\tR\n" +
+	"axConvCost\x12\x17\n" +
+	"\aax_cost\x18\x16 \x01(\tR\x06axCost\x12\x1b\n" +
+	"\tconv_cost\x18\x17 \x01(\tR\bconvCost\x12#\n" +
+	"\rselling_price\x18\x18 \x01(\tR\fsellingPrice\x12\x1d\n" +
+	"\n" +
+	"value_loss\x18\x19 \x01(\tR\tvalueLoss\x12&\n" +
+	"\x0fprod_value_loss\x18\x1a \x01(\tR\rprodValueLoss\x12#\n" +
+	"\x0eax_cost_sys_id\x18\x1b \x01(\x03R\vaxCostSysId\x12&\n" +
+	"\x0fax_cost_version\x18\x1c \x01(\x05R\raxCostVersion\x12$\n" +
+	"\x0eproduct_sys_id\x18\x1d \x01(\x03R\fproductSysId\x12\x1f\n" +
+	"\vlegacy_rate\x18\x1e \x01(\tR\n" +
+	"legacyRate\x12!\n" +
+	"\flegacy_delta\x18\x1f \x01(\tR\vlegacyDelta\x12(\n" +
+	"\x10legacy_delta_pct\x18  \x01(\tR\x0elegacyDeltaPct\x12%\n" +
+	"\x0ebacktest_class\x18! \x01(\tR\rbacktestClass\x12\x15\n" +
+	"\x06qty_kg\x18\" \x01(\tR\x05qtyKg\x12\x16\n" +
+	"\x06issues\x18# \x03(\tR\x06issues\"\x98\x02\n" +
 	"\rErpOracleCall\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
 	"\tcall_type\x18\x02 \x01(\tR\bcallType\x12\x16\n" +
@@ -6101,7 +6336,7 @@ const file_finance_v1_erp_integration_proto_rawDesc = "" +
 	"\x10warning_set_hash\x18\x03 \x01(\tB\x15\xbaH\x12r\x102\x0e^[0-9a-f]{64}$R\x0ewarningSetHash\"o\n" +
 	"\x16AckErpWarningsResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x12(\n" +
-	"\x04data\x18\x02 \x01(\v2\x14.finance.v1.ErpBatchR\x04data\"\x98\x02\n" +
+	"\x04data\x18\x02 \x01(\v2\x14.finance.v1.ErpBatchR\x04data\"\x90\x03\n" +
 	"\x15ListErpStdCostRequest\x12\"\n" +
 	"\bbatch_id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\abatchId\x120\n" +
 	"\x06source\x18\x02 \x01(\x0e2\x18.finance.v1.ErpStdSourceR\x06source\x12=\n" +
@@ -6110,7 +6345,9 @@ const file_finance_v1_erp_integration_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x12<\n" +
 	"\n" +
 	"pagination\x18\x06 \x01(\v2\x1c.common.v1.PaginationRequestR\n" +
-	"pagination\"\xb3\x01\n" +
+	"pagination\x12\x1f\n" +
+	"\x06search\x18\a \x01(\tB\a\xbaH\x04r\x02\x18@R\x06search\x12U\n" +
+	"\x0ebacktest_class\x18\b \x01(\tB.\xbaH+r)R\x00R\x05MATCHR\x04DIFFR\vONLY_GOAPPSR\vONLY_LEGACYR\rbacktestClass\"\xb3\x01\n" +
 	"\x16ListErpStdCostResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x12-\n" +
 	"\x04data\x18\x02 \x03(\v2\x19.finance.v1.ErpStdCostRowR\x04data\x12=\n" +
