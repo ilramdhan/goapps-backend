@@ -92,7 +92,8 @@ SELECT
     to_char(mbc.mbc_pushed_at, 'YYYY-MM-DD HH24:MI:SS'),
     COALESCE(h.mbh_cost_product_id, 0),
     p.cpm_product_code,
-    h.mbh_cost_generated_at
+    h.mbh_cost_generated_at,
+    h.mbh_is_active
 FROM mst_mb_head h
 LEFT JOIN LATERAL (
     -- ponytail: oldest ACTIVE, non-deleted spin of the head (any depth); inactive spins are
@@ -195,6 +196,7 @@ type recipeFullDTO struct {
 	CostValue, CostPushedAt          sql.NullString
 	CostProductSysID                 int64
 	CostProductCode, CostGeneratedAt sql.NullString
+	IsActive                         bool
 }
 
 func scanRecipeFullRow(rows *sql.Rows) (appmbhead.RecipeFullRow, error) {
@@ -209,7 +211,7 @@ func scanRecipeFullRow(rows *sql.Rows) (appmbhead.RecipeFullRow, error) {
 		&d.CompSeqNo, &d.CompSourceType, &d.CompGroupCode, &d.CompMBRefCosting,
 		&d.CompPct, &d.CompIsCarrier,
 		&d.CostPeriod, &d.CostType, &d.CostValue, &d.CostPushedAt,
-		&d.CostProductSysID, &d.CostProductCode, &d.CostGeneratedAt,
+		&d.CostProductSysID, &d.CostProductCode, &d.CostGeneratedAt, &d.IsActive,
 	)
 	if err != nil {
 		return appmbhead.RecipeFullRow{}, fmt.Errorf("mb_recipe_full_export_repository: scan row: %w", err)
@@ -255,6 +257,7 @@ func (d *recipeFullDTO) toRow() appmbhead.RecipeFullRow {
 		CostProductSysID:  d.CostProductSysID,
 		CostProductCode:   nullStrPtr(d.CostProductCode),
 		CostGeneratedAt:   nullStrPtr(d.CostGeneratedAt),
+		IsActive:          d.IsActive,
 	}
 	if d.CompSeqNo.Valid {
 		v := safeconv.Int64ToInt32(d.CompSeqNo.Int64)

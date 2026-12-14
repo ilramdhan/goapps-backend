@@ -85,6 +85,8 @@ var recipeFullHeaders = []string{
 	"Cost Period", "Cost Type", "Cost Value", "Cost Pushed At",
 	// Traceability block
 	"Cost Product Sys ID", "Cost Product Code", "Cost Generated At",
+	// Appended last so existing column positions never shift.
+	"Active",
 }
 
 // Handle executes the full-recipe export and returns the workbook bytes and file name.
@@ -250,6 +252,7 @@ func writeRecipeFullRow(w *excelWriter, row, idx int, r *RecipeFullRow) {
 		optSysID(r.CostProductSysID),
 		optStr(r.CostProductCode),
 		optStr(r.CostGeneratedAt),
+		r.IsActive,
 	}
 	for col, v := range values {
 		cell, err := excelize.CoordinatesToCellName(col+1, row)

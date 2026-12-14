@@ -559,3 +559,31 @@ func TestRecipeFullHeaders_CMBCodeFollowsCode(t *testing.T) {
 		t.Fatal("CMB Code must sit right after Code")
 	}
 }
+
+// Active is appended last (existing positions never shift) and renders like Boughtout.
+func TestExportFullHandler_ActiveColumnIsLast(t *testing.T) {
+	if colOf(t, "Active") != len(recipeFullHeaders)-1 {
+		t.Fatal("Active must be the last column")
+	}
+	h := NewExportFullHandler(&fakeRecipeFullReader{rows: []RecipeFullRow{
+		{MBCosting: "MB-ON", EntryStatus: "VALIDATED", IsBoughtout: true, IsActive: true},
+		{MBCosting: "MB-OFF", EntryStatus: "VALIDATED", IsBoughtout: false, IsActive: false},
+	}})
+	content, _, err := h.Handle(context.Background(), ExportFullCommand{})
+	if err != nil {
+		t.Fatalf("Handle: %v", err)
+	}
+	sheet := readSheet(t, content)
+	if len(sheet) < 3 {
+		t.Fatalf("expected 2 body rows, got %d sheet rows", len(sheet))
+	}
+	active, bought := colOf(t, "Active"), colOf(t, "Boughtout")
+	for _, body := range sheet[1:3] {
+		if active >= len(body) || body[active] != body[bought] {
+			t.Errorf("row %v: Active cell must render like Boughtout (%q)", body[1], body[bought])
+		}
+	}
+	if sheet[1][active] == sheet[2][active] {
+		t.Errorf("active and inactive rows render the same Active cell %q", sheet[1][active])
+	}
+}

@@ -226,7 +226,8 @@ SELECT
     COALESCE(rh.mbh_mb_costing, ''),
     COALESCE(rh.mbh_mgt_name, ''),
     COALESCE(rh.mbh_shade_code, ''),
-    COALESCE(rh.mbh_shade_name, '')
+    COALESCE(rh.mbh_shade_name, ''),
+    h.mbh_is_active
 FROM mst_mb_head h
 CROSS JOIN target_period tp
 JOIN cost_product_master p
@@ -485,6 +486,7 @@ type costCalcDetailDTO struct {
 	RMMBName           string
 	RMMBShadeCode      string
 	RMMBShadeName      string
+	IsActive           bool
 }
 
 func scanCostCalcDetailRow(rows *sql.Rows) (appmbhead.CostCalcDetailRow, error) {
@@ -502,7 +504,7 @@ func scanCostCalcDetailRow(rows *sql.Rows) (appmbhead.CostCalcDetailRow, error) 
 		&d.CLRate, &d.SLRate, &d.FLRate, &d.CRRate, &d.SRRate, &d.PRRate,
 		&d.CalcPeriod, &d.CompositionVersion, &d.CalculatedAt, &d.ValidatedAt,
 		&d.CMBCode, &d.VSNumber,
-		&d.RMMBCosting, &d.RMMBName, &d.RMMBShadeCode, &d.RMMBShadeName,
+		&d.RMMBCosting, &d.RMMBName, &d.RMMBShadeCode, &d.RMMBShadeName, &d.IsActive,
 	)
 	if err != nil {
 		return appmbhead.CostCalcDetailRow{}, fmt.Errorf("mb_cost_calc_detail_export_repository: scan row: %w", err)
@@ -545,6 +547,7 @@ func scanCostCalcDetailRow(rows *sql.Rows) (appmbhead.CostCalcDetailRow, error) 
 		RMMBName:               d.RMMBName,
 		RMMBShadeCode:          d.RMMBShadeCode,
 		RMMBShadeName:          d.RMMBShadeName,
+		IsActive:               d.IsActive,
 		CalcPeriod:             d.CalcPeriod,
 		CompositionVersion:     d.CompositionVersion,
 		SnapshotCalculatedAt:   nullTimePtr(d.CalculatedAt),

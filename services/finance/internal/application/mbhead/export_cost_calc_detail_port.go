@@ -181,6 +181,8 @@ type CostCalcDetailRow struct {
 	// RMMBShadeCode / RMMBShadeName: that referenced MB's shade, in their own columns.
 	RMMBShadeCode string
 	RMMBShadeName string
+	// IsActive is the MB head's mbh_is_active; inactive heads are never re-costed by batch.
+	IsActive bool
 }
 
 // IsSnapshotStale is true when the cost snapshot was calculated BEFORE the head's current
