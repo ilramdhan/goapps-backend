@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,6 +138,15 @@ func (s *MBSpinFgSuite) TestListFilters_FgAndSuperseded() {
 	require.Len(s.T(), list(mbspin.ListFilter{FgSearch: "itest-orion-fgx"}), 1)
 	require.Len(s.T(), list(mbspin.ListFilter{FgSearch: "POY LF"}), 1)
 	require.Len(s.T(), list(mbspin.ListFilter{FgSearch: "no-such-fg"}), 0)
+
+	// Shade filter (mb-spin-replace-polish): loose match, combinable, blank = no filter.
+	shade := mbSpinFgPrefix + "A"
+	require.Len(s.T(), list(mbspin.ListFilter{ShadeCode: shade}), 1)
+	require.Len(s.T(), list(mbspin.ListFilter{ShadeCode: " " + strings.ToLower(shade) + " "}), 1, "case/space-insensitive")
+	require.Len(s.T(), list(mbspin.ListFilter{ShadeCode: strings.ReplaceAll(shade, "-", "")}), 1, "dash-insensitive")
+	require.Len(s.T(), list(mbspin.ListFilter{ShadeCode: mbSpinFgPrefix + "B", IncludeSuperseded: true}), 1)
+	require.Len(s.T(), list(mbspin.ListFilter{ShadeCode: mbSpinFgPrefix + "ZZZ"}), 0)
+	require.Len(s.T(), list(mbspin.ListFilter{ShadeCode: "   "}), 1, "blank = no filter")
 
 	items := list(mbspin.ListFilter{IncludeSuperseded: true})
 	for _, it := range items {

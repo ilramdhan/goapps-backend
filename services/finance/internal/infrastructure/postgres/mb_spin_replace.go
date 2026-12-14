@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -34,7 +35,7 @@ func replaceCheck(ctx context.Context, tx *sql.Tx, oldID, newID uuid.UUID, lock 
 		return supersedeSpin{}, nil, err
 	}
 	if !ok {
-		return supersedeSpin{}, nil, fmt.Errorf("%w: %s", mbspin.ErrReplaceNewNotReady, res.Message)
+		return supersedeSpin{}, nil, replaceNewNotReadyErr(ctx, tx, newID, res.Message)
 	}
 	query := supersedeCandidatesBySpinQuery
 	if lock {
@@ -45,14 +46,7 @@ func replaceCheck(ctx context.Context, tx *sql.Tx, oldID, newID uuid.UUID, lock 
 		return supersedeSpin{}, nil, err
 	}
 	if len(cands) == 0 {
-		var exists bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM mst_mb_spin WHERE mbs_id = $1 AND deleted_at IS NULL)`, oldID).Scan(&exists); err != nil {
-			return supersedeSpin{}, nil, fmt.Errorf("check old spin: %w", err)
-		}
-		if !exists {
-			return supersedeSpin{}, nil, mbspin.ErrNotFound
-		}
-		return supersedeSpin{}, nil, mbspin.ErrReplaceOldNotLive
+		return supersedeSpin{}, nil, replaceOldNotLiveErr(ctx, tx, oldID)
 	}
 	old := cands[0]
 	if old.HeadID == newImg.Spin.headID {
@@ -149,4 +143,36 @@ func replaceProducts(rows *supersedeParamRows) []mbspin.ReplaceAffectedProduct {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ProductCode < out[j].ProductCode })
 	return out
+}
+
+// replaceNewNotReadyErr: a missing / deleted replacement spin is ErrNotFound (404); any other
+// not-ready reason stays ErrReplaceNewNotReady (400). uuid.Nil is invalid input, not "missing".
+func replaceNewNotReadyErr(ctx context.Context, tx *sql.Tx, newID uuid.UUID, reason string) error {
+	if newID != uuid.Nil {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM mst_mb_spin WHERE mbs_id = $1 AND deleted_at IS NULL)`, newID).Scan(&exists); err != nil {
+			return fmt.Errorf("check new spin: %w", err)
+		}
+		if !exists {
+			return fmt.Errorf("%w: replacement spin", mbspin.ErrNotFound)
+		}
+	}
+	return fmt.Errorf("%w: %s", mbspin.ErrReplaceNewNotReady, reason)
+}
+
+// replaceOldNotLiveErr: missing old spin -> ErrNotFound (404); superseded meanwhile ->
+// ErrReplaceConflict joined with ErrReplaceOldNotLive (409); otherwise ErrReplaceOldNotLive (400).
+func replaceOldNotLiveErr(ctx context.Context, tx *sql.Tx, oldID uuid.UUID) error {
+	var superseded bool
+	err := tx.QueryRowContext(ctx, `SELECT mbs_superseded_by_spin_id IS NOT NULL FROM mst_mb_spin WHERE mbs_id = $1 AND deleted_at IS NULL`, oldID).Scan(&superseded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return mbspin.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("check old spin: %w", err)
+	}
+	if superseded {
+		return fmt.Errorf("%w: %w", mbspin.ErrReplaceConflict, mbspin.ErrReplaceOldNotLive) // one-line toast
+	}
+	return mbspin.ErrReplaceOldNotLive
 }

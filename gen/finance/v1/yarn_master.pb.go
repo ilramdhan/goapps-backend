@@ -11305,8 +11305,10 @@ type ListMBSpinsRequest struct {
 	FgSearch string `protobuf:"bytes,9,opt,name=fg_search,json=fgSearch,proto3" json:"fg_search,omitempty"`
 	// Include superseded spins. Default false = superseded spins are hidden; true = list them too.
 	IncludeSuperseded bool `protobuf:"varint,10,opt,name=include_superseded,json=includeSuperseded,proto3" json:"include_superseded,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Filter by shade, loose match (case, spaces and dashes ignored: "Y145T" = "y-145 t"). Empty = no filter.
+	ShadeCode     string `protobuf:"bytes,11,opt,name=shade_code,json=shadeCode,proto3" json:"shade_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListMBSpinsRequest) Reset() {
@@ -11407,6 +11409,13 @@ func (x *ListMBSpinsRequest) GetIncludeSuperseded() bool {
 		return x.IncludeSuperseded
 	}
 	return false
+}
+
+func (x *ListMBSpinsRequest) GetShadeCode() string {
+	if x != nil {
+		return x.ShadeCode
+	}
+	return ""
 }
 
 // ListMBSpinsResponse is the response for listing MB Spin records.
@@ -22979,7 +22988,7 @@ const file_finance_v1_yarn_master_proto_rawDesc = "" +
 	"\x06mbh_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x05mbhId\x12\x1f\n" +
 	"\x06mbs_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x05mbsId\"C\n" +
 	"\x14DeleteMBSpinResponse\x12+\n" +
-	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\"\xdb\x03\n" +
+	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\"\x83\x04\n" +
 	"\x12ListMBSpinsRequest\x12\"\n" +
 	"\x06mbh_id\x18\x01 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x05mbhId\x12\x1b\n" +
 	"\x04page\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01R\x04page\x12&\n" +
@@ -22994,7 +23003,9 @@ const file_finance_v1_yarn_master_proto_rawDesc = "" +
 	"\rfg_product_id\x18\b \x01(\x03B\a\xbaH\x04\"\x02(\x00R\vfgProductId\x12%\n" +
 	"\tfg_search\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\bfgSearch\x12-\n" +
 	"\x12include_superseded\x18\n" +
-	" \x01(\bR\x11includeSuperseded\"\xa9\x01\n" +
+	" \x01(\bR\x11includeSuperseded\x12&\n" +
+	"\n" +
+	"shade_code\x18\v \x01(\tB\a\xbaH\x04r\x02\x182R\tshadeCode\"\xa9\x01\n" +
 	"\x13ListMBSpinsResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x12&\n" +
 	"\x04data\x18\x02 \x03(\v2\x12.finance.v1.MBSpinR\x04data\x12=\n" +

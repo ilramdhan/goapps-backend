@@ -9,7 +9,7 @@ import (
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbhead"
 )
 
-// Replace errors (mb-spin-replace). All are client-correctable (HTTP 400).
+// Replace errors (mb-spin-replace). Client-correctable: HTTP 400, except ErrReplaceConflict (409).
 var (
 	// ErrReplaceSameSpin: old and new spin are the same spin.
 	ErrReplaceSameSpin = errors.New("old and new spin must be different")
@@ -21,6 +21,9 @@ var (
 	ErrReplaceSameHead = errors.New("old and new spin belong to the same recipe")
 	// ErrReplaceShadeMismatch: the shades differ beyond formatting.
 	ErrReplaceShadeMismatch = errors.New("old and new spin shades differ")
+	// ErrReplaceConflict: the spin to replace was superseded meanwhile (concurrent Replace /
+	// supersede), HTTP 409. Always wraps ErrReplaceOldNotLive too, so errors.Is on either matches.
+	ErrReplaceConflict = errors.New("the spin to replace was superseded by another change")
 )
 
 // ReplaceSpinInfo identifies one side of a replace.

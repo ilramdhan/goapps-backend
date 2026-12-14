@@ -290,6 +290,7 @@ func (h *MBSpinHandler) ListMBSpins(ctx context.Context, req *financev1.ListMBSp
 		FgProductID:       req.GetFgProductId(),
 		FgSearch:          req.GetFgSearch(),
 		IncludeSuperseded: req.GetIncludeSuperseded(),
+		ShadeCode:         req.GetShadeCode(),
 	}
 
 	switch req.ActiveFilter {
@@ -592,7 +593,8 @@ func applyRecalcToUpdateResponse(resp *financev1.UpdateMBSpinResponse, recalc *a
 // not server faults.
 func mbSpinErrorToBaseResponse(err error) *commonv1.BaseResponse {
 	switch {
-	case errors.Is(err, mbspin.ErrDuplicateOrionItemCode):
+	case errors.Is(err, mbspin.ErrDuplicateOrionItemCode),
+		errors.Is(err, mbspin.ErrReplaceConflict): // before the ErrReplaceOldNotLive 400 case
 		return ConflictResponse(err.Error())
 	case errors.Is(err, mbspin.ErrAlreadyDuplicated),
 		errors.Is(err, mbspin.ErrSpinShadeFgExists),

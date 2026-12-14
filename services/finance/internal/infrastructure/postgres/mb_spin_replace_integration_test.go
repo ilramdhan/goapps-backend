@@ -53,6 +53,11 @@ func TestMBSpinReplace(t *testing.T) {
 		require.ErrorIs(t, err, mbspin.ErrReplaceNewNotReady)
 		_, err = repo.ReplaceSpin(f.ctx, dead, a1, "u")
 		require.ErrorIs(t, err, mbspin.ErrReplaceOldNotLive)
+		require.NotErrorIs(t, err, mbspin.ErrReplaceConflict, "inactive, not superseded = 400")
+		_, err = repo.ReplaceSpin(f.ctx, a, uuid.New(), "u")
+		require.ErrorIs(t, err, mbspin.ErrNotFound, "missing replacement spin = 404")
+		_, err = repo.PreviewReplaceSpin(f.ctx, a, uuid.New())
+		require.ErrorIs(t, err, mbspin.ErrNotFound)
 		_, err = repo.ReplaceSpin(f.ctx, uuid.New(), a1, "u")
 		require.ErrorIs(t, err, mbspin.ErrNotFound)
 
@@ -106,6 +111,7 @@ func TestMBSpinReplace(t *testing.T) {
 
 		_, err = repo.ReplaceSpin(f.ctx, a, a1, "tester")
 		require.ErrorIs(t, err, mbspin.ErrReplaceOldNotLive, "second replace is rejected")
+		require.ErrorIs(t, err, mbspin.ErrReplaceConflict, "superseded meanwhile = conflict (409)")
 
 		_, err = unsup.Unsupersede(f.ctx, oldHead, a, "tester")
 		require.NoError(t, err)

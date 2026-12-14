@@ -23,6 +23,8 @@ type ListQuery struct {
 	FgProductID       int64
 	FgSearch          string
 	IncludeSuperseded bool
+	// ShadeCode: loose shade match; "" = no filter.
+	ShadeCode string
 }
 
 // ListResult represents the list MB Spins result.
@@ -58,6 +60,7 @@ func (h *ListHandler) Handle(ctx context.Context, query ListQuery) (*ListResult,
 		FgProductID:       query.FgProductID,
 		FgSearch:          query.FgSearch,
 		IncludeSuperseded: query.IncludeSuperseded,
+		ShadeCode:         query.ShadeCode,
 	}
 	filter.Validate()
 

@@ -650,7 +650,7 @@ func mapMBSpinUniqueErr(err error) error {
 // Superseded spins are hidden unless IncludeSuperseded. FgSearch is fully parameterized.
 func buildMBSpinFgWhere(filter mbspin.ListFilter, idx int) (string, []interface{}) {
 	var sb strings.Builder
-	args := make([]interface{}, 0, 2)
+	args := make([]interface{}, 0, 3)
 	if !filter.IncludeSuperseded {
 		sb.WriteString(" AND mbs_superseded_by_spin_id IS NULL")
 	}
@@ -665,6 +665,13 @@ func buildMBSpinFgWhere(filter mbspin.ListFilter, idx int) (string, []interface{
 			WHERE fgp.cpm_product_sys_id = mst_mb_spin.mbs_fg_product_id
 			  AND (fgp.cpm_product_code ILIKE $%d ESCAPE '\' OR fgp.cpm_product_name ILIKE $%d ESCAPE '\')))`, idx, idx, idx)
 		args = append(args, "%"+escapeLikePattern(s)+"%")
+		idx++
+	}
+	if s := strings.TrimSpace(filter.ShadeCode); s != "" {
+		// Loose match (mbactivesync.NormShadeLoose): both sides normalized in SQL.
+		fmt.Fprintf(&sb, ` AND REPLACE(REPLACE(UPPER(TRIM(COALESCE(mbs_shade_code, ''))), '-', ''), ' ', '')
+			= REPLACE(REPLACE(UPPER(TRIM($%d)), '-', ''), ' ', '')`, idx)
+		args = append(args, s)
 	}
 	return sb.String(), args
 }

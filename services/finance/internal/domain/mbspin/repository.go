@@ -218,6 +218,8 @@ type ListFilter struct {
 	FgSearch string
 	// IncludeSuperseded false (default) hides spins with mbs_superseded_by_spin_id set.
 	IncludeSuperseded bool
+	// ShadeCode filters by shade, loose match (case, spaces and dashes ignored); "" = no filter.
+	ShadeCode string
 }
 
 // Validate normalizes filter values to safe defaults.

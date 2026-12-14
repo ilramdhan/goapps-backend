@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -91,6 +92,11 @@ func TestFgErrorMapping(t *testing.T) {
 	assert.Equal(t, "400", mbSpinErrorToBaseResponse(mbspin.ErrFgNotPoy).StatusCode)
 	assert.Equal(t, "400", mbSpinErrorToBaseResponse(mbspin.ErrFgShadeMismatch).StatusCode)
 	assert.Equal(t, "409", mbSpinErrorToBaseResponse(mbspin.ErrSpinShadeFgExists).StatusCode)
+	// mb-spin-replace-polish: missing target 404, concurrent supersede 409, other guards stay 400.
+	assert.Equal(t, "404", mbSpinErrorToBaseResponse(fmt.Errorf("%w: replacement spin", mbspin.ErrNotFound)).StatusCode)
+	assert.Equal(t, "409", mbSpinErrorToBaseResponse(errors.Join(mbspin.ErrReplaceConflict, mbspin.ErrReplaceOldNotLive)).StatusCode)
+	assert.Equal(t, "400", mbSpinErrorToBaseResponse(mbspin.ErrReplaceOldNotLive).StatusCode)
+	assert.Equal(t, "400", mbSpinErrorToBaseResponse(mbspin.ErrReplaceNewNotReady).StatusCode)
 }
 
 func TestMBSpinEntityToProto_Fg(t *testing.T) {

@@ -101,12 +101,12 @@ func (l *LinkService) explain(ctx context.Context, pid int64) (Link, LinkProduct
 	}
 	link := Link{LinkSource: LinkNone, CurrentParamValue: p.CurrentSPCode}
 	if strings.EqualFold(strings.TrimSpace(p.TypeCode), mbTypeCode) {
-		link.Reason = "produk tipe MB"
+		link.Reason = "MB-type product"
 		return link, p, nil, nil
 	}
 	shade := mbsource.NormalizeShade(p.Shade)
 	if shade == "" {
-		link.Reason = "produk tanpa shade"
+		link.Reason = "product has no shade"
 		return link, p, nil, nil
 	}
 	res, found, err := l.lookup(ctx, &link, mbsource.Target{ProductSysID: pid, Shade: shade})
@@ -114,7 +114,7 @@ func (l *LinkService) explain(ctx context.Context, pid int64) (Link, LinkProduct
 		return Link{}, p, nil, err
 	}
 	if !found {
-		link.Reason = "tidak ada spin atau superba untuk shade " + shade
+		link.Reason = "no spin or Superba for shade " + shade
 		return link, p, nil, nil
 	}
 	if err := l.fill(ctx, &link, res, shade); err != nil {
@@ -162,13 +162,13 @@ func (l *LinkService) fill(ctx context.Context, link *Link, res mbsource.Resolut
 			}
 			link.FgProductCode = codes[*res.FgProductID]
 		}
-		link.Reason = "spin FG untuk POY " + link.FgProductCode
+		link.Reason = "FG spin for POY " + link.FgProductCode
 	case mbsource.SourceSuperbaCostSP:
 		link.LinkSource = LinkSuperba
-		link.Reason = "tidak ada spin, fallback superba"
+		link.Reason = "no spin; Superba fallback"
 	default:
 		link.LinkSource = LinkShadeOnly
-		link.Reason = "tidak ada spin ber-FG, fallback shade"
+		link.Reason = "no spin with FG; shade fallback"
 	}
 	return nil
 }

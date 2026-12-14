@@ -3863,6 +3863,13 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "shadeCode",
+            "description": "Filter by shade, loose match (case, spaces and dashes ignored: \"Y145T\" = \"y-145 t\"). Empty = no filter.",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [

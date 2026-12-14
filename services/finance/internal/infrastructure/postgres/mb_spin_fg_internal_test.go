@@ -29,6 +29,18 @@ func TestBuildMBSpinFgWhere(t *testing.T) {
 	require.Len(t, args, 2)
 	assert.Equal(t, int64(7), args[0])
 	assert.Equal(t, "%poy%", args[1])
+
+	// ShadeCode: parameterized loose match after the FG placeholders; "" or blank = no filter.
+	sqlText, args = buildMBSpinFgWhere(mbspin.ListFilter{IncludeSuperseded: true, FgSearch: "x", ShadeCode: " y-145 t "}, 2)
+	assert.Contains(t, sqlText, "ILIKE $2")
+	assert.Contains(t, sqlText, "UPPER(TRIM($3))")
+	assert.NotContains(t, sqlText, "145")
+	require.Len(t, args, 2)
+	assert.Equal(t, "y-145 t", args[1])
+
+	sqlText, args = buildMBSpinFgWhere(mbspin.ListFilter{IncludeSuperseded: true, ShadeCode: "  "}, 1)
+	assert.Empty(t, sqlText)
+	assert.Empty(t, args)
 }
 
 func TestMapMBSpinUniqueErr(t *testing.T) {
