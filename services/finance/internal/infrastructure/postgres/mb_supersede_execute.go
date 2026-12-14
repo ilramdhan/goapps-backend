@@ -11,7 +11,6 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbhead"
-	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 )
 
 // supersedeWorkflowLogToState is the mbwl_to_state of the supersede audit row. Like the
@@ -21,52 +20,6 @@ import (
 // PreUnlockStatus subquery (mb_head_repository selectCols, mb_head_relock) reads the latest
 // row with to_state='UNLOCK_REQUESTED' and would then restore UNLOCK_REQUESTED itself.
 const supersedeWorkflowLogToState = "SUPERSEDE"
-
-// mbAutoGenSupersedeCandidates locks (FOR UPDATE) and returns the live spins of other
-// heads that the head's new root spin would collide with. A head without FG or shade
-// never conflicts (pre-FG behavior).
-func mbAutoGenSupersedeCandidates(ctx context.Context, tx *sql.Tx, headID uuid.UUID, entity *mbhead.Entity) ([]supersedeSpin, error) {
-	fg := entity.FgProductID()
-	if fg == nil || *fg <= 0 {
-		return nil, nil
-	}
-	return findSupersedeCandidatesOn(ctx, tx, headID, entity.ShadeCode(), *fg, true)
-}
-
-// supersedeOnAutoGenTx runs design §2.5 inside the Validate tx, in the order the unique
-// index uix_mbs_shade_fg_live requires: deactivate S_old → insert S_new → link
-// S_old.mbs_superseded_by_spin_id → repoint params (one batch) → deactivate orphaned old
-// heads / old MB products → workflow log rows (new head + each old head). No hard delete.
-func supersedeOnAutoGenTx(ctx context.Context, tx *sql.Tx, newHeadID uuid.UUID, newSpin *mbspin.Entity, cands []supersedeSpin, actor string) (*mbhead.SupersedeOutcome, error) {
-	out := &mbhead.SupersedeOutcome{BatchID: uuid.New(), NewSpinID: newSpin.ID()}
-	oldIDs := make([]string, 0, len(cands))
-	for _, c := range cands {
-		out.OldSpinIDs = append(out.OldSpinIDs, c.SpinID)
-		oldIDs = append(oldIDs, c.SpinID.String())
-	}
-	if err := supersedeDeactivateOldSpinsTx(ctx, tx, oldIDs, actor); err != nil {
-		return nil, err
-	}
-	if err := createSpinOn(ctx, tx, newSpin); err != nil {
-		return nil, fmt.Errorf("mb_autogen: insert superseding mb spin: %w", err)
-	}
-	if err := supersedeLinkOldSpinsTx(ctx, tx, oldIDs, newSpin.ID()); err != nil {
-		return nil, err
-	}
-	if err := supersedeRepointAllTx(ctx, tx, out, cands, actor); err != nil {
-		return nil, err
-	}
-	if err := supersedeDeactivateOldHeadsTx(ctx, tx, out, cands, newHeadID, oldIDs, actor); err != nil {
-		return nil, err
-	}
-	if err := supersedeDeactivateOldProductsTx(ctx, tx, out, cands, oldIDs, actor); err != nil {
-		return nil, err
-	}
-	if err := supersedeWriteWorkflowLogsTx(ctx, tx, out, cands, newHeadID, "", actor); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
 
 // supersedeDeactivateOldSpinsTx is step 1: S_old leaves the live set of the unique index.
 func supersedeDeactivateOldSpinsTx(ctx context.Context, tx *sql.Tx, oldIDs []string, actor string) error {

@@ -423,7 +423,6 @@ func mbSpinFgToProto(p *financev1.MBSpin, e *mbspin.Entity) {
 	if v := e.FgLinkSource(); v != nil {
 		p.FgLinkSource = *v
 	}
-	p.FgFollowsRecipe = e.FgFollowsRecipe()
 	if v := e.SupersededBySpinID(); v != nil {
 		p.SupersededBySpinId = v.String()
 	}
@@ -605,7 +604,6 @@ func mbSpinErrorToBaseResponse(err error) *commonv1.BaseResponse {
 		return NotFoundResponse(err.Error())
 	case errors.Is(err, mbspin.ErrNotSuperseded),
 		errors.Is(err, mbspin.ErrSpinSuperseded),
-		errors.Is(err, mbspin.ErrFgFollowsRecipe),
 		errors.Is(err, mbspin.ErrFgSpinNotLive),
 		errors.Is(err, mbspin.ErrFgNotPoy),
 		errors.Is(err, mbspin.ErrFgShadeMismatch),

@@ -1,15 +1,12 @@
 package postgres
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbhead"
 )
 
 func TestSupersedeOldHeadIDs_DistinctInOrder(t *testing.T) {
@@ -30,13 +27,4 @@ func TestSupersedeLogMeta_JSONKeys(t *testing.T) {
 		assert.Contains(t, doc, k)
 	}
 	assert.LessOrEqual(t, len(supersedeWorkflowLogToState), 20, "mbwl_to_state is VARCHAR(20)")
-}
-
-// A head without FG never looks for candidates (no DB access → nil tx is safe).
-func TestMBAutoGenSupersedeCandidates_NoFg_NoQuery(t *testing.T) {
-	e, err := mbhead.New(mbhead.NewParams{MBCosting: "MBX", CreatedBy: "t", ShadeCode: "SH"})
-	require.NoError(t, err)
-	got, err := mbAutoGenSupersedeCandidates(context.Background(), nil, uuid.New(), e)
-	require.NoError(t, err)
-	assert.Nil(t, got)
 }

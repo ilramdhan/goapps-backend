@@ -1,7 +1,6 @@
 package postgres_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
@@ -87,7 +86,7 @@ func TestMBActiveSyncWriter_GenerateRootSpin(t *testing.T) {
 		require.True(t, ok)
 		require.Nil(t, got.parent, "root spin")
 		require.Equal(t, cp, *got.costProduct)
-		require.Equal(t, fg, *got.fg, "root inherits the head FG")
+		require.Nil(t, got.fg, "root spin FG stays NULL (recipe no longer drives spin FG)")
 		require.Equal(t, "SHG1", got.shade)
 		require.Equal(t, "OR-GEN1", *got.orion, "free head orion code inherited (mbAutoGenSpinOrionCode)")
 		require.NotEmpty(t, res.BeforeJSON)
@@ -111,15 +110,18 @@ func TestMBActiveSyncWriter_GenerateRootSpin(t *testing.T) {
 		require.Nil(t, f.headSpins(head)[uuid.MustParse(res.SpinID)].orion)
 	})
 
-	t.Run("live spin with same shade+FG elsewhere: fg_conflict, nothing written", func(t *testing.T) {
+	t.Run("live spin with same shade+FG elsewhere: no conflict, root FG NULL", func(t *testing.T) {
 		fg := f.poy("FG-GEN3", "SHG3")
-		_, _ = f.newTargetWithFG("SHG3", fg)
+		_, other := f.newTargetWithFG("SHG3", fg)
 		head := f.draftHead(mbhead.StatusDraft, "shg3", "", &fg, false)
 		f.withCostProduct(head)
 
 		res, err := f.w.GenerateRootSpin(f.ctx, mbactivesync.GenerateRootInput{HeadID: head, Actor: "itest"})
-		requireResult(t, res, err, mbactivesync.ResultFailed, mbactivesync.ReasonFGConflict)
-		require.Empty(t, f.headSpins(head))
+		requireResult(t, res, err, mbactivesync.ResultApplied, "")
+		spins := f.headSpins(head)
+		require.Len(t, spins, 1)
+		require.Nil(t, spins[uuid.MustParse(res.SpinID)].fg)
+		require.True(t, f.spinSup(other).active, "existing live spin untouched")
 	})
 
 	t.Run("head without cost product: stale_plan (EnsureValidated path)", func(t *testing.T) {
@@ -215,37 +217,23 @@ func TestHandlerHeadWorkflow_EnsureValidated(t *testing.T) {
 		require.Zero(t, cp)
 	})
 
-	t.Run("same shade+FG live elsewhere: confirm required, then CS pair supersedes", func(t *testing.T) {
+	t.Run("same shade+FG live elsewhere: validate never supersedes, confirm ignored", func(t *testing.T) {
 		fg := f.poy("FG-W5", "SHW5")
 		oldHead := f.draftHead(mbhead.StatusDraft, "SHW5", "", &fg, false)
 		res, err := wf.EnsureValidated(f.ctx, oldHead, "itest", false)
 		requireResult(t, res, err, mbactivesync.ResultApplied, "")
 		oldSpin := uuid.MustParse(res.SpinID)
 
-		newHead := f.draftHead(mbhead.StatusDraft, "SHW5", "", &fg, false)
-		res, err = wf.EnsureValidated(f.ctx, newHead, "itest", false)
-		requireResult(t, res, err, mbactivesync.ResultFailed, mbactivesync.ReasonSupersedeConfirmRequired)
-		status, cp := f.headState(newHead)
-		require.Equal(t, mbhead.StatusSubmitted, status, "submit committed; validate rolled back")
-		require.Zero(t, cp)
-		require.Empty(t, f.headSpins(newHead))
-
-		// Rerun with the plan's CS pair: only Validate runs (no second submit).
-		res, err = wf.EnsureValidated(f.ctx, newHead, "itest", true)
-		requireResult(t, res, err, mbactivesync.ResultApplied, "")
-		status, cp = f.headState(newHead)
-		require.Equal(t, mbhead.StatusValidated, status)
-		require.NotZero(t, cp)
-		require.Equal(t, 1, f.count(`SELECT COUNT(*) FROM mst_mb_workflow_log WHERE mbwl_mbh_id = $1 AND mbwl_to_state = 'SUBMITTED'`, newHead))
-		require.True(t, f.spinSup(oldSpin).supersededBy.Valid, "old spin superseded by the new root")
-
-		var after struct {
-			Batch      *uuid.UUID  `json:"supersede_batch_id"`
-			Superseded []uuid.UUID `json:"superseded_spin_ids"`
+		for _, confirm := range []bool{false, true} {
+			newHead := f.draftHead(mbhead.StatusDraft, "SHW5", "", &fg, false)
+			res, err = wf.EnsureValidated(f.ctx, newHead, "itest", confirm)
+			requireResult(t, res, err, mbactivesync.ResultApplied, "")
+			status, cp := f.headState(newHead)
+			require.Equal(t, mbhead.StatusValidated, status)
+			require.NotZero(t, cp)
+			require.Len(t, f.headSpins(newHead), 1)
 		}
-		require.NoError(t, json.Unmarshal([]byte(res.AfterJSON), &after))
-		require.NotNil(t, after.Batch)
-		require.Equal(t, []uuid.UUID{oldSpin}, after.Superseded)
+		require.False(t, f.spinSup(oldSpin).supersededBy.Valid, "old spin stays live")
 	})
 
 	t.Run("head with cost product: skipped (K7 handles the root)", func(t *testing.T) {

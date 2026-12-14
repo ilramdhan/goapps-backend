@@ -47,33 +47,13 @@ func TestPreviewMBHeadSupersede(t *testing.T) {
 		return h.WithSupersedeReader(repo, stubSupersedeReader{cands: cands}), e.ID()
 	}
 
-	t.Run("maps candidates", func(t *testing.T) {
+	t.Run("head with FG still gets an empty preview (Validate never supersedes)", func(t *testing.T) {
 		h, id := newHandler(t, true, []mbspin.SupersedeCandidate{cand})
 		resp, err := h.PreviewMBHeadSupersede(ctx, &financev1.PreviewMBHeadSupersedeRequest{MbhId: id.String()})
 		require.NoError(t, err)
 		require.True(t, resp.Base.IsSuccess, resp.Base.Message)
-		require.True(t, resp.Data.RequiresConfirmation)
-		require.Len(t, resp.Data.Candidates, 1)
-		c := resp.Data.Candidates[0]
-		assert.Equal(t, oldSpin.String(), c.OldSpinId)
-		assert.Equal(t, "ORION-OLD", c.OldSpinCode)
-		assert.Equal(t, "S1", c.ShadeCode)
-		assert.Equal(t, int64(7), c.FgProductId)
-		assert.Equal(t, "POY-7", c.FgProductCode)
-		assert.Equal(t, oldHead.String(), c.OldHeadId)
-		assert.Equal(t, "MB-OLD", c.OldHeadCode)
-		assert.True(t, c.OldHeadWillDeactivate)
-		assert.Equal(t, int64(99), c.OldMbProductSysId)
-		assert.True(t, c.OldMbProductWillDeactivate)
-		assert.Equal(t, int32(2), c.ParamRowsPointer)
-		assert.Equal(t, int32(1), c.ParamRowsTextOnly)
-		require.Len(t, c.FilledByCounts, 2)
-		assert.Equal(t, "import", c.FilledByCounts[1].FilledBy)
-		assert.Equal(t, int32(1), c.FilledByCounts[1].Count)
-		require.Len(t, c.AffectedProducts, 1)
-		assert.Equal(t, int64(5), c.AffectedProducts[0].ProductSysId)
-		assert.Equal(t, "Prod 5", c.AffectedProducts[0].ProductName)
-		assert.Equal(t, []string{"w1"}, c.Warnings)
+		assert.False(t, resp.Data.RequiresConfirmation)
+		assert.Empty(t, resp.Data.Candidates)
 	})
 
 	t.Run("head without FG", func(t *testing.T) {

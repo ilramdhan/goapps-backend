@@ -126,7 +126,7 @@ func TestMBSpinEntityToProto_Fg(t *testing.T) {
 	assert.False(t, p.FgFollowsRecipe)
 	rec := mbspin.FgLinkSourceRecipe
 	e.HydrateFg(&pid, &item, &rec, mbspin.FgSupersede{})
-	assert.True(t, mbSpinEntityToProto(e).FgFollowsRecipe)
+	assert.False(t, mbSpinEntityToProto(e).FgFollowsRecipe) // recipe never drives spin FG
 	assert.Empty(t, q.SupersededAt)
 }
 

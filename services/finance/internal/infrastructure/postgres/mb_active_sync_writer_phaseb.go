@@ -154,7 +154,7 @@ func readMBASSupersedeImage(ctx context.Context, tx *sql.Tx, oldSpinID, newSpinI
 }
 
 // SupersedeExisting implements mbactivesync.Writer (design part 2 §5.6): the existing
-// supersede step helpers run in the same order as supersedeOnAutoGenTx minus the
+// supersede step helpers run in the same order as the former Validate supersede flow minus the
 // spin INSERT, so Un-supersede (batch + OLD workflow log) reverses it unchanged.
 func (w *MBActiveSyncWriter) SupersedeExisting(ctx context.Context, in mbactivesync.SupersedeInput) (mbactivesync.ItemResult, error) {
 	res := mbactivesync.ItemResult{SpinID: in.OldSpinID.String(), HeadID: in.OldHeadID.String()}
@@ -271,7 +271,7 @@ func mbasSupersedeBlocked(in mbactivesync.SupersedeInput, old supersedeSpin, new
 }
 
 // mbasRunSupersedeSteps calls the existing supersede step helpers in the order of
-// supersedeOnAutoGenTx, without createSpinOn (S_new already exists). source is the
+// the former Validate supersede flow, without createSpinOn (S_new already exists). source is the
 // supersede log meta source ("" for active-sync, supersedeSourceReplace for Replace).
 func mbasRunSupersedeSteps(ctx context.Context, tx *sql.Tx, cands []supersedeSpin, newHeadID, newSpinID uuid.UUID, source, actor string) (*mbhead.SupersedeOutcome, error) {
 	out := &mbhead.SupersedeOutcome{BatchID: uuid.New(), NewSpinID: newSpinID}

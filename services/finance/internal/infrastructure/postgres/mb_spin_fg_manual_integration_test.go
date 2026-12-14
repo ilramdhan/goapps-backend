@@ -188,7 +188,6 @@ func (s *MBSpinFgManualSuite) TestRejections() {
 		{"missing POY", sp, 999999999, mbspin.ErrFgNotPoy},
 		{"missing spin", uuid.New(), good, mbspin.ErrNotFound},
 		{"spin without shade", s.newSpin(h, "N1", fgmSpin{}), good, mbspin.ErrFgShadeMismatch},
-		{"recipe-linked", s.newSpin(h, "R2", fgmSpin{shade: &sh, fg: &good, source: fgmStr("RECIPE")}), good + 0, mbspin.ErrFgFollowsRecipe},
 		{"superseded", s.newSpin(h, "S1", fgmSpin{shade: &sh, superseded: true}), good, mbspin.ErrFgSpinNotLive},
 		{"inactive spin", s.newSpin(h, "I1", fgmSpin{shade: &sh, inactive: true}), good, mbspin.ErrFgSpinNotLive},
 	}
@@ -196,10 +195,7 @@ func (s *MBSpinFgManualSuite) TestRejections() {
 		err := s.repo.ApplyManualFg(s.ctx, c.spin, c.fg, "itest")
 		require.ErrorIs(s.T(), err, c.want, c.name)
 	}
-	// Recipe-linked clear is rejected too, and nothing was written to the plain spin.
-	sh2 := "FGM-C2"
-	rec := s.newSpin(h, "R3", fgmSpin{shade: &sh2, fg: &good, source: fgmStr("RECIPE")})
-	require.ErrorIs(s.T(), s.repo.ApplyManualFg(s.ctx, rec, 0, "itest"), mbspin.ErrFgFollowsRecipe)
+	// Nothing was written to the plain spin.
 	fg, _, _ := s.fgOf(sp)
 	require.False(s.T(), fg.Valid)
 }
@@ -216,9 +212,8 @@ func (s *MBSpinFgManualSuite) TestDuplicateLiveShadeFgRejected() {
 	require.False(s.T(), fg.Valid)
 }
 
-// P8-R BE-3: a root spin whose head carries an FG follows the recipe, even when its link
-// source is BACKFILL; otherwise the next recipe save would silently revert the manual edit.
-func (s *MBSpinFgManualSuite) TestRootSpinOfHeadWithFgRejectsManualEdit() {
+// A root spin whose head carries an FG can be edited manually (the recipe never drives spin FG).
+func (s *MBSpinFgManualSuite) TestRootSpinOfHeadWithFgAllowsManualEdit() {
 	sh := "FGM-R"
 	h := s.newHead("H5")
 	poy := s.newProduct("P1", s.typeID, &sh, nil, true)
@@ -226,43 +221,10 @@ func (s *MBSpinFgManualSuite) TestRootSpinOfHeadWithFgRejectsManualEdit() {
 	s.exec(`UPDATE mst_mb_head SET mbh_fg_product_id = $2 WHERE mbh_id = $1`, h, poy)
 	root := s.newSpin(h, "R", fgmSpin{shade: &sh, fg: &poy, source: fgmStr("BACKFILL")})
 
-	require.ErrorIs(s.T(), s.repo.ApplyManualFg(s.ctx, root, other, "itest"), mbspin.ErrFgFollowsRecipe)
-	require.ErrorIs(s.T(), s.repo.ApplyManualFg(s.ctx, root, 0, "itest"), mbspin.ErrFgFollowsRecipe)
+	require.NoError(s.T(), s.repo.ApplyManualFg(s.ctx, root, other, "itest"))
 	fg, _, src := s.fgOf(root)
-	require.Equal(s.T(), poy, fg.Int64)
-	require.Equal(s.T(), "BACKFILL", src.String)
-}
-
-// fg_follows_recipe is exposed on GetByID/List with the same predicate as the manual-edit guard.
-func (s *MBSpinFgManualSuite) TestFgFollowsRecipeFlag() {
-	sh := "FGM-F"
-	hFg := s.newHead("HF")
-	hNone := s.newHead("HN")
-	poy := s.newProduct("F1", s.typeID, &sh, nil, true)
-	s.exec(`UPDATE mst_mb_head SET mbh_fg_product_id = $2 WHERE mbh_id = $1`, hFg, poy)
-	poy2 := s.newProduct("F2", s.typeID, &sh, nil, true)
-	rec := s.newSpin(hNone, "FR", fgmSpin{shade: &sh, fg: &poy2, source: fgmStr("RECIPE")})
-	root := s.newSpin(hFg, "FB", fgmSpin{shade: &sh, fg: &poy, source: fgmStr("BACKFILL")})
-	child := s.newSpin(hFg, "FC", fgmSpin{shade: &sh, source: fgmStr("DUPLICATE")})
-	s.exec(`UPDATE mst_mb_spin SET mbs_parent_spin_id = $2 WHERE mbs_id = $1`, child, root)
-	legacy := s.newSpin(hNone, "FL", fgmSpin{})
-
-	want := map[uuid.UUID]bool{rec: true, root: true, child: false, legacy: false}
-	for id, exp := range want {
-		got, err := s.repo.GetByID(s.ctx, id)
-		require.NoError(s.T(), err)
-		require.Equal(s.T(), exp, got.FgFollowsRecipe(), id.String())
-	}
-	list, _, err := s.repo.List(s.ctx, mbspin.ListFilter{Search: fgmPrefix + "F", Page: 1, PageSize: 50})
-	require.NoError(s.T(), err)
-	seen := 0
-	for _, e := range list {
-		if exp, ok := want[e.ID()]; ok {
-			require.Equal(s.T(), exp, e.FgFollowsRecipe(), e.ID().String())
-			seen++
-		}
-	}
-	require.Equal(s.T(), len(want), seen)
+	require.Equal(s.T(), other, fg.Int64)
+	require.Equal(s.T(), "MANUAL", src.String)
 }
 
 // P8-R BE-1: un-superseding the spin that a previous un-supersede deactivated has no supersede

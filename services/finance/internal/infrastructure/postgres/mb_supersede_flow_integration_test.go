@@ -133,6 +133,26 @@ func (s *MBSupersedeFlowSuite) newHead(tag, shade string, fg *int64) flowHead {
 	return h
 }
 
+// supersedeViaReplace seeds a historical Validate-style supersede batch (source "", same
+// step helpers the old Validate flow used; Validate itself no longer supersedes). The new
+// root spin gets its own FG so it passes the readiness gate and does not collide with the
+// live old spin on uix_mbs_shade_fg_live.
+func (s *MBSupersedeFlowSuite) supersedeViaReplace(oldSpin uuid.UUID, newHead flowHead, _ int64) *mbhead.SupersedeOutcome {
+	newSpin := s.rootSpin(newHead.id)
+	s.exec(`UPDATE mst_mb_spin SET mbs_fg_product_id = $2 WHERE mbs_id = $1`, newSpin, s.newPoy("N"+uuid.NewString()[:4]))
+	var out *mbhead.SupersedeOutcome
+	require.NoError(s.T(), s.db.Transaction(s.ctx, func(tx *sql.Tx) error {
+		cands, err := findSupersedeCandidatesBySpinOn(s.ctx, tx, oldSpin)
+		if err != nil {
+			return err
+		}
+		out, err = mbasRunSupersedeSteps(s.ctx, tx, cands, newHead.id, newSpin, "", "itest")
+		return err
+	}))
+	require.NotNil(s.T(), out)
+	return out
+}
+
 func (s *MBSupersedeFlowSuite) validate(h flowHead, confirm bool) (*mbhead.SupersedeOutcome, error) {
 	return s.headRepo.TransitionWithAutoGenOpts(s.ctx, h.id, mbhead.StatusDraft, mbhead.StatusValidated, 1, "",
 		"itest-validator", nil, h.entity, mbhead.AutoGenOptions{ConfirmSupersede: confirm})
@@ -228,6 +248,7 @@ func (s *MBSupersedeFlowSuite) seedScenarioA() supersedeFixture {
 	require.NoError(s.T(), err)
 	require.Nil(s.T(), out, "first recipe has nothing to supersede")
 	f.oldSpin = s.rootSpin(f.oldHead.id)
+	s.exec(`UPDATE mst_mb_spin SET mbs_fg_product_id = $2 WHERE mbs_id = $1`, f.oldSpin, f.fg) // legacy spin that still carries an FG
 	f.oldMB = s.head(f.oldHead.id).costProduct.Int64
 	require.NotZero(s.T(), f.oldMB)
 
@@ -241,36 +262,39 @@ func (s *MBSupersedeFlowSuite) seedScenarioA() supersedeFixture {
 	return f
 }
 
-func (s *MBSupersedeFlowSuite) TestScenarioA_WithoutConfirm_409AndNothingChanged() {
+// Validate never supersedes (2026-12-14): a head whose shade+FG matches a live spin leaves
+// that spin live and gets a root spin without FG, with or without confirm_supersede.
+func (s *MBSupersedeFlowSuite) TestScenarioA_Validate_NeverSupersedes() {
 	f := s.seedScenarioA()
 
-	out, err := s.validate(f.newHead, false)
-	require.ErrorIs(s.T(), err, mbspin.ErrSupersedeConfirmationRequired)
-	require.Nil(s.T(), out)
-	require.Contains(s.T(), err.Error(), f.oldHead.orion, "error names the old spin code (bulk failure message)")
-
-	h := s.head(f.newHead.id)
-	require.Equal(s.T(), mbhead.StatusDraft, h.status, "transition rolled back")
-	require.False(s.T(), h.costProduct.Valid, "no MB product generated")
-	require.Zero(s.T(), s.count(`SELECT COUNT(*) FROM mst_mb_spin WHERE mbs_mbh_id = $1`, f.newHead.id))
-	require.Zero(s.T(), s.count(`SELECT COUNT(*) FROM cost_product_master WHERE cpm_product_name = $1`, f.newHead.entity.MBCosting()))
-	require.Zero(s.T(), s.count(`SELECT COUNT(*) FROM mst_mb_workflow_log WHERE mbwl_mbh_id = $1`, f.newHead.id))
-	require.Zero(s.T(), s.count(`SELECT COUNT(*) FROM mst_mb_spin_supersede_item WHERE mssi_old_spin_id = $1`, f.oldSpin))
+	for _, confirm := range []bool{false, true} {
+		h := f.newHead
+		if confirm {
+			h = s.newHead("NEW2", " "+mbSupFlowPrefix+"sh-a ", &f.fg)
+		}
+		out, err := s.validate(h, confirm)
+		require.NoError(s.T(), err)
+		require.Nil(s.T(), out)
+		require.Equal(s.T(), mbhead.StatusValidated, s.head(h.id).status)
+		ns := s.spin(s.rootSpin(h.id))
+		require.True(s.T(), ns.active)
+		require.False(s.T(), ns.fg.Valid, "root spin FG is NULL")
+	}
 
 	old := s.spin(f.oldSpin)
 	require.True(s.T(), old.active)
 	require.False(s.T(), old.supersededBy.Valid)
 	require.True(s.T(), s.head(f.oldHead.id).active)
 	require.True(s.T(), s.productActive(f.oldMB))
+	require.Zero(s.T(), s.count(`SELECT COUNT(*) FROM mst_mb_spin_supersede_item WHERE mssi_old_spin_id = $1`, f.oldSpin))
 	require.Equal(s.T(), flowParam{f.oldHead.orion, sql.NullString{String: f.oldSpin.String(), Valid: true}, "manual"}, s.spRow(f.pPointer))
-	require.Equal(s.T(), flowParam{f.oldHead.orion, sql.NullString{}, "import"}, s.spRow(f.pText))
 }
 
 // confirmScenarioA validates the new head with confirm and checks the supersede end state.
 func (s *MBSupersedeFlowSuite) confirmScenarioA(f supersedeFixture) (uuid.UUID, *mbhead.SupersedeOutcome) {
-	out, err := s.validate(f.newHead, true)
+	_, err := s.validate(f.newHead, false)
 	require.NoError(s.T(), err)
-	require.NotNil(s.T(), out)
+	out := s.supersedeViaReplace(f.oldSpin, f.newHead, f.fg)
 	newSpin := s.rootSpin(f.newHead.id)
 	require.Equal(s.T(), newSpin, out.NewSpinID)
 	require.Equal(s.T(), []uuid.UUID{f.oldSpin}, out.OldSpinIDs)
@@ -285,7 +309,7 @@ func (s *MBSupersedeFlowSuite) confirmScenarioA(f supersedeFixture) (uuid.UUID, 
 	ns := s.spin(newSpin)
 	require.True(s.T(), ns.active)
 	require.False(s.T(), ns.supersededBy.Valid)
-	require.Equal(s.T(), f.fg, ns.fg.Int64)
+	require.True(s.T(), ns.fg.Valid, "replacement spin FG set by the test fixture")
 
 	want := flowParam{f.newHead.orion, sql.NullString{String: newSpin.String(), Valid: true}, mbsource.FilledBySupersede}
 	require.Equal(s.T(), want, s.spRow(f.pPointer), "pointer row (manual) repointed")
@@ -321,10 +345,6 @@ func (s *MBSupersedeFlowSuite) confirmScenarioA(f supersedeFixture) (uuid.UUID, 
 			AND mbwl_to_state = 'SUPERSEDE' AND mbwl_meta->>'batch_id' = $2`, id, out.BatchID.String()))
 	}
 	return newSpin, out
-}
-
-func (s *MBSupersedeFlowSuite) TestScenarioA_WithConfirm_SupersedesInOneTx() {
-	s.confirmScenarioA(s.seedScenarioA())
 }
 
 func (s *MBSupersedeFlowSuite) TestUnsupersede_RestoresParamsAndSkipsChanged() {
@@ -429,10 +449,11 @@ func (s *MBSupersedeFlowSuite) TestUnsupersede_NoParamRows_Succeeds() {
 	_, err := s.validate(oldHead, false)
 	require.NoError(s.T(), err)
 	oldSpin := s.rootSpin(oldHead.id)
+	s.exec(`UPDATE mst_mb_spin SET mbs_fg_product_id = $2 WHERE mbs_id = $1`, oldSpin, fg)
 	newHead := s.newHead("NPN", shade, &fg)
-	out, err := s.validate(newHead, true)
+	_, err = s.validate(newHead, false)
 	require.NoError(s.T(), err)
-	require.NotNil(s.T(), out)
+	out := s.supersedeViaReplace(oldSpin, newHead, fg)
 	require.Zero(s.T(), s.count(`SELECT COUNT(*) FROM mst_mb_spin_supersede_item WHERE mssi_old_spin_id = $1`, oldSpin))
 
 	res, err := s.unsup.Unsupersede(s.ctx, oldHead.id, oldSpin, "itest-restorer")
@@ -450,9 +471,9 @@ func (s *MBSupersedeFlowSuite) TestUnsupersede_NoParamRows_Succeeds() {
 func (s *MBSupersedeFlowSuite) TestUnsupersede_ReactivatesOnlyWhatSupersedeDeactivated() {
 	f := s.seedScenarioA()
 	s.exec(`UPDATE cost_product_master SET cpm_is_active = FALSE WHERE cpm_product_sys_id = $1`, f.oldMB)
-	out, err := s.validate(f.newHead, true)
+	_, err := s.validate(f.newHead, false)
 	require.NoError(s.T(), err)
-	require.NotNil(s.T(), out)
+	out := s.supersedeViaReplace(f.oldSpin, f.newHead, f.fg)
 	require.Empty(s.T(), out.DeactivatedProductIDs, "already inactive product is not deactivated by supersede")
 
 	_, err = s.unsup.Unsupersede(s.ctx, f.oldHead.id, f.oldSpin, "itest-restorer")

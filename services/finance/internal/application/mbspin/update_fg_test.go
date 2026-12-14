@@ -63,14 +63,12 @@ func TestUpdateHandler_ManualFg(t *testing.T) {
 		assert.Zero(t, fake.calls)
 	})
 
-	t.Run("recipe-linked spin rejects set and clear", func(t *testing.T) {
-		for _, v := range []int64{0, 9} {
-			fake := &fakeManualFg{}
-			_, err, repo := run(newFgSpin(t, mbspindomain.FgLinkSourceRecipe, 5), i64(v), fake)
-			require.ErrorIs(t, err, mbspindomain.ErrFgFollowsRecipe)
-			assert.Zero(t, fake.calls)
-			repo.AssertNotCalled(t, "Update")
-		}
+	t.Run("legacy recipe-linked root spin can be edited manually", func(t *testing.T) {
+		fake := &fakeManualFg{}
+		_, err, _ := run(newFgSpin(t, mbspindomain.FgLinkSourceRecipe, 5), i64(9), fake)
+		require.NoError(t, err)
+		assert.Equal(t, 1, fake.calls)
+		assert.Equal(t, int64(9), fake.gotFg)
 	})
 
 	t.Run("set calls repo with product id", func(t *testing.T) {

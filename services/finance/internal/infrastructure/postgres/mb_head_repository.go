@@ -226,7 +226,7 @@ func (r *MBHeadRepository) Update(ctx context.Context, entity *mbhead.Entity) er
 //     fields (mbCascadeSpinQuery). Shade code/name/cross-section follow the old
 //     syncRootSpinShadeFromHead rule: written together, or not at all when all are empty.
 //  3. The root spin's LDR via the existing guarded sync (mbs_ldr_is_actual = FALSE), then
-//     the root spin's FG link (syncRootSpinFgTx, design §2.2).
+//     (FG untouched: the recipe never drives spin FG).
 //  4. The linked cost product's name and shade — only while cpm_source = MB_RECIPE.
 //  5. When params is non-nil: the frozen mbh_param_* columns and the CPP freeze
 //     (mbFreezeCostParams), the same writes RefreezeCostParams performs.
@@ -275,9 +275,6 @@ func (r *MBHeadRepository) UpdateWithCascade(ctx context.Context, entity *mbhead
 // cascadeRootAndProductTx runs the root-spin / cost-product steps (3-5 of UpdateWithCascade).
 func cascadeRootAndProductTx(ctx context.Context, tx *sql.Tx, entity *mbhead.Entity, productID int64, params *mbhead.ParamSnapshot, actor string) error {
 	if err := syncRootSpinLDRFromHead(ctx, tx, entity.ID(), entity, actor); err != nil {
-		return err
-	}
-	if err := syncRootSpinFgTx(ctx, tx, entity, actor); err != nil {
 		return err
 	}
 	if err := cascadeHeadToCostProductTx(ctx, tx, entity, productID, actor); err != nil {
@@ -982,87 +979,4 @@ func (r *MBHeadRepository) scanRow(rows *sql.Rows) (*mbhead.Entity, error) {
 
 func isMBHeadUniqueViolation(err error) bool {
 	return isPGUniqueViolation(err)
-}
-
-// mbSyncRootSpinFgQuery points the head's root spin(s) at the head's FG (design §2.2).
-// Only rows whose FG really differs are written. When the head has NO FG ($1 NULL) only a
-// link this flow created (link_source RECIPE) is cleared; a MANUAL/DUPLICATE/BACKFILL link
-// is never wiped by a recipe edit. An INACTIVE head ($5 false) never sets an FG on a still-live
-// (legacy orphan) root spin: that spin is not the recipe's live identity and would only collide
-// on uix_mbs_shade_fg_live with the live spin of the active recipe.
-const mbSyncRootSpinFgQuery = `
-		UPDATE mst_mb_spin SET
-			mbs_fg_product_id = CAST($1 AS BIGINT),
-			mbs_fg_item_code  = CAST($2 AS VARCHAR),
-			mbs_fg_link_source = CASE WHEN CAST($1 AS BIGINT) IS NULL THEN NULL ELSE 'RECIPE' END,
-			updated_at = NOW(), updated_by = $4
-		WHERE mbs_mbh_id = $3 AND mbs_parent_spin_id IS NULL AND deleted_at IS NULL
-		  AND (mbs_fg_product_id IS DISTINCT FROM CAST($1 AS BIGINT)
-		       OR mbs_fg_item_code IS DISTINCT FROM CAST($2 AS VARCHAR))
-		  AND (CAST($1 AS BIGINT) IS NOT NULL OR mbs_fg_link_source = 'RECIPE')
-		  AND (CAST($1 AS BIGINT) IS NULL OR CAST($5 AS BOOLEAN) OR NOT mbs_is_active)`
-
-// syncRootSpinFgTx runs mbSyncRootSpinFgQuery inside the cascade transaction. A violation
-// of uix_mbs_shade_fg_live (same shade + FG already live on another spin) maps to
-// mbspin.ErrSpinShadeFgExists and rolls the whole update back.
-func syncRootSpinFgTx(ctx context.Context, tx *sql.Tx, entity *mbhead.Entity, actor string) error {
-	if fg := entity.FgProductID(); fg != nil && entity.IsActive() {
-		holder, err := findRootShadeFgHolderTx(ctx, tx, entity.ID(), *fg)
-		if err != nil {
-			return err
-		}
-		if holder != "" {
-			return shadeFgExistsErr(ctx, tx, holder)
-		}
-	}
-	if _, err := tx.ExecContext(ctx, mbSyncRootSpinFgQuery,
-		entity.FgProductID(), entity.FgItemCode(), entity.ID(), actor, entity.IsActive(),
-	); err != nil {
-		if isSpinShadeFgViolation(err) {
-			return mbspin.ErrSpinShadeFgExists
-		}
-		return fmt.Errorf("cascade mb head fg to root spin: %w", err)
-	}
-	if fg := entity.FgProductID(); fg != nil && !entity.IsActive() {
-		// The skipped live orphan must not keep a stale RECIPE link to the OLD FG (recipe and
-		// spin would disagree and the old shade+FG slot stays taken). Clearing never collides.
-		if _, err := tx.ExecContext(ctx, mbClearOrphanRecipeFgQuery, entity.ID(), *fg, actor); err != nil {
-			return fmt.Errorf("clear stale recipe fg on live orphan spin: %w", err)
-		}
-	}
-	return nil
-}
-
-// mbClearOrphanRecipeFgQuery clears a RECIPE FG link that differs from the inactive head's new
-// FG on its still-live root spins (legacy orphans skipped by mbSyncRootSpinFgQuery).
-const mbClearOrphanRecipeFgQuery = `
-		UPDATE mst_mb_spin SET
-			mbs_fg_product_id = NULL, mbs_fg_item_code = NULL, mbs_fg_link_source = NULL,
-			updated_at = NOW(), updated_by = $3
-		WHERE mbs_mbh_id = $1 AND mbs_parent_spin_id IS NULL AND deleted_at IS NULL
-		  AND mbs_is_active AND mbs_fg_link_source = 'RECIPE'
-		  AND mbs_fg_product_id IS DISTINCT FROM CAST($2 AS BIGINT)`
-
-// findRootShadeFgHolderTx returns another live spin that already holds
-// (root spin shade, fg) under the uix_mbs_shade_fg_live predicate, or "" when none. Only
-// live root spins of headID are checked: those are the rows mbSyncRootSpinFgQuery can make live.
-func findRootShadeFgHolderTx(ctx context.Context, tx *sql.Tx, headID uuid.UUID, fg int64) (string, error) {
-	var holder string
-	err := tx.QueryRowContext(ctx, `
-		SELECT CAST(o.mbs_id AS text)
-		  FROM mst_mb_spin r
-		  JOIN mst_mb_spin o
-		    ON UPPER(TRIM(o.mbs_shade_code)) = UPPER(TRIM(r.mbs_shade_code))
-		   AND o.mbs_fg_product_id = $2 AND o.mbs_id <> r.mbs_id
-		   AND o.deleted_at IS NULL AND o.mbs_is_active AND o.mbs_superseded_by_spin_id IS NULL
-		 WHERE r.mbs_mbh_id = $1 AND r.mbs_parent_spin_id IS NULL AND r.deleted_at IS NULL
-		   AND r.mbs_is_active AND r.mbs_superseded_by_spin_id IS NULL
-		 ORDER BY o.mbs_id LIMIT 1`, headID, fg).Scan(&holder)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("check root spin shade+fg holder: %w", err)
-	}
-	return holder, nil
 }

@@ -36,7 +36,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbhead"
-	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 )
 
 const mbSpinAutoGenFixturePrefix = "ITEST-MBSPIN-"
@@ -294,15 +293,13 @@ func (s *MBAutoGenSpinSuite) autoGen(entity *mbhead.Entity) error {
 	})
 }
 
-// Head with FG => root spin carries FG + item code with link source RECIPE; a second live spin
-// with the same shade+FG maps to ErrSpinShadeFgExists.
-func (s *MBAutoGenSpinSuite) TestAutoGenSpin_HeadWithFg_LinksRecipe() {
+// The recipe never drives spin FG: even a head carrying a (legacy) FG yields a spin with NULL FG columns.
+func (s *MBAutoGenSpinSuite) TestAutoGenSpin_HeadWithFg_LeavesSpinFgNull() {
 	poy := s.seedPoy("ERP-AG-1")
-	shade := "ITEST-AGSH"
 	entity, err := mbhead.New(mbhead.NewParams{
 		MBCosting: mbSpinAutoGenFixturePrefix + "MBC-" + uuid.NewString()[:8],
 		CreatedBy: "itest",
-		ShadeCode: shade,
+		ShadeCode: "ITEST-AGSH",
 	})
 	require.NoError(s.T(), err)
 	itemCode := "ERP-AG-1"
@@ -313,34 +310,7 @@ func (s *MBAutoGenSpinSuite) TestAutoGenSpin_HeadWithFg_LinksRecipe() {
 	var item, src sql.NullString
 	require.NoError(s.T(), s.db.QueryRowContext(s.ctx,
 		`SELECT mbs_fg_product_id, mbs_fg_item_code, mbs_fg_link_source FROM mst_mb_spin WHERE mbs_mbh_id = $1`, s.mbhID).Scan(&fg, &item, &src))
-	require.Equal(s.T(), poy, fg.Int64)
-	require.Equal(s.T(), "ERP-AG-1", item.String)
-	require.Equal(s.T(), "RECIPE", src.String)
-
-	err = s.autoGen(entity)
-	require.ErrorIs(s.T(), err, mbspin.ErrSpinShadeFgExists)
-}
-
-// POY with a blank Orion code: item code snapshot must be NULL, FG + link still written.
-func (s *MBAutoGenSpinSuite) TestAutoGenSpin_HeadWithFg_BlankErpCode_ItemNull() {
-	poy := s.seedPoy("")
-	entity, err := mbhead.New(mbhead.NewParams{
-		MBCosting: mbSpinAutoGenFixturePrefix + "MBC-" + uuid.NewString()[:8],
-		CreatedBy: "itest",
-		ShadeCode: "ITEST-AGSH2",
-	})
-	require.NoError(s.T(), err)
-	require.NoError(s.T(), entity.SetFg(&poy, nil))
-	require.NoError(s.T(), s.autoGen(entity))
-
-	var fg sql.NullInt64
-	var item, src sql.NullString
-	require.NoError(s.T(), s.db.QueryRowContext(s.ctx,
-		`SELECT mbs_fg_product_id, mbs_fg_item_code, mbs_fg_link_source FROM mst_mb_spin WHERE mbs_mbh_id = $1`, s.mbhID).Scan(&fg, &item, &src))
-	require.True(s.T(), fg.Valid)
-	require.Equal(s.T(), poy, fg.Int64)
-	require.False(s.T(), item.Valid, "blank POY erp code => NULL snapshot")
-	require.Equal(s.T(), "RECIPE", src.String)
+	require.False(s.T(), fg.Valid || item.Valid || src.Valid)
 }
 
 func (s *MBAutoGenSpinSuite) TestAutoGenSpin_HeadWithoutFg_LeavesNull() {

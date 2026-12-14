@@ -90,9 +90,6 @@ func (h *UpdateHandler) checkManualFg(entity *mbspin.Entity, cmd UpdateCommand) 
 	if entity.IsSuperseded() || !entity.IsActive() {
 		return false, mbspin.ErrFgSpinNotLive
 	}
-	if entity.FgFollowsRecipe() {
-		return false, mbspin.ErrFgFollowsRecipe
-	}
 	cur := entity.FgProductID()
 	if (want == 0 && cur == nil) || (cur != nil && *cur == want) {
 		return false, nil

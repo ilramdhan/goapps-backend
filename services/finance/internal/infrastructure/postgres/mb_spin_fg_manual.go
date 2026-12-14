@@ -48,16 +48,13 @@ func applyManualFgInTx(ctx context.Context, tx *sql.Tx, spinID uuid.UUID, fgProd
 		curFg                       int64
 		curSource                   sql.NullString
 		normShade                   string
-		root, headHasFg             bool
 	)
 	err := tx.QueryRowContext(ctx, `
 		SELECT deleted_at IS NOT NULL, mbs_is_active, mbs_superseded_by_spin_id IS NOT NULL,
-		       COALESCE(mbs_fg_product_id, 0), mbs_fg_link_source, COALESCE(UPPER(TRIM(mbs_shade_code)), ''),
-		       mbs_parent_spin_id IS NULL,
-		       EXISTS (SELECT 1 FROM mst_mb_head h WHERE h.mbh_id = mst_mb_spin.mbs_mbh_id AND h.mbh_fg_product_id IS NOT NULL)
+		       COALESCE(mbs_fg_product_id, 0), mbs_fg_link_source, COALESCE(UPPER(TRIM(mbs_shade_code)), '')
 		  FROM mst_mb_spin
 		 WHERE mbs_id = $1
-		   FOR UPDATE`, spinID).Scan(&deleted, &active, &superseded, &curFg, &curSource, &normShade, &root, &headHasFg)
+		   FOR UPDATE`, spinID).Scan(&deleted, &active, &superseded, &curFg, &curSource, &normShade)
 	if errors.Is(err, sql.ErrNoRows) {
 		return mbspin.ErrNotFound
 	}
@@ -70,17 +67,6 @@ func applyManualFgInTx(ctx context.Context, tx *sql.Tx, spinID uuid.UUID, fgProd
 	if !active || superseded {
 		return mbspin.ErrFgSpinNotLive
 	}
-	// Same predicate as the FG-follows-recipe read flag. A root spin whose head carries an FG
-	// is re-synced from the head on every recipe save (syncRootSpinFgTx), so a manual edit
-	// would be silently reverted (P8-R backend BE-3).
-	var srcPtr *string
-	if curSource.Valid {
-		srcPtr = &curSource.String
-	}
-	if mbspin.FgFollowsRecipe(srcPtr, root, headHasFg) {
-		return mbspin.ErrFgFollowsRecipe
-	}
-
 	if fgProductID == 0 {
 		return execManualFg(ctx, tx, spinID, sql.NullInt64{}, sql.NullString{}, sql.NullString{}, actor)
 	}

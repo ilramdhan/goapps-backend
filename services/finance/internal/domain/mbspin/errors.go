@@ -97,8 +97,6 @@ var (
 	// ErrSpinShadeFgExists is returned when a live spin already exists for the same shade + FG
 	// (index uix_mbs_shade_fg_live).
 	ErrSpinShadeFgExists = errors.New("a live spin for this shade and fg product already exists")
-	// ErrFgFollowsRecipe is returned when a manual FG change targets a spin whose FG comes from its recipe.
-	ErrFgFollowsRecipe = errors.New("fg of a recipe-generated spin follows its recipe; change it on the recipe")
 	// ErrSpinSuperseded is returned (400) when a superseded spin is re-activated outside Un-supersede.
 	ErrSpinSuperseded = errors.New("mb spin is superseded; use Un-supersede to restore it")
 	// ErrFgSpinNotLive is returned when a manual FG change targets an inactive or superseded spin.

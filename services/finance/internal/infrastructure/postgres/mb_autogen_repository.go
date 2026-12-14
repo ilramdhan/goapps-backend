@@ -346,11 +346,9 @@ func (r *MBHeadRepository) autoGenCostProduct(ctx context.Context, tx *sql.Tx, i
 // same HydrateLineage/CostProductID path the repository already uses to read that column back
 // from storage (migration 000490).
 //
-// Supersede check (mb-spin-fg-poy-link P3,
-// design §2.3/§2.5): for a head with FG, live spins of OTHER heads with the same shade + FG
-// are locked FOR UPDATE; none → the old behavior exactly; some and !opts.ConfirmSupersede →
-// mbspin.ErrSupersedeConfirmationRequired; some and confirmed → supersedeOnAutoGenTx.
-func mbAutoGenSpinOpts(ctx context.Context, tx *sql.Tx, headID uuid.UUID, entity *mbhead.Entity, productSysID int64, actorUserID string, opts mbhead.AutoGenOptions) (*mbhead.SupersedeOutcome, error) {
+// Validate never supersedes (since 2026-12-14 the recipe no longer drives spin FG; supersede
+// happens via Replace-with). opts is accepted for API compatibility and ignored.
+func mbAutoGenSpinOpts(ctx context.Context, tx *sql.Tx, headID uuid.UUID, entity *mbhead.Entity, productSysID int64, actorUserID string, _ mbhead.AutoGenOptions) (*mbhead.SupersedeOutcome, error) {
 	orion, err := mbAutoGenSpinOrionCode(ctx, tx, entity)
 	if err != nil {
 		return nil, err
@@ -358,20 +356,6 @@ func mbAutoGenSpinOpts(ctx context.Context, tx *sql.Tx, headID uuid.UUID, entity
 	spin, err := mbBuildAutoGenSpin(headID, entity, mbEmptyStringToPtr(orion), productSysID, actorUserID)
 	if err != nil {
 		return nil, err
-	}
-	cands, err := mbAutoGenSupersedeCandidates(ctx, tx, headID, entity)
-	if err != nil {
-		return nil, err
-	}
-	if len(cands) > 0 {
-		if !opts.ConfirmSupersede {
-			codes := make([]string, 0, len(cands))
-			for _, c := range cands {
-				codes = append(codes, c.SpinCode)
-			}
-			return nil, fmt.Errorf("%w (old spin: %s)", mbspin.ErrSupersedeConfirmationRequired, strings.Join(codes, ", "))
-		}
-		return supersedeOnAutoGenTx(ctx, tx, headID, spin, cands, actorUserID)
 	}
 	if err := createSpinOn(ctx, tx, spin); err != nil {
 		return nil, fmt.Errorf("mb_autogen: insert auto-generated mb spin: %w", err)
@@ -442,14 +426,6 @@ func mbBuildAutoGenSpin(headID uuid.UUID, entity *mbhead.Entity, orionItemCode *
 	spin.HydrateVSNumber(entity.VSNumber())
 	spin.HydrateLustureCode(mbEmptyStringToPtr(entity.LustureCode()))
 	spin.HydrateLineage(mbspin.Lineage{CostProductID: &productSysID})
-
-	// FG (POY) link: the root spin inherits the head's FG with link source RECIPE. A head
-	// without FG leaves the spin FG columns NULL (identical to pre-FG behavior).
-	if entity.FgProductID() != nil {
-		if err := spin.WithFg(entity.FgProductID(), entity.FgItemCode(), mbspin.FgLinkSourceRecipe); err != nil {
-			return nil, fmt.Errorf("mb_autogen: link auto-generated mb spin to FG: %w", err)
-		}
-	}
 
 	return spin, nil
 }
