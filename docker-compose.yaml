@@ -139,7 +139,8 @@ services:
   #   IAM     → goapps-staging/iam/...
   #   Finance → goapps-staging/finance/...
   minio:
-    image: minio/minio:latest
+    # minio/minio was removed from Docker Hub; pgsty/minio is a maintained community fork (ships mc + sh).
+    image: pgsty/minio:latest
     container_name: goapps-minio
     ports:
       - "9000:9000" # S3 API
@@ -158,15 +159,17 @@ services:
     networks:
       - goapps
 
-  # Auto-create shared bucket on startup
+  # Auto-create shared bucket on startup (idempotent: safe to re-run)
   minio-init:
-    image: minio/mc:latest
+    image: pgsty/minio:latest # minio/mc was removed from Docker Hub; this image ships mc
     container_name: goapps-minio-init
     depends_on:
       minio:
         condition: service_healthy
+    # ilm rule add always appends a new rule, so only add it when no exports/ rule exists yet.
+    # The image has no grep, hence `case`; `$$` escapes compose interpolation.
     entrypoint: >
-      /bin/sh -c " mc alias set local http://minio:9000 minioadmin minioadmin; mc mb --ignore-existing local/goapps-staging; mc anonymous set download local/goapps-staging; mc ilm rule add --expire-days 30 --prefix 'exports/' local/goapps-staging 2>/dev/null || mc ilm rule edit --id 'expire-exports-30d' --expire-days 30 --prefix 'exports/' local/goapps-staging 2>/dev/null || true; echo 'Bucket goapps-staging ready with 30-day lifecycle on exports/'; "
+      /bin/sh -c " mc alias set local http://minio:9000 minioadmin minioadmin; mc mb --ignore-existing local/goapps-staging; mc anonymous set download local/goapps-staging; case \"$$(mc ilm rule ls local/goapps-staging 2>/dev/null)\" in *exports/*) ;; *) mc ilm rule add --expire-days 30 --prefix 'exports/' local/goapps-staging ;; esac; echo 'Bucket goapps-staging ready with 30-day lifecycle on exports/'; "
     networks:
       - goapps
 

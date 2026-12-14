@@ -116,6 +116,7 @@ require (
 	github.com/minio/md5-simd v1.1.2 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/mutugading/goapps-backend/pkg/costcalc v0.0.0-00010101000000-000000000000
+	github.com/mutugading/goapps-backend/services/shared v0.0.0-00010101000000-000000000000
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
@@ -152,3 +153,5 @@ require (
 replace github.com/mutugading/goapps-backend/gen => ../../gen
 
 replace github.com/mutugading/goapps-backend/pkg/costcalc => ../../pkg/costcalc
+
+replace github.com/mutugading/goapps-backend/services/shared => ../shared

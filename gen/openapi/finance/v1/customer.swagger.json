@@ -1,0 +1,602 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "finance/v1/customer.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "CustomerService",
+      "description": "CustomerService manages the finance customer master (mst_customer)."
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/api/v1/finance/customers": {
+      "get": {
+        "summary": "ListCustomers lists customers with search, filter, and pagination.",
+        "operationId": "CustomerService_ListCustomers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListCustomersResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "search",
+            "description": "Search across code, name, and short name.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "activeFilter",
+            "description": "Filter by active status.\n\n - ACTIVE_FILTER_UNSPECIFIED: Show all records regardless of active status (default).\n - ACTIVE_FILTER_ACTIVE: Show only active records.\n - ACTIVE_FILTER_INACTIVE: Show only inactive records.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "ACTIVE_FILTER_UNSPECIFIED",
+              "ACTIVE_FILTER_ACTIVE",
+              "ACTIVE_FILTER_INACTIVE"
+            ],
+            "default": "ACTIVE_FILTER_UNSPECIFIED"
+          },
+          {
+            "name": "sourceFilter",
+            "description": "Filter by provenance. Empty = both.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sortBy",
+            "description": "Sort field.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sortOrder",
+            "description": "Sort direction.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "CustomerService"
+        ]
+      },
+      "post": {
+        "summary": "CreateCustomer creates a hand-authored (MANUAL) customer.",
+        "operationId": "CustomerService_CreateCustomer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateCustomerResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateCustomerRequest creates a hand-authored (MANUAL) customer.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateCustomerRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CustomerService"
+        ]
+      }
+    },
+    "/api/v1/finance/customers/sync": {
+      "post": {
+        "summary": "SyncCustomers pulls the customer master from Oracle, skipping MANUAL rows.",
+        "operationId": "CustomerService_SyncCustomers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SyncCustomersResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "SyncCustomersRequest triggers a synchronous Oracle-to-Postgres customer sync\nfrom MGTDAT.OM_CUSTOMER (SELECT only). MANUAL rows are never overwritten.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SyncCustomersRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CustomerService"
+        ]
+      }
+    },
+    "/api/v1/finance/customers/{customerId}": {
+      "get": {
+        "summary": "GetCustomer retrieves a customer by id.",
+        "operationId": "CustomerService_GetCustomer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetCustomerResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "CustomerService"
+        ]
+      },
+      "delete": {
+        "summary": "DeactivateCustomer soft-deactivates a customer (is_active = false).",
+        "operationId": "CustomerService_DeactivateCustomer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeactivateCustomerResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "CustomerService"
+        ]
+      },
+      "put": {
+        "summary": "UpdateCustomer updates a customer's editable fields and/or active status.",
+        "operationId": "CustomerService_UpdateCustomer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateCustomerResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CustomerServiceUpdateCustomerBody"
+            }
+          }
+        ],
+        "tags": [
+          "CustomerService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "CustomerServiceUpdateCustomerBody": {
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string"
+        },
+        "customerShortName": {
+          "type": "string"
+        },
+        "customerTaxNo": {
+          "type": "string"
+        },
+        "customerParentCode": {
+          "type": "string"
+        },
+        "isActive": {
+          "type": "boolean"
+        }
+      },
+      "description": "UpdateCustomerRequest updates a customer. The code is immutable (it is the\nkey the Oracle sync upserts on). is_active=false is also a deactivate path."
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1ActiveFilter": {
+      "type": "string",
+      "enum": [
+        "ACTIVE_FILTER_UNSPECIFIED",
+        "ACTIVE_FILTER_ACTIVE",
+        "ACTIVE_FILTER_INACTIVE"
+      ],
+      "default": "ACTIVE_FILTER_UNSPECIFIED",
+      "description": "ActiveFilter represents filter options for is_active field.\n\n - ACTIVE_FILTER_UNSPECIFIED: Show all records regardless of active status (default).\n - ACTIVE_FILTER_ACTIVE: Show only active records.\n - ACTIVE_FILTER_INACTIVE: Show only inactive records."
+    },
+    "v1AuditInfo": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the record was created (ISO 8601)."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "User who created the record."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the record was last updated (ISO 8601)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "User who last updated the record."
+        }
+      },
+      "description": "AuditInfo contains audit trail information."
+    },
+    "v1BaseResponse": {
+      "type": "object",
+      "properties": {
+        "validationErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ValidationError"
+          },
+          "description": "List of validation errors if any."
+        },
+        "statusCode": {
+          "type": "string",
+          "description": "HTTP-like status code (e.g., \"200\", \"400\", \"404\", \"500\")."
+        },
+        "isSuccess": {
+          "type": "boolean",
+          "description": "Indicates if the operation was successful."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable message describing the result."
+        }
+      },
+      "description": "BaseResponse is the standard response wrapper for all API responses."
+    },
+    "v1CreateCustomerRequest": {
+      "type": "object",
+      "properties": {
+        "customerCode": {
+          "type": "string",
+          "description": "Unique code (max 60 chars). Normalized to upper case server-side."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Display name (max 300 chars)."
+        },
+        "customerShortName": {
+          "type": "string",
+          "description": "Optional short name (max 60 chars)."
+        },
+        "customerTaxNo": {
+          "type": "string",
+          "description": "Optional tax registration number (max 60 chars)."
+        },
+        "customerParentCode": {
+          "type": "string",
+          "description": "Optional group head code (max 60 chars)."
+        }
+      },
+      "description": "CreateCustomerRequest creates a hand-authored (MANUAL) customer."
+    },
+    "v1CreateCustomerResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1FinanceCustomer"
+        }
+      },
+      "description": "CreateCustomerResponse is the response for creating a customer."
+    },
+    "v1DeactivateCustomerResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1FinanceCustomer"
+        }
+      },
+      "description": "DeactivateCustomerResponse is the response for deactivating a customer."
+    },
+    "v1FinanceCustomer": {
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key (customer_id)."
+        },
+        "customerCode": {
+          "type": "string",
+          "description": "Natural key, normalized upper-case (OM_CUSTOMER.CUST_CODE). Immutable."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Display name (CUST_NAME)."
+        },
+        "customerShortName": {
+          "type": "string",
+          "description": "Optional short name (CUST_SHORT_NAME)."
+        },
+        "customerTaxNo": {
+          "type": "string",
+          "description": "Optional tax registration number / NPWP (CUST_TAX_REGN_NO)."
+        },
+        "customerParentCode": {
+          "type": "string",
+          "description": "Optional group head code (CUST_PARENT_CODE)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the customer is active (not frozen in Orion)."
+        },
+        "customerSource": {
+          "type": "string",
+          "description": "Provenance: \"ORACLE\" (synced) or \"MANUAL\" (hand-authored)."
+        },
+        "sourceCreatedAt": {
+          "type": "string",
+          "description": "Oracle-side creation timestamp (ISO 8601), empty if unknown."
+        },
+        "sourceUpdatedAt": {
+          "type": "string",
+          "description": "Oracle-side update timestamp (ISO 8601), empty if unknown."
+        },
+        "syncedAt": {
+          "type": "string",
+          "description": "Last successful Oracle sync (ISO 8601), empty if never synced."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata."
+        }
+      },
+      "description": "FinanceCustomer is one row of the finance customer master (mst_customer).\nPrefixed to avoid clashing with other customer messages in shared finance.v1."
+    },
+    "v1GetCustomerResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1FinanceCustomer"
+        }
+      },
+      "description": "GetCustomerResponse is the response for retrieving a customer."
+    },
+    "v1ListCustomersResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1FinanceCustomer"
+          }
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse"
+        }
+      },
+      "description": "ListCustomersResponse is the response for listing customers."
+    },
+    "v1PaginationResponse": {
+      "type": "object",
+      "properties": {
+        "currentPage": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Current page number."
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of items per page."
+        },
+        "totalItems": {
+          "type": "string",
+          "format": "int64",
+          "description": "Total number of items across all pages."
+        },
+        "totalPages": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of pages."
+        }
+      },
+      "description": "PaginationResponse contains pagination metadata for list responses."
+    },
+    "v1SyncCustomersRequest": {
+      "type": "object",
+      "description": "SyncCustomersRequest triggers a synchronous Oracle-to-Postgres customer sync\nfrom MGTDAT.OM_CUSTOMER (SELECT only). MANUAL rows are never overwritten."
+    },
+    "v1SyncCustomersResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "totalRows": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total rows read from Oracle."
+        },
+        "inserted": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Rows newly inserted."
+        },
+        "updated": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Rows refreshed from Oracle (changed)."
+        },
+        "skipped": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Rows left untouched (MANUAL-owned, unchanged, or an empty code)."
+        },
+        "durationMs": {
+          "type": "string",
+          "format": "int64",
+          "description": "Wall-clock duration in milliseconds."
+        }
+      },
+      "description": "SyncCustomersResponse reports the outcome of one sync run."
+    },
+    "v1UpdateCustomerResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1FinanceCustomer"
+        }
+      },
+      "description": "UpdateCustomerResponse is the response for updating a customer."
+    },
+    "v1ValidationError": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The field name that failed validation."
+        },
+        "message": {
+          "type": "string",
+          "description": "The validation error message."
+        }
+      },
+      "description": "ValidationError represents a single field validation error."
+    }
+  }
+}

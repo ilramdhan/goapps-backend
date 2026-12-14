@@ -109,6 +109,15 @@ func (s *Server) Start(ctx context.Context) error { //nolint:gocognit,gocyclo //
 	if err := financev1.RegisterShadeServiceHandlerFromEndpoint(ctx, gwMux, s.grpcTarget, opts); err != nil {
 		return fmt.Errorf("failed to register Shade gateway: %w", err)
 	}
+	if err := financev1.RegisterCustomerServiceHandlerFromEndpoint(ctx, gwMux, s.grpcTarget, opts); err != nil {
+		return fmt.Errorf("failed to register Customer gateway: %w", err)
+	}
+	if err := financev1.RegisterTqmSampleMasterServiceHandlerFromEndpoint(ctx, gwMux, s.grpcTarget, opts); err != nil {
+		return fmt.Errorf("failed to register TqmSampleMaster gateway: %w", err)
+	}
+	if err := financev1.RegisterTqmSampleRequestServiceHandlerFromEndpoint(ctx, gwMux, s.grpcTarget, opts); err != nil {
+		return fmt.Errorf("failed to register TqmSampleRequest gateway: %w", err)
+	}
 	if err := financev1.RegisterSuperbaCostSpServiceHandlerFromEndpoint(ctx, gwMux, s.grpcTarget, opts); err != nil {
 		return fmt.Errorf("failed to register SuperbaCostSp gateway: %w", err)
 	}

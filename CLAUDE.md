@@ -525,8 +525,8 @@ The root `docker-compose.yaml` starts all shared infrastructure:
 | `redis` | redis:7-alpine | 6379 | Shared cache + token blacklist |
 | `mailpit` | axllent/mailpit | 1025 (SMTP), 8025 (UI) | Email testing |
 | `jaeger` | jaegertracing/all-in-one:1.55 | 16686 (UI), 4317 (OTLP gRPC) | Distributed tracing |
-| `minio` | minio/minio | 9000 (API), 9001 (Console) | S3-compatible storage |
-| `minio-init` | minio/mc | -- | Creates `goapps-staging` bucket on startup |
+| `minio` | pgsty/minio (fork; minio/minio left Docker Hub) | 9000 (API), 9001 (Console) | S3-compatible storage |
+| `minio-init` | pgsty/minio (ships `mc`) | -- | Creates `goapps-staging` bucket on startup (idempotent) |
 
 Start everything: `docker compose up -d` from repo root.
 

@@ -76,6 +76,9 @@ func NewServer(cfg *config.ServerConfig, db *postgres.DB, jwtCfg *config.JWTConf
 	healthServer.SetServingStatus("finance.v1.RMCategoryService", grpc_health_v1.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("finance.v1.ProductService", grpc_health_v1.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("finance.v1.ProductRequestService", grpc_health_v1.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("finance.v1.TqmSampleMasterService", grpc_health_v1.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("finance.v1.TqmSampleRequestService", grpc_health_v1.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("finance.v1.CustomerService", grpc_health_v1.HealthCheckResponse_SERVING)
 
 	// Enable reflection for development
 	reflection.Register(grpcServer)
