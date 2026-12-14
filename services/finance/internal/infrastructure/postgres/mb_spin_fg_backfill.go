@@ -345,3 +345,28 @@ func findLiveSpinWithShadeFg(ctx context.Context, tx *sql.Tx, spinID, normShade 
 	}
 	return other, nil
 }
+
+// shadeFgHolderQuery describes the live spin $1 that holds a (shade, FG) pair.
+const shadeFgHolderQuery = `
+		SELECT COALESCE(NULLIF(TRIM(s.mbs_mgt_name), ''), CAST(s.mbs_id AS text)),
+		       COALESCE(h.mbh_mb_costing, ''), COALESCE(h.mbh_is_active, FALSE)
+		  FROM mst_mb_spin s
+		  LEFT JOIN mst_mb_head h ON h.mbh_id = s.mbs_mbh_id
+		 WHERE s.mbs_id = CAST($1 AS uuid)`
+
+// shadeFgExistsErr wraps mbspin.ErrSpinShadeFgExists with the spin that already holds the
+// pair, so the user knows what to deactivate or replace. errors.Is keeps matching. It must
+// run BEFORE the failing write: after a unique violation the transaction is aborted.
+func shadeFgExistsErr(ctx context.Context, tx *sql.Tx, holderSpinID string) error {
+	var spin, costing string
+	var headActive bool
+	if err := tx.QueryRowContext(ctx, shadeFgHolderQuery, holderSpinID).Scan(&spin, &costing, &headActive); err != nil {
+		return mbspin.ErrSpinShadeFgExists // description is best-effort
+	}
+	state := "active"
+	if !headActive {
+		state = "INACTIVE"
+	}
+	return fmt.Errorf("%w: held by spin %q (MB recipe %q, %s); pick another FG, or use Replace on that spin",
+		mbspin.ErrSpinShadeFgExists, spin, costing, state)
+}

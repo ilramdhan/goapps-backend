@@ -133,7 +133,7 @@ func validateManualPoy(ctx context.Context, tx *sql.Tx, spinID uuid.UUID, normSh
 		return poy, err
 	}
 	if other != "" {
-		return poy, mbspin.ErrSpinShadeFgExists
+		return poy, shadeFgExistsErr(ctx, tx, other)
 	}
 	return poy, nil
 }
