@@ -64,6 +64,8 @@ Contoh: A membuat migration jam 09:00 dan B jam 10:00. PR B di-merge dan di-depl
 
 R8 juga berjalan saat push ke `main`, untuk menangkap PR yang di-merge dengan check yang sudah basi.
 
+**Pengecualian: service baru.** Kalau service itu belum punya migration sama sekali di `main` (PR pertama sebuah service baru), R8 tidak dicek untuk service tersebut. Belum ada DB yang menjalankan versinya, jadi tidak ada versi yang bisa terlewati, dan nomor urut `000001_...` boleh dipakai. Begitu PR pertama itu masuk `main`, semua migration berikutnya untuk service itu wajib memakai timestamp yang lebih baru, seperti service lain.
+
 ## Kalau R8 gagal (ada migration lebih baru yang masuk duluan)
 
 Lakukan ini hanya untuk migration yang **belum di-merge**:

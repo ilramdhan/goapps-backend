@@ -13,7 +13,8 @@ Rules (per violation: `path:line: [rule-id] message`):
   R8 version-order        (only with --base REF) a migration added since REF must be
                           a 14-digit UTC timestamp (make migrate-create) and newer
                           than every migration of that service on REF; golang-migrate
-                          silently skips versions below the applied one
+                          silently skips versions below the applied one. A service with
+                          no migrations on REF yet (brand-new service) is exempt.
 Comments, '...' literals are stripped before matching; dollar-quoted bodies are
 real SQL and are linted (only their '...' literals are removed).
 Allow-list: scripts/migration-lint.allow, `<rule> <path>[:<line>]  # reason`.
@@ -197,6 +198,10 @@ def check_order(added, base_max):
     """added: [(svc, version, rel)]; base_max: {svc: int}. Returns [(rel, msg)]."""
     res = []
     for svc, v, rel in added:
+        if svc not in base_max:
+            # Service has no migrations on base yet, so no DB has applied any of its versions and
+            # golang-migrate cannot skip one. Its first PR may keep sequential numbers; later PRs are checked.
+            continue
         if not TS_VER.match(v):
             res.append((rel, "new migration version %s must be a 14-digit UTC timestamp (make migrate-create NAME=...)" % v))
         elif int(v) <= base_max.get(svc, 0):
@@ -321,7 +326,8 @@ def self_test():
     if not check_r7_text("services/ppc/Makefile", "x-migrations-table=schema_migrations_iam"):
         print("SELF-TEST FAIL: R7 owner mismatch missed"); fails += 1
     r8 = check_order([("iam", "000102", "a"), ("iam", "20260101000000", "b"), ("ppc", "20270101000000", "c"),
-                      ("ppc", "20990101000000", "d")], {"iam": 20260601000000, "ppc": 20270101000000})
+                      ("ppc", "20990101000000", "d"), ("newsvc", "000001", "e")],
+                     {"iam": 20260601000000, "ppc": 20270101000000})
     if [r for r, _ in r8] != ["a", "b", "c"]:
         print("SELF-TEST FAIL: R8 got %r" % r8); fails += 1
     # line numbers survive stripping
