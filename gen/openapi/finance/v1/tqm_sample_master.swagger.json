@@ -6,8 +6,7 @@
   },
   "tags": [
     {
-      "name": "TqmSampleMasterService",
-      "description": "TqmSampleMasterService manages TQM Sample master data: lookups, base colors,\ncolors, and suppliers. Permissions: finance.tqmsample.{lookup,basecolor,\ncolor,supplier}.{view,create,update,delete,import,export}."
+      "name": "TqmSampleMasterService"
     }
   ],
   "consumes": [
@@ -1321,7 +1320,7 @@
           "type": "string"
         }
       },
-      "additionalProperties": true
+      "additionalProperties": {}
     },
     "rpcStatus": {
       "type": "object",

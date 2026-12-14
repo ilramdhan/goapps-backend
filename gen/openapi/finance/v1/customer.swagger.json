@@ -6,8 +6,7 @@
   },
   "tags": [
     {
-      "name": "CustomerService",
-      "description": "CustomerService manages the finance customer master (mst_customer)."
+      "name": "CustomerService"
     }
   ],
   "consumes": [
@@ -293,7 +292,7 @@
           "type": "string"
         }
       },
-      "additionalProperties": true
+      "additionalProperties": {}
     },
     "rpcStatus": {
       "type": "object",
