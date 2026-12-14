@@ -38,8 +38,8 @@ const (
 	erpCostChunk = 1000
 	// erpSummaryLen is the P_SUMMARY VARCHAR2 size.
 	erpSummaryLen = 4000
-	// erpApprUIDMax is the P_APPR_UID limit enforced by PKG_GAP_ADJ.
-	erpApprUIDMax = 64
+	// erpApprUIDMax = OT_ADJ_HEAD.ADJH_APPR_UID VARCHAR2(12) (G-00 staging); PKG_GAP_ADJ raises -20906 above it.
+	erpApprUIDMax = 12
 )
 
 // ErrControlSumMismatch means the 5-dp rounded cost rows do not add up to the

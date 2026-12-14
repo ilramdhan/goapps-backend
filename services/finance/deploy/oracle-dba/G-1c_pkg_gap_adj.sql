@@ -32,6 +32,7 @@
 --   -20904  LOCK_BATCH: period has no posted ADJ yet
 --   -20905  batch status wrong (not PUSHED in VALUATE; not VALUATED/APPROVED in
 --           APPROVE or LOCK)
+--   -20906  APPROVE: P_APPR_UID empty or longer than OT_ADJ_HEAD.ADJH_APPR_UID (12)
 --   -20910  guard trigger: GAP_STD_BATCH/GAP_STD_COST changed by a user other than MGTDAT
 --   -20911  guard trigger: GAP_STD_COST is insert-only; correction = new batch
 --   -20912  guard trigger: GAP_STD_COST row inserted into a batch not PUSHED
@@ -182,6 +183,9 @@ CREATE OR REPLACE PACKAGE BODY MGTDAT.PKG_GAP_ADJ AS
     n NUMBER;
   BEGIN
     assert_not_posted(p);
+    IF P_APPR_UID IS NULL OR LENGTHB(P_APPR_UID) > 12 THEN  -- OT_ADJ_HEAD.ADJH_APPR_UID VARCHAR2(12)
+      RAISE_APPLICATION_ERROR(-20906, 'P_APPR_UID wajib 1..12 byte.');
+    END IF;
     SELECT GSB_STATUS INTO v_status FROM GAP_STD_BATCH WHERE GSB_BATCH_ID = P_BATCH_ID;
     IF v_status NOT IN ('VALUATED','APPROVED') THEN
       RAISE_APPLICATION_ERROR(-20905, 'Batch '||P_BATCH_ID||' berstatus '||v_status||', bukan VALUATED/APPROVED.');

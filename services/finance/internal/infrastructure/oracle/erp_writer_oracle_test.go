@@ -221,8 +221,8 @@ func TestErpOracleWriter_W2CommitsAndReturnsSummary(t *testing.T) {
 	if d.execs[1].nargs != 3 {
 		t.Fatalf("approve binds %d", d.execs[1].nargs)
 	}
-	if _, err := w.ApproveAdj(context.Background(), 42, strings.Repeat("x", 65)); err == nil || len(d.execs) != 2 {
-		t.Fatal("approver uid > 64 must be refused before Oracle")
+	if _, err := w.ApproveAdj(context.Background(), 42, strings.Repeat("x", 13)); err == nil || len(d.execs) != 2 {
+		t.Fatal("approver uid > 12 must be refused before Oracle")
 	}
 }
 
