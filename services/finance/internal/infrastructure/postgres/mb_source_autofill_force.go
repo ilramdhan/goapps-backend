@@ -242,10 +242,18 @@ func lockForceOldRows(ctx context.Context, tx *sql.Tx, productSysID int64, ids [
 // values are tagged cpp_filled_by = mbsource.FilledBy, cpp_updated_by = actor. A locked
 // product returns costproductparameter.ErrProductLocked without writes. No supersede audit.
 func (s *MBSourceAutoFillStore) ApplyForce(ctx context.Context, ps mbsourceautofill.ParamSet, plan mbsourceautofill.Plan, actor string) error {
+	_, err := s.ApplyForceTagged(ctx, ps, plan, mbsource.FilledBy, actor)
+	return err
+}
+
+// ApplyForceTagged is ApplyForce with an explicit cpp_filled_by. changed reports whether
+// any row was written (rows already holding the resolved value are skipped).
+func (s *MBSourceAutoFillStore) ApplyForceTagged(ctx context.Context, ps mbsourceautofill.ParamSet, plan mbsourceautofill.Plan, filledBy, actor string) (bool, error) {
 	if actor == "" {
-		actor = mbsource.FilledBy
+		actor = filledBy
 	}
-	return s.db.Transaction(ctx, func(tx *sql.Tx) error {
+	changed := false
+	err := s.db.Transaction(ctx, func(tx *sql.Tx) error {
 		var locked bool
 		err := tx.QueryRowContext(ctx, `SELECT cpm_is_locked FROM cost_product_master
 			WHERE cpm_product_sys_id = $1 FOR UPDATE`, plan.ProductSysID).Scan(&locked)
@@ -258,8 +266,10 @@ func (s *MBSourceAutoFillStore) ApplyForce(ctx context.Context, ps mbsourceautof
 		if locked {
 			return costproductparameter.ErrProductLocked
 		}
-		_, err = forceWriteMBSourceTx(ctx, tx, ps, plan.ProductSysID, plan.Resolution,
-			mbspin.SupersedeRepointPointer, mbsource.FilledBy, actor)
+		res, err := forceWriteMBSourceTx(ctx, tx, ps, plan.ProductSysID, plan.Resolution,
+			mbspin.SupersedeRepointPointer, filledBy, actor)
+		changed = len(res.Changes) > 0
 		return err
 	})
+	return changed && err == nil, err
 }

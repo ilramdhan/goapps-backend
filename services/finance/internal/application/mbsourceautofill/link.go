@@ -77,6 +77,9 @@ type LinkService struct {
 	fg       FgExplainer
 	applier  ForceApplier
 	svc      *Service
+	// shadeStore / spinSync back RelinkShades (optional, WithShadeRelink).
+	shadeStore ShadeRelinkStore
+	spinSync   SpinSyncTrigger
 }
 
 // NewLinkService constructs the link service. svc supplies paramSet(); fg may be nil (no FG info).

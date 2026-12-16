@@ -74,6 +74,13 @@ type DuplicateHandler struct {
 	repo          mbspin.Repository
 	recalc        *RecalcService
 	crossSections CrossSectionLookup
+	relinker      ShadeRelinker
+}
+
+// WithAutoRelink re-links the products of the clone's shade after a duplicate. nil disables it.
+func (h *DuplicateHandler) WithAutoRelink(r ShadeRelinker) *DuplicateHandler {
+	h.relinker = r
+	return h
 }
 
 // CrossSectionLookup is the slice of mbcrosssection.Repository the duplicate
@@ -169,6 +176,8 @@ func (h *DuplicateHandler) Handle(ctx context.Context, cmd DuplicateCommand) (*D
 	}
 
 	res := &DuplicateResult{Clone: clone, Output: out}
+	// The clone may be the shade+FG match some products now resolve to (async, best-effort).
+	relinkSpinShade(ctx, h.relinker, clone, cmd.ActorUserID)
 
 	if h.recalc == nil {
 		return res, nil

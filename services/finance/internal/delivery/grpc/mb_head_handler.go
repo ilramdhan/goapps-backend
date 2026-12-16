@@ -171,6 +171,14 @@ func (h *MBHeadHandler) WithLookupSyncTrigger(t appmbhead.LookupSyncTrigger) *MB
 	return h
 }
 
+// WithAutoRelink re-links (after commit, best-effort) the products of the head's spin
+// shades on Validate / Approve and when is_active flips. nil leaves it disabled.
+func (h *MBHeadHandler) WithAutoRelink(r appmbhead.HeadRelinker) *MBHeadHandler {
+	h.updateHandler.WithAutoRelink(r)
+	h.validateHandler.WithAutoRelink(r)
+	return h
+}
+
 // WithCostCalcDetail attaches the read-only reader backing ExportMBCostCalcDetail and
 // returns the handler for chaining.
 //

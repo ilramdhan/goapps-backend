@@ -16,13 +16,13 @@ import (
 // Column indexes of dozing.csv (column 0 = Excel row; header = first record).
 const (
 	colItem, colShade, colCode, colDye, colDen, colFil, colCC = 3, 5, 7, 8, 9, 10, 11
-	colSPDoz, colConv, colRPDoz, colSysID                     = 12, 13, 15, 16
+	colSPDoz, colSysID                                        = 12, 16 // cols 13-15 (retired ACTUAL conv/RP dozing) are ignored
 	minCols                                                   = 17
 )
 
 var cellParams = map[int]string{
 	colCode: "MB_SP_CODE", colDye: "MB_SP_DYE", colDen: "MB_SP_DENIER", colFil: "MB_SP_FILAMENT", colCC: "MB_SP_CC",
-	colSPDoz: "MB_SP_DOZING", colConv: "CONV_FACTOR_ACTUAL", colRPDoz: "RP_DOZING_ACTUAL",
+	colSPDoz: "MB_SP_DOZING",
 }
 
 func readCSV(path string) (recs [][]string, err error) {

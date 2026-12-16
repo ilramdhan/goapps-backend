@@ -73,6 +73,13 @@ type LookupSyncTrigger interface {
 	TriggerSpinSync(ctx context.Context, spinID uuid.UUID, actor string) error
 }
 
+// HeadRelinker re-links, after commit and detached (best-effort), the MB source of every
+// unlocked non-MB product sharing a shade with the head's spins
+// (*mbsourceautofill.LinkService). nil disables the hook.
+type HeadRelinker interface {
+	RelinkHeadAsync(ctx context.Context, headID uuid.UUID, actor string)
+}
+
 // lookupSyncTriggerTimeout bounds the detached after-commit lookup-sync queueing.
 const lookupSyncTriggerTimeout = 2 * time.Minute
 
@@ -86,6 +93,14 @@ type UpdateHandler struct {
 	lookupSync LookupSyncTrigger
 	// fgReader validates an FG link; nil rejects any attempt to set one.
 	fgReader mbspin.FgProductReader
+	// relinker re-links the head's shades after an is_active change; nil disables it.
+	relinker HeadRelinker
+}
+
+// WithAutoRelink enables the post-commit shade re-link when is_active flips. nil disables it.
+func (h *UpdateHandler) WithAutoRelink(r HeadRelinker) *UpdateHandler {
+	h.relinker = r
+	return h
 }
 
 // WithFgReader attaches the POY reader used to validate an FG link.
@@ -147,6 +162,7 @@ func (h *UpdateHandler) Handle(ctx context.Context, cmd UpdateCommand) (*mbhead.
 	oldCosting := entity.MBCosting()
 	oldSpinShade := spinShadeCode(entity)
 	oldMachineID := copyUUIDPtr(entity.MachineID())
+	wasActive := entity.IsActive()
 	costingChanged := mbCostingChanged(oldCosting, cmd.MBCosting)
 	mbCosting := cmd.MBCosting
 	if !costingChanged {
@@ -199,6 +215,10 @@ func (h *UpdateHandler) Handle(ctx context.Context, cmd UpdateCommand) (*mbhead.
 	// The cascade transaction is committed at this point, so queue the lookup sync now:
 	// a later ReplaceShades failure must not stop the yarn rows following the spins.
 	h.triggerLookupSync(ctx, entity, spinIDs, cmd.UpdatedBy)
+	// (De)activation moved the head's spins in/out of the resolver: re-link their shades.
+	if h.relinker != nil && wasActive != entity.IsActive() {
+		h.relinker.RelinkHeadAsync(ctx, entity.ID(), cmd.UpdatedBy)
+	}
 
 	if cmd.ReplaceAdditionalShades {
 		if err := h.repo.ReplaceShades(ctx, entity.ID(), entity.AdditionalShades(), cmd.UpdatedBy); err != nil {

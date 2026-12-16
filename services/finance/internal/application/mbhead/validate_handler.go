@@ -49,6 +49,14 @@ type ValidateHandler struct {
 	lookupSync LookupSyncTrigger
 	// recompute refreshes cost snapshots after a re-validate; nil disables it.
 	recompute RevalidateRecomputer
+	// relinker re-links the shades of the head's spins after commit; nil disables it.
+	relinker HeadRelinker
+}
+
+// WithAutoRelink re-links the products of the validated head's spin shades. nil disables it.
+func (h *ValidateHandler) WithAutoRelink(r HeadRelinker) *ValidateHandler {
+	h.relinker = r
+	return h
 }
 
 // RevalidateRecomputer recomputes, after commit and detached from the request, the MB
@@ -222,6 +230,11 @@ func (h *ValidateHandler) HandleWithOutcome(ctx context.Context, cmd ValidateCom
 		return nil, nil, err
 	}
 	h.triggerSupersedeSync(ctx, outcome, cmd.ActorUserID)
+	// The generated / re-synced spin may now be the best match for its shade (idempotent
+	// after a supersede repoint).
+	if h.relinker != nil {
+		h.relinker.RelinkHeadAsync(ctx, entity.ID(), cmd.ActorUserID)
+	}
 	// Only a re-validate (cost product already existed) can leave stale snapshots; a first
 	// validate has none yet.
 	if h.recompute != nil && entity.CostProductID() != 0 {

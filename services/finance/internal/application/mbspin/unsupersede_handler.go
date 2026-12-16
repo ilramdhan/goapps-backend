@@ -16,6 +16,21 @@ type LookupSyncTrigger interface {
 	TriggerSpinSync(ctx context.Context, spinID uuid.UUID, actor string) error
 }
 
+// ShadeRelinker re-links, after commit and detached (best-effort, never fails the
+// caller), the MB source of every unlocked non-MB product of the given shades
+// (*mbsourceautofill.LinkService). nil disables the hook.
+type ShadeRelinker interface {
+	RelinkShadesAsync(ctx context.Context, shades []string, actor string)
+}
+
+// relinkSpinShade fires the auto-relink for one spin's shade (no-op on nil / no shade).
+func relinkSpinShade(ctx context.Context, r ShadeRelinker, spin *mbspin.Entity, actor string) {
+	if r == nil || spin == nil || spin.ShadeCode() == nil {
+		return
+	}
+	r.RelinkShadesAsync(ctx, []string{*spin.ShadeCode()}, actor)
+}
+
 const unsupersedeSyncTimeout = 2 * time.Minute
 
 // UnsupersedeCommand restores a superseded spin.

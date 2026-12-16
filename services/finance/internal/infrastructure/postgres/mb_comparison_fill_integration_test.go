@@ -89,7 +89,7 @@ func mbcmpStaleAndInactive(t *testing.T, f *mbasFixture, pg *postgres.MBComparis
 
 func mbcmpRevertChangedAndLocked(t *testing.T, f *mbasFixture, pg *postgres.MBComparisonFill) {
 	pid := f.poy("POYCMP4", "Y145T")
-	_, res := mbcmpPlanApply(t, f, pg, "POYCMP4", map[string]string{"MB_SP_DOZING": "2", "RP_DOZING_ACTUAL": "3"}, true)
+	_, res := mbcmpPlanApply(t, f, pg, "POYCMP4", map[string]string{"MB_SP_DOZING": "2", "MB_SP_DENIER": "3"}, true)
 	require.Equal(t, fill.ResultApplied, res[0].Result, res[0].Detail)
 
 	// locked at revert -> FAILED, nothing restored
@@ -102,12 +102,12 @@ func mbcmpRevertChangedAndLocked(t *testing.T, f *mbasFixture, pg *postgres.MBCo
 	assert.True(t, ok)
 	f.exec(`UPDATE cost_product_master SET cpm_is_locked = FALSE WHERE cpm_product_sys_id = $1`, pid)
 
-	// RP_DOZING_ACTUAL edited by someone else -> CHANGED_SINCE_APPLY, kept (and its CAPP kept); the other param is reverted
-	f.exec(`UPDATE cost_product_parameter SET cpp_value_numeric = 9 WHERE cpp_product_sys_id = $1 AND cpp_param_id = (SELECT id FROM mst_parameter WHERE param_code='RP_DOZING_ACTUAL')`, pid)
+	// MB_SP_DENIER edited by someone else -> CHANGED_SINCE_APPLY, kept (and its CAPP kept); the other param is reverted
+	f.exec(`UPDATE cost_product_parameter SET cpp_value_numeric = 9 WHERE cpp_product_sys_id = $1 AND cpp_param_id = (SELECT id FROM mst_parameter WHERE param_code='MB_SP_DENIER')`, pid)
 	rev, err = fill.Revert(f.ctx, pg, "mbcmp-test", res)
 	require.NoError(t, err)
 	assert.Equal(t, fill.ResultChanged, rev[0].Result, rev[0].Detail)
-	v, _, _ := f.cpp(pid, "RP_DOZING_ACTUAL")
+	v, _, _ := f.cpp(pid, "MB_SP_DENIER")
 	assert.Equal(t, "9.000000", v)
 	_, _, ok = f.cpp(pid, "MB_SP_DOZING")
 	assert.False(t, ok, "unchanged param (no row before) deleted")
@@ -125,7 +125,7 @@ func mbcmpFullCycle(t *testing.T, f *mbasFixture, pg *postgres.MBComparisonFill)
 
 	prods, err := pg.Snapshot(f.ctx)
 	require.NoError(t, err)
-	cells := map[string]string{"MB_SP_CODE": "CMB1", "MB_SP_DOZING": "1.45", "CONV_FACTOR_ACTUAL": "1.6743", "RP_DOZING_ACTUAL": "1.6743"}
+	cells := map[string]string{"MB_SP_CODE": "CMB1", "MB_SP_DOZING": "1.45", "MB_SP_DENIER": "380"}
 	plan := fill.BuildPlan([]fill.ExcelRow{{Row: 3, ItemCode: "POYCMP1", Shade: "Y145T", Cells: cells}}, prods, nil)
 	require.Equal(t, fill.DecisionApply, plan.Rows[0].Decision, plan.Rows[0].Reason)
 	assert.Equal(t, 1, plan.CPPWithoutCAPP)
@@ -135,18 +135,18 @@ func mbcmpFullCycle(t *testing.T, f *mbasFixture, pg *postgres.MBComparisonFill)
 	res, err := fill.Apply(f.ctx, pg, "mbcmp-test", plan.Rows, 0, 10, false)
 	require.NoError(t, err)
 	assert.Equal(t, fill.ResultWouldApply, res[0].Result)
-	assert.Equal(t, 0, f.count(`SELECT COUNT(*) FROM cost_product_parameter c JOIN mst_parameter p ON p.id=c.cpp_param_id WHERE p.param_code='RP_DOZING_ACTUAL'`))
+	assert.Equal(t, 0, f.count(`SELECT COUNT(*) FROM cost_product_parameter c JOIN mst_parameter p ON p.id=c.cpp_param_id WHERE p.param_code='MB_SP_DENIER'`))
 
 	// commit
 	res, err = fill.Apply(f.ctx, pg, "mbcmp-test", plan.Rows, 0, 10, true)
 	require.NoError(t, err)
 	require.Equal(t, fill.ResultApplied, res[0].Result, res[0].Detail)
-	assert.Len(t, res[0].CAPPInserted, 4)
+	assert.Len(t, res[0].CAPPInserted, 3)
 	var v float64
 	var by string
 	require.NoError(t, f.raw.QueryRowContext(f.ctx, `SELECT c.cpp_value_numeric, c.cpp_filled_by FROM cost_product_parameter c JOIN mst_parameter p ON p.id=c.cpp_param_id
-		WHERE p.param_code='RP_DOZING_ACTUAL' AND c.cpp_product_sys_id=$1`, pid).Scan(&v, &by))
-	assert.InDelta(t, 1.6743, v, 1e-9)
+		WHERE p.param_code='MB_SP_DENIER' AND c.cpp_product_sys_id=$1`, pid).Scan(&v, &by))
+	assert.InDelta(t, 380.0, v, 1e-9)
 	assert.Equal(t, "mbcmp-test", by)
 
 	// re-plan -> everything same

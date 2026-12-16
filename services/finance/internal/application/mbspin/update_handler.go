@@ -56,6 +56,14 @@ type UpdateHandler struct {
 	repo   mbspin.Repository
 	recalc *RecalcService
 	fgRepo mbspin.ManualFgRepository
+	// relinker re-links the spin's shade after an is_active / FG change; nil disables it.
+	relinker ShadeRelinker
+}
+
+// WithAutoRelink enables the post-save shade re-link on is_active / FG changes. nil disables it.
+func (h *UpdateHandler) WithAutoRelink(r ShadeRelinker) *UpdateHandler {
+	h.relinker = r
+	return h
 }
 
 // WithManualFg enables the manual FG edit (UpdateCommand.FgProductID). Without it a
@@ -162,6 +170,7 @@ func (h *UpdateHandler) HandleWithRecalc(ctx context.Context, cmd UpdateCommand)
 	// change" cannot be made after entity.Update has overwritten the values.
 	triggers := recalcTriggered(entity, cmd)
 	oldDozing := copyFloat(entity.Dozing())
+	relink := relinkNeeded(entity, cmd, fgWrite)
 
 	if err := entity.Update(mbspin.UpdateInput{
 		MgtName:         cmd.MgtName,
@@ -205,6 +214,10 @@ func (h *UpdateHandler) HandleWithRecalc(ctx context.Context, cmd UpdateCommand)
 		return nil, err
 	}
 
+	if relink {
+		relinkSpinShade(ctx, h.relinker, entity, cmd.UpdatedBy)
+	}
+
 	res := &UpdateResult{Entity: entity}
 	if !triggers || h.recalc == nil {
 		return res, nil
@@ -220,6 +233,11 @@ func (h *UpdateHandler) HandleWithRecalc(ctx context.Context, cmd UpdateCommand)
 	}
 	res.Recalc = recalcRes
 	return res, nil
+}
+
+// relinkNeeded: an is_active flip or an FG write changes what the spin's shade resolves to.
+func relinkNeeded(current *mbspin.Entity, cmd UpdateCommand, fgWrite bool) bool {
+	return fgWrite || (cmd.IsActive != nil && *cmd.IsActive != current.IsActive())
 }
 
 // recalcTriggered reports whether this command CHANGES one of the three fields

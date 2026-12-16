@@ -632,6 +632,17 @@ func run() error { //nolint:gocognit,gocyclo // linear service wiring / DI setup
 		mbSpinHandler = mbSpinHandler.WithUnsuperseder(mbUnsupersedeRepo, lookupsyncjob.NewCascadeTrigger(lookupSyncPlanner, lookupSyncEnqueuer))
 		mbSpinHandler = mbSpinHandler.WithReplacer(mbSpinReplaceRepo, lookupsyncjob.NewCascadeTrigger(lookupSyncPlanner, lookupSyncEnqueuer))
 	}
+	// MB spin auto-relink (mb-spin-auto-relink, D1): after Duplicate / Validate / recipe
+	// (de)activation / spin is_active or FG edit, relink only products of
+	// the affected shade(s) whose pointer is dead or now has a better FG spin (detached,
+	// best-effort), then queue a lookup sync per new spin.
+	var relinkSync mbsourceautofill.SpinSyncTrigger
+	if lookupSyncPublisher != nil {
+		relinkSync = lookupsyncjob.NewCascadeTrigger(lookupSyncPlanner, lookupSyncEnqueuer)
+	}
+	mbLinkService.WithShadeRelink(mbSourceStore, relinkSync)
+	mbHeadHandler = mbHeadHandler.WithAutoRelink(mbLinkService)
+	mbSpinHandler = mbSpinHandler.WithAutoRelink(mbLinkService)
 
 	// Fill-assignment repositories + handlers.
 	fillConfigRepo := postgres.NewCostFillConfigRepository(db)

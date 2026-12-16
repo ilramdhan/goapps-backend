@@ -105,6 +105,16 @@ func (h *MBSpinHandler) WithCrossSections(cs appmbspin.CrossSectionLookup) *MBSp
 	return h
 }
 
+// WithAutoRelink re-links (after commit, best-effort) the products of a spin's shade after
+// DuplicateMBSpin and after an UpdateMBSpin that changes is_active or the FG link.
+func (h *MBSpinHandler) WithAutoRelink(r appmbspin.ShadeRelinker) *MBSpinHandler {
+	h.updateHandler = h.updateHandler.WithAutoRelink(r)
+	if h.duplicateHandler != nil {
+		h.duplicateHandler = h.duplicateHandler.WithAutoRelink(r)
+	}
+	return h
+}
+
 // CreateMBSpin creates a new MB spin record.
 func (h *MBSpinHandler) CreateMBSpin(ctx context.Context, req *financev1.CreateMBSpinRequest) (*financev1.CreateMBSpinResponse, error) {
 	if baseResp := h.validation.ValidateRequest(req); baseResp != nil {

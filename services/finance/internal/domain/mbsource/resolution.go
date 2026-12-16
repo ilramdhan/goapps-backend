@@ -41,6 +41,9 @@ const (
 	// supersede (mb-spin-fg-poy-link P3). The previous cpp_filled_by is kept in
 	// mst_mb_spin_supersede_item.mssi_old_filled_by so un-supersede can restore it.
 	FilledBySupersede = "supersede"
+	// FilledByAutoRelink marks MB_SP_CODE group values force-written by the shade-wide
+	// auto-relink after a spin / recipe event (duplicate, validate, (de)activate, FG edit).
+	FilledByAutoRelink = "auto_relink"
 )
 
 // ChildValue is the value of one fill-group child parameter (exactly one field is set).

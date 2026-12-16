@@ -1,5 +1,5 @@
-// Package mbcomparisonfill fills the per-product MB/SP parameters (and the ACTUAL conv/RP dozing
-// inputs added by migration 000616) from the Finance mb-comparison Excel dump.
+// Package mbcomparisonfill fills the per-product MB/SP parameters from the Finance mb-comparison Excel dump
+// (the ACTUAL conv/RP dozing inputs of migration 000616 were retired, see retire_mb_actual_dozing_params).
 // Spec: docs/superpowers/specs/2026-11-24-mb-comparison-p1-design.md section 3.
 package mbcomparisonfill
 
@@ -33,7 +33,6 @@ var Params = []Param{
 	{"MB_SP_CODE", mblegacyfill.KindText}, {"MB_SP_DYE", mblegacyfill.KindText},
 	{"MB_SP_DENIER", mblegacyfill.KindNum}, {"MB_SP_FILAMENT", mblegacyfill.KindNum},
 	{"MB_SP_CC", mblegacyfill.KindText}, {"MB_SP_DOZING", mblegacyfill.KindNum},
-	{"CONV_FACTOR_ACTUAL", mblegacyfill.KindNum}, {"RP_DOZING_ACTUAL", mblegacyfill.KindNum},
 }
 
 // ParamKind returns the kind of a written parameter.
@@ -54,6 +53,9 @@ const MigrationMarker = "migration_000616"
 
 // MigrationMarker618 is the updated_by written by migration 000618 on RP_DOZING / MB_COST (also accepted by Preflight).
 const MigrationMarker618 = "migration_000618"
+
+// MigrationMarkerRetire is the updated_by written by migration retire_mb_actual_dozing_params (accepted by Preflight).
+const MigrationMarkerRetire = "migration_retire_actual"
 
 // ExcelRow is one data row of dozing.csv (Excel row, columns 63-71).
 type ExcelRow struct {

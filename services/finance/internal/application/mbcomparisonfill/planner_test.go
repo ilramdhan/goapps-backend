@@ -17,11 +17,11 @@ func xrow(item, shade, sysid string, cells map[string]string) ExcelRow {
 }
 
 var fullCells = map[string]string{"MB_SP_CODE": "CMB1", "MB_SP_DYE": "DYE", "MB_SP_DENIER": "380", "MB_SP_FILAMENT": "108",
-	"MB_SP_CC": "TBL", "MB_SP_DOZING": "1.45", "CONV_FACTOR_ACTUAL": "1.6743", "RP_DOZING_ACTUAL": "1.6743"}
+	"MB_SP_CC": "TBL", "MB_SP_DOZING": "1.45"}
 
 func sameValues() map[string]string {
 	return map[string]string{"MB_SP_CODE": "CMB1", "MB_SP_DYE": "DYE", "MB_SP_DENIER": "380.000000", "MB_SP_FILAMENT": "108.000000",
-		"MB_SP_CC": "TBL", "MB_SP_DOZING": "1.450000", "CONV_FACTOR_ACTUAL": "1.674300", "RP_DOZING_ACTUAL": "1.674300"}
+		"MB_SP_CC": "TBL", "MB_SP_DOZING": "1.450000"}
 }
 
 func allCAPP() map[string]bool {
@@ -50,8 +50,8 @@ func TestBuildPlanDecisions(t *testing.T) {
 	}{
 		{"same", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, false, sameValues(), allCAPP())}, nil, DecisionSkipSame, "same", nil, 0},
 		{"changed dozing", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, false, diff, allCAPP())}, nil, DecisionApply, "changed:MB_SP_DOZING", map[string]string{"MB_SP_DOZING": "1.45"}, 0},
-		{"new product values + capp", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, false, map[string]string{}, map[string]bool{})}, nil, DecisionApply, "", nil, 8},
-		{"capp only", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, false, sameValues(), map[string]bool{"RP_DOZING_ACTUAL": true})}, nil, DecisionApply, "capp_only", map[string]string{}, 7},
+		{"new product values + capp", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, false, map[string]string{}, map[string]bool{})}, nil, DecisionApply, "", nil, 6},
+		{"capp only", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, false, sameValues(), map[string]bool{"MB_SP_DOZING": true})}, nil, DecisionApply, "capp_only", map[string]string{}, 5},
 		{"locked", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, true, diff, allCAPP())}, nil, DecisionReport, "product_locked", nil, 0},
 		{"not found", xrow("POY9", "Y145T", "1", fullCells), nil, nil, DecisionReport, "product_not_found", nil, 0},
 		{"multi", xrow("POY1", "Y145T", "1", fullCells), []Product{prod(1, false, diff, allCAPP()), prod(2, false, diff, allCAPP())}, nil, DecisionReview, "multiple_products(2)", nil, 0},
@@ -113,17 +113,17 @@ func TestCPPWithoutCAPPCount(t *testing.T) {
 
 func TestParseRowAndNormNum(t *testing.T) {
 	rec := make([]string, minCols)
-	rec[colItem], rec[colShade], rec[colSPDoz], rec[colConv], rec[colRPDoz], rec[colSysID] = "POY1", "Y1", "1.45", "1.6742999999999999", "1.6743", "99"
+	rec[colItem], rec[colShade], rec[colSPDoz], rec[colSysID] = "POY1", "Y1", "1.6742999999999999", "99"
 	r := ParseRow(5, rec)
 	assert.False(t, r.HasNA)
-	assert.Equal(t, "1.6743", mustNum(t, r.Cells["CONV_FACTOR_ACTUAL"]))
-	rec[colRPDoz] = "#N/A"
+	assert.Equal(t, "1.6743", mustNum(t, r.Cells["MB_SP_DOZING"]))
+	rec[colSPDoz] = "#N/A"
 	assert.True(t, ParseRow(5, rec).HasNA)
-	rec[colRPDoz] = "1"
+	rec[colSPDoz] = "1"
 	rec = append(rec, "#N/A", "#N/A") // check/diff columns
 	assert.True(t, ParseRow(5, rec).HasNA)
 	rec = rec[:minCols]
-	rec[colRPDoz] = "abc"
+	rec[colSPDoz] = "abc"
 	assert.NotEmpty(t, ParseRow(5, rec).Malformed)
 }
 
@@ -209,8 +209,8 @@ func TestSpinPtrClearedCountAndRPCCIgnored(t *testing.T) {
 func TestResultCSVRoundTrip(t *testing.T) {
 	in := RowResult{PlanRow: PlanRow{ExcelRow: 22, ItemCode: "POY1", Shade: "Z1", ProductID: 7, Decision: DecisionApply,
 		Reason: "changed:MB_SP_CODE", Before: map[string]string{"MB_SP_CODE": "A"}, After: map[string]string{"MB_SP_CODE": "B"},
-		CAPP: []string{"RP_DOZING_ACTUAL"}, BeforeExisted: map[string]bool{"MB_SP_CODE": true}, SpinPtr: "spin-uuid"},
-		Result: "APPLIED", Detail: "d", CAPPInserted: []string{"RP_DOZING_ACTUAL"}}
+		CAPP: []string{"MB_SP_DOZING"}, BeforeExisted: map[string]bool{"MB_SP_CODE": true}, SpinPtr: "spin-uuid"},
+		Result: "APPLIED", Detail: "d", CAPPInserted: []string{"MB_SP_DOZING"}}
 	p := filepath.Join(t.TempDir(), "r.csv")
 	f, err := os.Create(p)
 	require.NoError(t, err)

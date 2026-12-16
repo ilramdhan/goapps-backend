@@ -26,6 +26,10 @@ import (
 type Target struct {
 	ProductSysID int64
 	Shade        string
+	// CurrentSpinID / CurrentLive describe the MB_SP_CODE spin pointer (relink only; nil =
+	// no pointer). Live = not deleted, active, not superseded.
+	CurrentSpinID *uuid.UUID
+	CurrentLive   bool
 }
 
 // ParamSet carries the parameter ids needed to write the MB source group.

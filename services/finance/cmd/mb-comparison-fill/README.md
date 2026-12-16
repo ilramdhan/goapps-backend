@@ -13,14 +13,14 @@ mb-comparison-fill revert --results out/mb-comparison-fill-apply-result-*.csv --
 - DB from the usual finance config/env (`config.Load`), like the other cmd tools.
 - `plan` is read-only. Decisions: `APPLY`, `SKIP_SAME`, `REVIEW` (several products / duplicate Excel key), `REPORT` (not found, `#N/A`, malformed number, locked).
 - `apply` is a DRY-RUN (rolled back, `*-apply-dryrun-*.csv`) unless `--commit`. Only APPLY rows run; one tx per batch, savepoint per row.
-  Preflight aborts unless F_YARN_CONV_FACTOR / F_YARN_RP_DOZING / F_YARN_MB_COST have `updated_by='migration_000616'`.
+  Preflight aborts unless F_YARN_CONV_FACTOR / F_YARN_RP_DOZING / F_YARN_MB_COST have `updated_by` in (`migration_000616`, `migration_000618`, `migration_retire_actual`).
   A row is skipped (FAILED) if the product got locked/inactive or a value changed since the plan.
 - `revert` restores before-images only where the value still equals the after-image; CPP rows that did not exist are deleted; only CAPP rows this run inserted are deleted.
 - Marker: `cpp_filled_by` / `cpp_created_by` = actor (`mbcmp-<env>`).
 - Values are used as-is (no calculation). Not touched: entry_status, spin, recipe, run_ldr, relink.
 
 CSV mapping (0 = Excel row): 3 item, 5 shade, 7 MB_SP_CODE (empty -> orion code via SYSID col 16, else unset), 8 MB_SP_DYE, 9 MB_SP_DENIER,
-10 MB_SP_FILAMENT, 11 MB_SP_CC, 12 MB_SP_DOZING, 13 CONV_FACTOR_ACTUAL, 15 RP_DOZING_ACTUAL, 16 SYSID.
+10 MB_SP_FILAMENT, 11 MB_SP_CC, 12 MB_SP_DOZING, 16 SYSID (13-15 = retired CONV_FACTOR_ACTUAL / RP_DOZING_ACTUAL columns, ignored).
 
 Optional column `PRODUCT_SYS_ID` (found by header name, any position): a row with a positive value is matched to that ACTIVE
 product instead of the item + shade key, so several products per item+shade (and shades that collapse to one key, e.g.
@@ -114,7 +114,7 @@ Revert restores the LDR group only where the spin still equals the after-image (
 ## dozing-sync mode (mb-dozing-fill F3: MB_SP_DOZING = LDR of the linked spin)
 
 Writes ONLY `cost_product_parameter` `MB_SP_DOZING` (via `writeCPP`, `cpp_updated_by`/`cpp_filled_by` = actor). Never clears a
-value, never touches `RP_DOZING_ACTUAL`, `MB_RATE_MKT`, CC, DYE, `MB_SP_CODE`, any other param or any spin field. No input file.
+value, never touches `MB_RATE_MKT`, CC, DYE, `MB_SP_CODE`, any other param or any spin field. No input file.
 Scope = every product with an `MB_SP_DOZING` CAPP or CPP row. Spin = `MB_SP_CODE.cpp_value_mb_spin_id`; target =
 `mbspin.NumericFillReaders["mbs_run_ldr_pct"]` on the hydrated spin (the value Lookup Sync writes), rounded to numeric(20,6).
 
