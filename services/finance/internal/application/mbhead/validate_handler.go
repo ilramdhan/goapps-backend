@@ -51,6 +51,46 @@ type ValidateHandler struct {
 	recompute RevalidateRecomputer
 	// relinker re-links the shades of the head's spins after commit; nil disables it.
 	relinker HeadRelinker
+	// headSpins lists the head's live spins for the re-validate lookup sync; nil disables it.
+	headSpins HeadSpinLister
+}
+
+// HeadSpinLister lists the ids of an MB head's live (not deleted) spins.
+type HeadSpinLister interface {
+	HeadSpinIDs(ctx context.Context, headID uuid.UUID) ([]uuid.UUID, error)
+}
+
+// WithRevalidateSpinSync enables, on a re-validate, a lookup sync of every live spin of the
+// head: regenerate rewrites the root spin's calculated LDR and cc, so product copies
+// (MB_SP_DOZING, MB_SP_CC) would go stale. Needs WithLookupSyncTrigger too. nil disables it.
+func (h *ValidateHandler) WithRevalidateSpinSync(l HeadSpinLister) *ValidateHandler {
+	h.headSpins = l
+	return h
+}
+
+// triggerRevalidateSync queues, after commit and detached (best-effort), a lookup sync per
+// live spin of the head. Unchanged spins plan to nothing (no job), so this is idempotent.
+func (h *ValidateHandler) triggerRevalidateSync(ctx context.Context, headID uuid.UUID, actor string) {
+	if h.lookupSync == nil || h.headSpins == nil {
+		return
+	}
+	trigger, lister := h.lookupSync, h.headSpins
+	logger := log.With().Str("mbh_id", headID.String()).Logger()
+	bg := context.WithoutCancel(ctx)
+	go func() {
+		bgCtx, cancel := context.WithTimeout(bg, lookupSyncTriggerTimeout)
+		defer cancel()
+		ids, err := lister.HeadSpinIDs(bgCtx, headID)
+		if err != nil {
+			logger.Warn().Err(err).Msg("MB re-validate: head spins not listed, lookup sync skipped")
+			return
+		}
+		for _, id := range ids {
+			if err := trigger.TriggerSpinSync(bgCtx, id, actor); err != nil {
+				logger.Warn().Err(err).Str("mbs_id", id.String()).Msg("MB re-validate: lookup sync for spin not queued")
+			}
+		}
+	}()
 }
 
 // WithAutoRelink re-links the products of the validated head's spin shades. nil disables it.
@@ -237,8 +277,11 @@ func (h *ValidateHandler) HandleWithOutcome(ctx context.Context, cmd ValidateCom
 	}
 	// Only a re-validate (cost product already existed) can leave stale snapshots; a first
 	// validate has none yet.
-	if h.recompute != nil && entity.CostProductID() != 0 {
-		h.recompute.TriggerRevalidateRecompute(ctx, []string{entity.ID().String()}, cmd.ActorUserID)
+	if entity.CostProductID() != 0 {
+		h.triggerRevalidateSync(ctx, entity.ID(), cmd.ActorUserID)
+		if h.recompute != nil {
+			h.recompute.TriggerRevalidateRecompute(ctx, []string{entity.ID().String()}, cmd.ActorUserID)
+		}
 	}
 	return entity, outcome, nil
 }

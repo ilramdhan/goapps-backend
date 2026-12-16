@@ -57,6 +57,7 @@ type forceChange struct {
 	Old          forceOldRow
 	NewText      *string
 	NewNum       *float64
+	NewSpinID    *uuid.UUID
 	// Kind is mbspin.SupersedeRepointPointer / TextOnly for the MB_SP_CODE row,
 	// mbspin.SupersedeRepointChild for a child.
 	Kind string
@@ -108,7 +109,7 @@ func forceWriteMBSourceTx(ctx context.Context, tx *sql.Tx, ps mbsourceautofill.P
 		}
 		out.Changes = append(out.Changes, forceChange{
 			CppValueID: cppID, ProductSysID: productSysID, ParamCode: v.code,
-			OldExisted: existed, Old: prev, NewText: v.text, NewNum: v.num, Kind: v.kind,
+			OldExisted: existed, Old: prev, NewText: v.text, NewNum: v.num, NewSpinID: v.spinID, Kind: v.kind,
 		})
 	}
 	out.KeptChildren = forceKeptChildren(ps, res, old)
@@ -249,10 +250,17 @@ func (s *MBSourceAutoFillStore) ApplyForce(ctx context.Context, ps mbsourceautof
 // ApplyForceTagged is ApplyForce with an explicit cpp_filled_by. changed reports whether
 // any row was written (rows already holding the resolved value are skipped).
 func (s *MBSourceAutoFillStore) ApplyForceTagged(ctx context.Context, ps mbsourceautofill.ParamSet, plan mbsourceautofill.Plan, filledBy, actor string) (bool, error) {
+	ch, err := s.ApplyForceTaggedDetailed(ctx, ps, plan, filledBy, actor)
+	return len(ch) > 0 && err == nil, err
+}
+
+// ApplyForceTaggedDetailed is ApplyForceTagged returning every row it changed (before/after
+// image), for tools that must be able to revert.
+func (s *MBSourceAutoFillStore) ApplyForceTaggedDetailed(ctx context.Context, ps mbsourceautofill.ParamSet, plan mbsourceautofill.Plan, filledBy, actor string) ([]ForceChange, error) {
 	if actor == "" {
 		actor = filledBy
 	}
-	changed := false
+	var changes []forceChange
 	err := s.db.Transaction(ctx, func(tx *sql.Tx) error {
 		var locked bool
 		err := tx.QueryRowContext(ctx, `SELECT cpm_is_locked FROM cost_product_master
@@ -268,8 +276,32 @@ func (s *MBSourceAutoFillStore) ApplyForceTagged(ctx context.Context, ps mbsourc
 		}
 		res, err := forceWriteMBSourceTx(ctx, tx, ps, plan.ProductSysID, plan.Resolution,
 			mbspin.SupersedeRepointPointer, filledBy, actor)
-		changed = len(res.Changes) > 0
+		changes = res.Changes
 		return err
 	})
-	return changed && err == nil, err
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ForceChange, 0, len(changes))
+	for _, c := range changes {
+		out = append(out, ForceChange{CppValueID: c.CppValueID, ProductSysID: c.ProductSysID, ParamCode: c.ParamCode,
+			OldExisted: c.OldExisted, OldText: c.Old.Text, OldNum: c.Old.Num, OldSpinID: c.Old.SpinID,
+			OldFilledBy: c.Old.FilledBy, NewText: c.NewText, NewNum: c.NewNum, NewSpinID: c.NewSpinID})
+	}
+	return out, nil
+}
+
+// ForceChange is the exported before/after image of one changed cost_product_parameter row.
+type ForceChange struct {
+	CppValueID   int64
+	ProductSysID int64
+	ParamCode    string
+	OldExisted   bool
+	OldText      *string
+	OldNum       *float64
+	OldSpinID    *uuid.UUID
+	OldFilledBy  string
+	NewText      *string
+	NewNum       *float64
+	NewSpinID    *uuid.UUID
 }
