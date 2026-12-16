@@ -21,6 +21,8 @@ var ErrBacktestPeriodRefused = fmt.Errorf("%w: backtest period not allowed", dom
 // backtestPeriods is the allowed backtest period set.
 var backtestPeriods = map[string]bool{
 	"202604": true, "202606": true, "202607": true, "202608": true, "202609": true,
+	// 202611: posted in Oracle PROD, so LIVE is refused (V-10); SHADOW only compares, never writes.
+	"202611": true,
 }
 
 // BacktestCommand requests a backtest of a historical period.

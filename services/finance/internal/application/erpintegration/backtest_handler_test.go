@@ -51,7 +51,7 @@ func btHandler(t *testing.T, order *[]string, failAt string) (*BacktestHandler, 
 }
 
 func TestBacktest_RefusedPeriods(t *testing.T) {
-	for _, p := range []string{"202605", "202603", "202610", "2026-06", ""} {
+	for _, p := range []string{"202605", "202603", "202610", "202612", "2026-06", ""} {
 		var order []string
 		h, rd, _ := btHandler(t, &order, "")
 		_, id, err := h.Run(context.Background(), BacktestCommand{Period: p, Actor: "alice"})
@@ -69,6 +69,7 @@ func TestBacktest_RunsShadowFlowAndCompares(t *testing.T) {
 	rep, id, err := h.Run(context.Background(), BacktestCommand{Period: "202604", Actor: "alice"})
 	require.NoError(t, err)
 	assert.NotZero(t, id)
+	assert.True(t, backtestPeriods["202611"], "202611 is a SHADOW-only comparison period")
 	assert.Equal(t, []string{"load", "cov", "derive", "validate"}, order)
 	assert.Equal(t, 1, rd.reads)
 	require.Len(t, rep.Lines, 1)
