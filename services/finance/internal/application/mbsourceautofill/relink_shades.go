@@ -111,13 +111,14 @@ func (l *LinkService) relinkBatch(ctx context.Context, ps ParamSet, batch []Targ
 	}
 	for _, t := range batch {
 		res, ok := resolved[t.ProductSysID]
-		if !ok {
+		switch ClassifyRelink(t, res, ok) {
+		case RelinkNone:
 			out.None++
 			continue
-		}
-		if !needsRelink(t, res) {
+		case RelinkNotNeeded:
 			out.NotNeeded++
 			continue
+		case RelinkDo:
 		}
 		changed, err := l.shadeStore.ApplyForceTagged(ctx, ps, Plan{ProductSysID: t.ProductSysID, Resolution: res},
 			mbsource.FilledByAutoRelink, actor)
@@ -137,6 +138,28 @@ func (l *LinkService) relinkBatch(ctx context.Context, ps ParamSet, batch []Targ
 		}
 	}
 	return nil
+}
+
+// RelinkAction is the planning verdict for one target (shared by RelinkShades and the
+// mb-relink-shades CLI so both apply the exact same rule).
+type RelinkAction string
+
+// Relink verdicts.
+const (
+	RelinkNone      RelinkAction = "NONE"       // resolver found no spin / Superba: value kept
+	RelinkNotNeeded RelinkAction = "NOT_NEEDED" // current link already fine (D1)
+	RelinkDo        RelinkAction = "RELINK"
+)
+
+// ClassifyRelink maps a target and its resolution (ok=false: resolver returned none) to a verdict.
+func ClassifyRelink(t Target, res mbsource.Resolution, ok bool) RelinkAction {
+	switch {
+	case !ok:
+		return RelinkNone
+	case !needsRelink(t, res):
+		return RelinkNotNeeded
+	}
+	return RelinkDo
 }
 
 // needsRelink is decision D1 (2026-12-16 revision): relink only when the current pointer

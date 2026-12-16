@@ -190,6 +190,9 @@ func (s *Service) BestEffort(ctx context.Context, productSysIDs []int64, actor s
 	}
 }
 
+// LoadParamSet loads the MB_SP_CODE parameter group ids (used by the relink CLI).
+func (s *Service) LoadParamSet(ctx context.Context) (ParamSet, error) { return s.paramSet(ctx) }
+
 func (s *Service) paramSet(ctx context.Context) (ParamSet, error) {
 	code, err := parameter.NewCode(mbsource.ParamSPCode)
 	if err != nil {
