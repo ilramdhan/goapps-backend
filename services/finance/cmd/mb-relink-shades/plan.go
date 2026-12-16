@@ -122,7 +122,8 @@ func planBatch(ctx context.Context, st store, rs resolver, batch []mbsourceautof
 }
 
 func writePlanCSV(w io.Writer, rows []planRow) error {
-	recs := [][]string{planHeader}
+	recs := make([][]string, 0, 1+len(rows))
+	recs = append(recs, planHeader)
 	for _, r := range rows {
 		recs = append(recs, []string{strconv.FormatInt(r.ProductSysID, 10), r.ProductCode, r.Shade, r.CurrentSpin,
 			r.CurrentOrion, strconv.FormatBool(r.CurrentLive), r.NewSpin, r.NewOrion, r.Source, r.Action})

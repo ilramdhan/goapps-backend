@@ -147,7 +147,8 @@ func optStr(p *string) string {
 }
 
 func writeResultCSV(w io.Writer, rows []resultRow) error {
-	recs := [][]string{resultHeader}
+	recs := make([][]string, 0, 1+len(rows))
+	recs = append(recs, resultHeader)
 	for _, r := range rows {
 		num, spin := "", ""
 		if r.OldNum != nil {
