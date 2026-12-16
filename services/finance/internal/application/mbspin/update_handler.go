@@ -4,8 +4,12 @@ package mbspin
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbspin"
 )
@@ -58,6 +62,16 @@ type UpdateHandler struct {
 	fgRepo mbspin.ManualFgRepository
 	// relinker re-links the spin's shade after an is_active / FG change; nil disables it.
 	relinker ShadeRelinker
+	// lookupSync refreshes the product copies of this spin's fill values; nil disables it.
+	lookupSync LookupSyncTrigger
+}
+
+// WithLookupSyncTrigger queues, after a save that changed a fill-source value (e.g. run LDR,
+// adjustment, cc, rate) of the spin or of recalculated children, a lookup sync so products
+// holding copies (MB_SP_DOZING, ...) follow. nil disables it.
+func (h *UpdateHandler) WithLookupSyncTrigger(t LookupSyncTrigger) *UpdateHandler {
+	h.lookupSync = t
+	return h
 }
 
 // WithAutoRelink enables the post-save shade re-link on is_active / FG changes. nil disables it.
@@ -171,6 +185,7 @@ func (h *UpdateHandler) HandleWithRecalc(ctx context.Context, cmd UpdateCommand)
 	triggers := recalcTriggered(entity, cmd)
 	oldDozing := copyFloat(entity.Dozing())
 	relink := relinkNeeded(entity, cmd, fgWrite)
+	oldFill := fillSnapshot(entity)
 
 	if err := entity.Update(mbspin.UpdateInput{
 		MgtName:         cmd.MgtName,
@@ -218,21 +233,85 @@ func (h *UpdateHandler) HandleWithRecalc(ctx context.Context, cmd UpdateCommand)
 		relinkSpinShade(ctx, h.relinker, entity, cmd.UpdatedBy)
 	}
 
+	fillChanged := !maps.Equal(oldFill, fillSnapshot(entity))
+	res, err := h.cascade(ctx, entity, triggers, oldDozing, cmd.UpdatedBy)
+	h.triggerLookupSync(ctx, syncTargets(entity, fillChanged, res), cmd.UpdatedBy) // parent save is committed
+	return res, err
+}
+
+// cascade runs the child recalc when armed; res is nil only on error.
+func (h *UpdateHandler) cascade(ctx context.Context, entity *mbspin.Entity, triggers bool, oldDozing *float64, actor string) (*UpdateResult, error) {
 	res := &UpdateResult{Entity: entity}
 	if !triggers || h.recalc == nil {
 		return res, nil
 	}
-
-	recalcRes, err := h.recalc.Apply(ctx, ApplyInput{
-		Parent:    entity,
-		OldDozing: oldDozing,
-		Actor:     cmd.UpdatedBy,
-	})
+	recalcRes, err := h.recalc.Apply(ctx, ApplyInput{Parent: entity, OldDozing: oldDozing, Actor: actor})
 	if err != nil {
 		return nil, err
 	}
 	res.Recalc = recalcRes
 	return res, nil
+}
+
+// syncTargets: the parent when a fill value changed, plus children the cascade rewrote.
+func syncTargets(parent *mbspin.Entity, fillChanged bool, res *UpdateResult) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, 1)
+	if fillChanged {
+		ids = append(ids, parent.ID())
+	}
+	if res == nil || res.Recalc == nil {
+		return ids
+	}
+	for _, u := range res.Recalc.Recalculated {
+		ids = append(ids, u.SpinID)
+	}
+	for _, u := range res.Recalc.LDRRecalculated {
+		ids = append(ids, u.SpinID)
+	}
+	return ids
+}
+
+const updateSyncTimeout = 2 * time.Minute
+
+// fillSnapshot renders every value the lookup sync copies from a spin into products
+// (mbspin.NumericFillReaders / TextFillReaders), so a before/after compare detects stale copies.
+func fillSnapshot(e *mbspin.Entity) map[string]string {
+	out := make(map[string]string, len(mbspin.NumericFillReaders)+len(mbspin.TextFillReaders))
+	for col, rd := range mbspin.NumericFillReaders {
+		if v, ok := rd(e); ok {
+			out[col] = fmt.Sprint(v)
+		}
+	}
+	for col, rd := range mbspin.TextFillReaders {
+		if v, ok := rd(e); ok {
+			out[col] = v
+		}
+	}
+	return out
+}
+
+// triggerLookupSync queues, after commit and detached (best-effort, deduped), a lookup sync
+// per spin. Failures are only logged. A sync of an unchanged spin is a no-op (idempotent).
+func (h *UpdateHandler) triggerLookupSync(ctx context.Context, spinIDs []uuid.UUID, actor string) {
+	if h.lookupSync == nil || len(spinIDs) == 0 {
+		return
+	}
+	trigger := h.lookupSync
+	bg := context.WithoutCancel(ctx)
+	go func() {
+		bgCtx, cancel := context.WithTimeout(bg, updateSyncTimeout)
+		defer cancel()
+		seen := make(map[uuid.UUID]bool, len(spinIDs))
+		for _, id := range spinIDs {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if err := trigger.TriggerSpinSync(bgCtx, id, actor); err != nil {
+				log.Warn().Err(err).Str("mbs_id", id.String()).Msg("MB spin update: lookup sync not queued")
+			}
+		}
+	}()
 }
 
 // relinkNeeded: an is_active flip or an FG write changes what the spin's shade resolves to.

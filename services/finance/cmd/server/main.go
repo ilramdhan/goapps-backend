@@ -631,6 +631,9 @@ func run() error { //nolint:gocognit,gocyclo // linear service wiring / DI setup
 		mbHeadHandler = mbHeadHandler.WithLookupSyncTrigger(lookupsyncjob.NewCascadeTrigger(lookupSyncPlanner, lookupSyncEnqueuer))
 		mbSpinHandler = mbSpinHandler.WithUnsuperseder(mbUnsupersedeRepo, lookupsyncjob.NewCascadeTrigger(lookupSyncPlanner, lookupSyncEnqueuer))
 		mbSpinHandler = mbSpinHandler.WithReplacer(mbSpinReplaceRepo, lookupsyncjob.NewCascadeTrigger(lookupSyncPlanner, lookupSyncEnqueuer))
+		// Spin LDR / dozing / fill-value edits and re-validate keep product copies fresh.
+		mbSpinHandler = mbSpinHandler.WithLookupSyncTrigger(lookupsyncjob.NewCascadeTrigger(lookupSyncPlanner, lookupSyncEnqueuer))
+		mbHeadHandler = mbHeadHandler.WithRevalidateSpinSync(mbSourceStore)
 	}
 	// MB spin auto-relink (mb-spin-auto-relink, D1): after Duplicate / Validate / recipe
 	// (de)activation / spin is_active or FG edit, relink only products of

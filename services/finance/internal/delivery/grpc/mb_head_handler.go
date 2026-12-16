@@ -171,6 +171,13 @@ func (h *MBHeadHandler) WithLookupSyncTrigger(t appmbhead.LookupSyncTrigger) *MB
 	return h
 }
 
+// WithRevalidateSpinSync queues, after a re-validate, a lookup sync of the head's live spins
+// (needs WithLookupSyncTrigger). nil disables it.
+func (h *MBHeadHandler) WithRevalidateSpinSync(l appmbhead.HeadSpinLister) *MBHeadHandler {
+	h.validateHandler.WithRevalidateSpinSync(l)
+	return h
+}
+
 // WithAutoRelink re-links (after commit, best-effort) the products of the head's spin
 // shades on Validate / Approve and when is_active flips. nil leaves it disabled.
 func (h *MBHeadHandler) WithAutoRelink(r appmbhead.HeadRelinker) *MBHeadHandler {

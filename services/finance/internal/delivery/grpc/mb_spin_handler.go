@@ -115,6 +115,14 @@ func (h *MBSpinHandler) WithAutoRelink(r appmbspin.ShadeRelinker) *MBSpinHandler
 	return h
 }
 
+// WithLookupSyncTrigger queues, after an UpdateMBSpin that changed a fill-source value of
+// the spin (run LDR, adjustment, cc, rate, ...) or recalculated its children, a lookup sync
+// so the product copies follow. nil disables it.
+func (h *MBSpinHandler) WithLookupSyncTrigger(t appmbspin.LookupSyncTrigger) *MBSpinHandler {
+	h.updateHandler = h.updateHandler.WithLookupSyncTrigger(t)
+	return h
+}
+
 // CreateMBSpin creates a new MB spin record.
 func (h *MBSpinHandler) CreateMBSpin(ctx context.Context, req *financev1.CreateMBSpinRequest) (*financev1.CreateMBSpinResponse, error) {
 	if baseResp := h.validation.ValidateRequest(req); baseResp != nil {

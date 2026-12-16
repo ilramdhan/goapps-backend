@@ -115,6 +115,25 @@ func (s *MBSourceAutoFillStore) HeadSpinShades(ctx context.Context, headID uuid.
 	return out, rows.Err()
 }
 
+// HeadSpinIDs returns the ids of the live (not deleted) spins of one MB head.
+func (s *MBSourceAutoFillStore) HeadSpinIDs(ctx context.Context, headID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT mbs_id FROM mst_mb_spin WHERE mbs_mbh_id = $1 AND deleted_at IS NULL`, headID)
+	if err != nil {
+		return nil, fmt.Errorf("list head spin ids: %w", err)
+	}
+	defer closeRows(rows)
+	var out []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan head spin id: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 func scanTargets(rows *sql.Rows) ([]mbsourceautofill.Target, error) {
 	defer closeRows(rows)
 	var out []mbsourceautofill.Target
