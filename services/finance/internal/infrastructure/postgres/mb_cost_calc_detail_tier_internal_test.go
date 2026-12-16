@@ -146,7 +146,7 @@ func TestCostCalcDetailQuery_ResolvesRMGroupNameByGroupCode(t *testing.T) {
 		t.Fatalf("rm_group_name must resolve via cst_rm_group_head.group_code = ref_code, "+
 			"got:\n%s", costCalcDetailQuery)
 	}
-	if !strings.Contains(costCalcDetailQuery, "g.group_name,") {
+	if !strings.Contains(costCalcDetailQuery, "COALESCE(g.group_name, rh.mbh_mb_costing),") {
 		t.Fatalf("rm_group_name must be projected from cst_rm_group_head.group_name, "+
 			"got:\n%s", costCalcDetailQuery)
 	}

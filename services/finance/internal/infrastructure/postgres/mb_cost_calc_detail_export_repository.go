@@ -206,7 +206,9 @@ SELECT
     -- human-facing product code here; ITEM and GROUP refs are already codes and
     -- pass through untouched. See the rm_ref note above.
     COALESCE(rp.cpm_product_code, d.elem ->> 'ref_code', ''),
-    g.group_name,
+    -- RM name column: the RM group's name, or for a nested-MB line the referenced MB's
+    -- mb_costing (rh), so both kinds of RM line carry their name in this one column.
+    COALESCE(g.group_name, rh.mbh_mb_costing),
     (d.elem ->> 'ratio')::float8,
     (d.elem ->> 'unit_cost')::float8,
     (d.elem ->> 'contribution')::float8,
@@ -222,11 +224,6 @@ SELECT
     cv.validated_at,
     COALESCE(NULLIF(TRIM(h.mbh_orion_item_code), ''), sp.orion, ''),
     COALESCE(NULLIF(NULLIF(TRIM(h.mbh_vs_number), ''), '0'), sp.vs, ''),
-    -- Nested-MB name block, APPENDED: empty for non-MB RM lines.
-    COALESCE(rh.mbh_mb_costing, ''),
-    COALESCE(rh.mbh_mgt_name, ''),
-    COALESCE(rh.mbh_shade_code, ''),
-    COALESCE(rh.mbh_shade_name, ''),
     h.mbh_is_active
 FROM mst_mb_head h
 CROSS JOIN target_period tp
@@ -284,7 +281,7 @@ LEFT JOIN cost_product_master rp
 -- rh: the MB head behind a nested-MB ref (rp is an MB product). LATERAL LIMIT 1 because
 -- mbh_cost_product_id is not unique; keeps the row count unchanged. NULL for non-MB lines.
 LEFT JOIN LATERAL (
-    SELECT x.mbh_mb_costing, x.mbh_mgt_name, x.mbh_shade_code, x.mbh_shade_name
+    SELECT x.mbh_mb_costing
     FROM mst_mb_head x
     WHERE x.mbh_cost_product_id = rp.cpm_product_sys_id AND x.deleted_at IS NULL
     ORDER BY x.created_at, x.mbh_id
@@ -482,10 +479,6 @@ type costCalcDetailDTO struct {
 	CalculatedAt       sql.NullTime
 	ValidatedAt        sql.NullTime
 	CMBCode, VSNumber  string
-	RMMBCosting        string
-	RMMBName           string
-	RMMBShadeCode      string
-	RMMBShadeName      string
 	IsActive           bool
 }
 
@@ -504,7 +497,7 @@ func scanCostCalcDetailRow(rows *sql.Rows) (appmbhead.CostCalcDetailRow, error) 
 		&d.CLRate, &d.SLRate, &d.FLRate, &d.CRRate, &d.SRRate, &d.PRRate,
 		&d.CalcPeriod, &d.CompositionVersion, &d.CalculatedAt, &d.ValidatedAt,
 		&d.CMBCode, &d.VSNumber,
-		&d.RMMBCosting, &d.RMMBName, &d.RMMBShadeCode, &d.RMMBShadeName, &d.IsActive,
+		&d.IsActive,
 	)
 	if err != nil {
 		return appmbhead.CostCalcDetailRow{}, fmt.Errorf("mb_cost_calc_detail_export_repository: scan row: %w", err)
@@ -543,10 +536,6 @@ func scanCostCalcDetailRow(rows *sql.Rows) (appmbhead.CostCalcDetailRow, error) 
 
 		CMBCode:                d.CMBCode,
 		VSNumber:               d.VSNumber,
-		RMMBCosting:            d.RMMBCosting,
-		RMMBName:               d.RMMBName,
-		RMMBShadeCode:          d.RMMBShadeCode,
-		RMMBShadeName:          d.RMMBShadeName,
 		IsActive:               d.IsActive,
 		CalcPeriod:             d.CalcPeriod,
 		CompositionVersion:     d.CompositionVersion,

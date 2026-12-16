@@ -135,9 +135,9 @@ func TestCostCalcDetail_ReferenceIdentities(t *testing.T) {
 	}
 }
 
-// TestCostCalcDetail_HeaderIs41Columns pins the contract with the
+// TestCostCalcDetail_HeaderIs37Columns pins the contract with the
 // downstream tooling that keys on these exact names.
-func TestCostCalcDetail_HeaderIs41Columns(t *testing.T) {
+func TestCostCalcDetail_HeaderIs37Columns(t *testing.T) {
 	want := []string{
 		"mb_code", "mb_name", "total_fix", "pct_waste", "pct_quality_loss",
 		"pct_efficiency", "dev_expense", "packing", "prod_per_day",
@@ -149,7 +149,6 @@ func TestCostCalcDetail_HeaderIs41Columns(t *testing.T) {
 		"calc_period", "composition_version", "snapshot_calculated_at",
 		"composition_validated_at", "snapshot_stale",
 		"cmb_code", "vs_number",
-		"rm_mb_costing", "rm_mb_name", "rm_mb_shade_code", "rm_mb_shade_name",
 		"is_active",
 	}
 
@@ -506,11 +505,9 @@ func TestCostCalcDetail_StalenessColumnsRender(t *testing.T) {
 	r.CalcPeriod, r.CompositionVersion = "202611", 3
 	r.SnapshotCalculatedAt, r.CompositionValidatedAt, r.SnapshotStale = &calc, &vald, true
 	r.CMBCode, r.VSNumber = "CMB0001130", "VS-78545"
-	r.RMMBCosting, r.RMMBName = "ALLOY GREY", "Alloy Grey BR"
-	r.RMMBShadeCode, r.RMMBShadeName = "SH01", "Grey"
 	rows := sheetRows(t, []mbhead.CostCalcDetailRow{r})
 	got := rows[1][29:]
-	want := []string{"202611", "3", "2026-11-01T00:00:00Z", "2026-11-01T01:00:00Z", "Y", "CMB0001130", "VS-78545", "ALLOY GREY", "Alloy Grey BR", "SH01", "Grey"}
+	want := []string{"202611", "3", "2026-11-01T00:00:00Z", "2026-11-01T01:00:00Z", "Y", "CMB0001130", "VS-78545"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("col %d: got %q, want %q", 30+i, got[i], want[i])

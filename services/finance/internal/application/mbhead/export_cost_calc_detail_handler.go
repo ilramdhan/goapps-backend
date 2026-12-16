@@ -49,7 +49,7 @@ func NewExportCostCalcDetailHandler(reader CostCalcDetailReader) *ExportCostCalc
 	return &ExportCostCalcDetailHandler{reader: reader}
 }
 
-// costCalcDetailHeaders lists the 41 calc-dump column headers (29 original + 5 staleness + cmb_code, vs_number + rm_mb_costing, rm_mb_name, rm_mb_shade_code, rm_mb_shade_name + is_active) in column order.
+// costCalcDetailHeaders lists the 37 calc-dump column headers (29 original + 5 staleness + cmb_code, vs_number + is_active) in column order.
 //
 // ⚠ These are snake_case ON PURPOSE — this workbook is a machine-readable calc dump
 // consumed by downstream tooling that keys on these exact names, not a human-facing
@@ -73,8 +73,6 @@ var costCalcDetailHeaders = []string{
 	"composition_validated_at", "snapshot_stale",
 	// CMB/VS block, appended last (downstream keys on names).
 	"cmb_code", "vs_number",
-	// Nested-MB name, appended last.
-	"rm_mb_costing", "rm_mb_name", "rm_mb_shade_code", "rm_mb_shade_name",
 	// MB head active flag, appended last.
 	"is_active",
 }
@@ -248,9 +246,7 @@ var costCalcDetailColumnWidths = []struct {
 	{"AD", "AH", 24}, // staleness block
 	{"AI", "AI", 20}, // cmb_code
 	{"AJ", "AJ", 18}, // vs_number
-	{"AK", "AL", 30}, // rm_mb_costing, rm_mb_name
-	{"AM", "AN", 18}, // rm_mb_shade_code, rm_mb_shade_name
-	{"AO", "AO", 10}, // is_active
+	{"AK", "AK", 10}, // is_active
 }
 
 // setCostCalcDetailColumnWidths widens the calc-dump columns so the sheet is readable.
@@ -331,10 +327,6 @@ func writeCostCalcDetailRow(w *excelWriter, row int, r *CostCalcDetailRow) {
 		yesNo(r.SnapshotStale),
 		r.CMBCode,
 		r.VSNumber,
-		r.RMMBCosting,
-		r.RMMBName,
-		r.RMMBShadeCode,
-		r.RMMBShadeName,
 		yesNo(r.IsActive),
 	}
 	for col, v := range values {
