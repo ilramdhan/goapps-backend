@@ -162,17 +162,24 @@ func ClassifyRelink(t Target, res mbsource.Resolution, ok bool) RelinkAction {
 	return RelinkDo
 }
 
-// needsRelink is decision D1 (2026-12-16 revision): relink only when the current pointer
-// spin is no longer live, or the resolution is a shade+FG match on another spin (a better,
-// FG-specific link now exists). Targets without a pointer are never relinked.
+// needsRelink is decision D1 (2026-12-17 revision, 1 spin = 1 product): relink when the
+// pointer spin is no longer live, when the same spin carries a non-canonical display text,
+// or when a shade+FG match exists on another spin -- but never move a product off a live
+// spin whose FG is that product. A pointer-less product links only to its OWN FG spin
+// (never via the PTY/TTS route).
 func needsRelink(t Target, res mbsource.Resolution) bool {
-	if t.CurrentSpinID == nil {
+	fg := res.Source == mbsource.SourceMBSpinFg && res.SpinID != nil
+	switch {
+	case t.CurrentSpinID == nil:
+		return fg && res.FgProductID != nil && *res.FgProductID == t.ProductSysID
+	case !t.CurrentLive:
+		return true
+	case res.SpinID != nil && *res.SpinID == *t.CurrentSpinID:
+		return t.CurrentText != res.SPCode // same spin: normalize the display text only
+	case t.CurrentFgProductID != nil && *t.CurrentFgProductID == t.ProductSysID:
 		return false
 	}
-	if !t.CurrentLive {
-		return true
-	}
-	return res.Source == mbsource.SourceMBSpinFg && res.SpinID != nil && *res.SpinID != *t.CurrentSpinID
+	return fg
 }
 
 func (l *LinkService) syncSpins(ctx context.Context, spins map[uuid.UUID]bool, actor string) {

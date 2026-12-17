@@ -90,18 +90,24 @@ func TestApplyDryRunCommitDriftAndRevert(t *testing.T) {
 		{ProductSysID: 1, Shade: "A", CurrentSpin: dead.String(), NewSpin: fg.String(), Action: actionRelink},
 		{ProductSysID: 2, Shade: "A", CurrentSpin: dead.String(), NewSpin: fg.String(), Action: actionRelink}, // drifted
 		{ProductSysID: 3, Shade: "A", Action: actionNone},
+		{ProductSysID: 4, Shade: "A", NewSpin: fg.String(), Action: actionRelink},                      // pointer-less, still pointer-less
+		{ProductSysID: 5, Shade: "A", NewSpin: fg.String(), CurrentOrion: "OLD", Action: actionRelink}, // text changed -> drift
 	}
+	st.info[4] = postgres.ProductInfo{Code: "P4"}
+	st.info[5] = postgres.ProductInfo{Code: "P5", OrionTxt: "NEW"}
+	rs[4] = mbsource.Resolution{SPCode: "O1", Source: mbsource.SourceMBSpinFg, SpinID: &fg}
+	rs[5] = rs[4]
 	loadPS := func(context.Context) (mbsourceautofill.ParamSet, error) { return mbsourceautofill.ParamSet{}, nil }
 
 	dry, err := applyPlan(context.Background(), st, rs, loadPS, plan, "t", 0, false)
 	require.NoError(t, err)
-	assert.Equal(t, []string{stDryRun, stDrifted}, []string{dry[0].Status, dry[1].Status})
+	assert.Equal(t, []string{stDryRun, stDrifted, stDryRun, stDrifted}, []string{dry[0].Status, dry[1].Status, dry[2].Status, dry[3].Status})
 	assert.Empty(t, st.applied)
 
 	res, err := applyPlan(context.Background(), st, rs, loadPS, plan, "t", 0, true)
 	require.NoError(t, err)
-	assert.Equal(t, []int64{1}, st.applied)
-	require.Len(t, res, 2)
+	assert.Equal(t, []int64{1, 4}, st.applied)
+	require.Len(t, res, 4)
 
 	var buf bytes.Buffer
 	require.NoError(t, writeResultCSV(&buf, res))
@@ -110,7 +116,7 @@ func TestApplyDryRunCommitDriftAndRevert(t *testing.T) {
 	assert.Equal(t, res, back)
 
 	rev := revertResults(context.Background(), st, back, "t", true)
-	require.Len(t, rev, 1)
+	require.Len(t, rev, 2)
 	assert.Equal(t, stReverted, rev[0].Status)
 	assert.Equal(t, "OLD", *st.reverts[0].OldText)
 	assert.Equal(t, fg, *st.reverts[0].NewSpinID)

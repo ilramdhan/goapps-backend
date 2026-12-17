@@ -26,7 +26,7 @@ func (s *FgGoldenSuite) TestRelinkShades_OnlyWhenNeeded() {
 	}
 	put(f.manual, &f.legacy) // live shade-only pointer, FG spin exists -> relinked
 	put(f.dty, &deadSpin)    // inactive pointer -> relinked
-	put(f.poy, &f.fgPoy)     // already the FG spin -> untouched
+	put(f.poy, &f.fgPoy)     // already the FG spin, non-canonical text -> text rewritten
 	put(f.melBoth, nil)      // text only, no pointer -> untouched
 	put(f.lock, &deadSpin)   // locked -> untouched
 	put(none, &deadSpin)     // NONE -> kept
@@ -35,15 +35,16 @@ func (s *FgGoldenSuite) TestRelinkShades_OnlyWhenNeeded() {
 
 	out, err := ls.RelinkShades(s.ctx, []string{" " + p + "s1 ", p + "NM"}, "relinker")
 	s.Require().NoError(err)
-	// S1 with pointer: MANUAL, DTY, POY (already FG: untouched); MELB has no pointer, LOCK locked; NM: NONE.
-	s.Require().Equal(mbsourceautofill.RelinkOutcome{Considered: 4, Relinked: 2, NotNeeded: 1, None: 1}, out)
-	for _, pid := range []int64{f.manual, f.dty} {
+	// S1 with pointer: MANUAL, DTY, POY (already FG, text rewritten to canonical); MELB has no pointer
+	// and owns no FG spin, LOCK locked; NM: NONE.
+	s.Require().Equal(mbsourceautofill.RelinkOutcome{Considered: 4, Relinked: 3, None: 1}, out)
+	for _, pid := range []int64{f.manual, f.dty, f.poy} {
 		txt, sid, by := s.mbCode(pid)
 		s.Require().Equal(p+"FG-POY", txt, "product %d", pid)
 		s.Require().Equal(f.fgPoy, sid.UUID)
 		s.Require().Equal(mbsource.FilledByAutoRelink, by)
 	}
-	for _, pid := range []int64{f.poy, f.melBoth, f.lock, none} {
+	for _, pid := range []int64{f.melBoth, f.lock, none} {
 		txt, _, by := s.mbCode(pid)
 		s.Require().Equal("MANUAL-PICK", txt, "product %d untouched", pid)
 		s.Require().Equal("user", by)

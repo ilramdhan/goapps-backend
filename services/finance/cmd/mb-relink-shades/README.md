@@ -31,3 +31,9 @@ The CLI has no RabbitMQ, so no lookup sync is queued. After `--commit` run
 
 Limit: one transaction per product, per-shade advisory lock held only during that product's write
 (the same key space as the service's relink, so it serializes with it).
+
+Eligibility (1 MB spin = 1 product): a pointer-less product is listed only when it owns a live FG spin of
+its shade, and is linked only to that spin; a live current spin whose FG is the product is never moved;
+same spin with non-canonical `MB_SP_CODE` text gets the text (and children) rewritten. The service's
+auto-relink hooks apply the same rule, so take the snapshot before deploying a rule change. Revert keeps
+the CAPP row `forceAttachSQL` added (`capp_is_required=FALSE`, harmless).

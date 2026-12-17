@@ -30,6 +30,9 @@ type Target struct {
 	// no pointer). Live = not deleted, active, not superseded.
 	CurrentSpinID *uuid.UUID
 	CurrentLive   bool
+	// CurrentText is the MB_SP_CODE text; CurrentFgProductID the pointed spin's FG product.
+	CurrentText        string
+	CurrentFgProductID *int64
 }
 
 // ParamSet carries the parameter ids needed to write the MB source group.

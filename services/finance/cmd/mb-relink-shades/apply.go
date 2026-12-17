@@ -83,8 +83,13 @@ func applyOne(ctx context.Context, st store, ps mbsourceautofill.ParamSet, r pla
 	one := func(status, msg string) []resultRow {
 		return []resultRow{{Status: status, Message: msg, ForceChange: postgres.ForceChange{ProductSysID: r.ProductSysID}}}
 	}
-	if cur.SpinID == nil || cur.SpinID.String() != r.CurrentSpin {
-		return one(stDrifted, "product no longer points at current_spin_id")
+	curSpin := ""
+	if cur.SpinID != nil {
+		curSpin = cur.SpinID.String()
+	}
+	// pointer-less plan row (current_spin_id "") is valid: it must still be pointer-less.
+	if curSpin != r.CurrentSpin || cur.OrionTxt != r.CurrentOrion {
+		return one(stDrifted, "product no longer points at current_spin_id / text changed")
 	}
 	if res.SpinID == nil || res.SpinID.String() != r.NewSpin {
 		return one(stResolved, "resolution no longer equals new_spin_id")
