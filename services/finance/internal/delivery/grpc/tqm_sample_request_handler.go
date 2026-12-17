@@ -24,6 +24,7 @@ type TqmSampleRequestHandler struct {
 	query      *apptqm.QueryHandler
 	transition *apptqm.TransitionHandler
 	duplicate  *apptqm.DuplicateHandler
+	fromColor  *apptqm.CreateFromColorHandler
 	validate   *ValidationHelper
 }
 
@@ -34,6 +35,7 @@ type TqmSampleRequestDeps struct {
 	Query      *apptqm.QueryHandler
 	Transition *apptqm.TransitionHandler
 	Duplicate  *apptqm.DuplicateHandler
+	FromColor  *apptqm.CreateFromColorHandler
 }
 
 // NewTqmSampleRequestHandler constructs a TqmSampleRequestHandler.
@@ -43,7 +45,7 @@ func NewTqmSampleRequestHandler(d TqmSampleRequestDeps) (*TqmSampleRequestHandle
 		return nil, err
 	}
 	return &TqmSampleRequestHandler{create: d.Create, update: d.Update, query: d.Query, transition: d.Transition,
-		duplicate: d.Duplicate, validate: v}, nil
+		duplicate: d.Duplicate, fromColor: d.FromColor, validate: v}, nil
 }
 
 // tqmActor builds the domain actor from the auth context.
@@ -52,17 +54,20 @@ func tqmActor(ctx context.Context) tqm.Actor {
 	return tqm.Actor{UserID: id, Name: getUserFromContext(ctx), Roles: GetRolesFromCtx(ctx)}
 }
 
-// tqmReqErrToBase maps request errors: NotFound 404, InvalidInput 400,
-// Forbidden 403 (PermissionDenied), InvalidTransition 412 (FailedPrecondition).
+// tqmReqErrToBase maps request and lab errors: NotFound 404, InvalidInput 400,
+// Forbidden 403 (PermissionDenied), InvalidTransition / LabIncomplete 412 (FailedPrecondition),
+// ShipmentExists 409 (AlreadyExists), plus lab and shipment NotFound.
 func tqmReqErrToBase(err error) *commonv1.BaseResponse {
 	switch {
-	case errors.Is(err, tqm.ErrNotFound):
+	case errors.Is(err, tqm.ErrNotFound), errors.Is(err, tqm.ErrLabNotFound), errors.Is(err, tqm.ErrShipmentNotFound), errors.Is(err, tqm.ErrAttachmentNotFound):
 		return NotFoundResponse(err.Error())
+	case errors.Is(err, tqm.ErrShipmentExists):
+		return ConflictResponse(err.Error())
 	case errors.Is(err, tqm.ErrInvalidInput), errors.Is(err, tqm.ErrReasonRequired):
 		return BadRequestResponse(err.Error())
 	case errors.Is(err, tqm.ErrForbidden):
 		return ErrorResponse("403", err.Error())
-	case errors.Is(err, tqm.ErrInvalidTransition):
+	case errors.Is(err, tqm.ErrInvalidTransition), errors.Is(err, tqm.ErrLabIncomplete):
 		return ErrorResponse("412", err.Error())
 	default:
 		log.Error().Err(err).Msg("tqm sample request: internal error")
@@ -222,6 +227,18 @@ func (h *TqmSampleRequestHandler) DuplicateTqmSampleRequest(ctx context.Context,
 		return &financev1.DuplicateTqmSampleRequestResponse{Base: tqmReqErrToBase(err)}, nil
 	}
 	return &financev1.DuplicateTqmSampleRequestResponse{Base: successResponse("Request duplicated successfully"), Data: tqmRequestProto(r)}, nil
+}
+
+// CreateTqmSampleFromColor creates a SAMPLE DRAFT from an OK lab variant of a COLOR request.
+func (h *TqmSampleRequestHandler) CreateTqmSampleFromColor(ctx context.Context, req *financev1.CreateTqmSampleFromColorRequest) (*financev1.CreateTqmSampleFromColorResponse, error) {
+	if b := h.validate.ValidateRequest(req); b != nil {
+		return &financev1.CreateTqmSampleFromColorResponse{Base: b}, nil
+	}
+	r, err := h.fromColor.Handle(ctx, req.GetColorRequestId(), req.GetVariantId(), tqmActor(ctx))
+	if err != nil {
+		return &financev1.CreateTqmSampleFromColorResponse{Base: tqmReqErrToBase(err)}, nil
+	}
+	return &financev1.CreateTqmSampleFromColorResponse{Base: successResponse("Sample request created successfully"), Data: tqmRequestProto(r)}, nil
 }
 
 // ListTqmSampleRequestHistory lists the status history, oldest first.

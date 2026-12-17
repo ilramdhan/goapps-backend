@@ -15,10 +15,15 @@ import (
 const (
 	EventTqmSampleApproved = "TQM_SAMPLE_APPROVED"
 	EventTqmSampleRejected = "TQM_SAMPLE_REJECTED"
+	// EventTqmSampleLabResult: a lab trial completed (Decision 9).
+	EventTqmSampleLabResult = "TQM_SAMPLE_LAB_RESULT"
+	// EventTqmSampleDespatched: the shipment was despatched (Decision 9).
+	EventTqmSampleDespatched = "TQM_SAMPLE_DESPATCHED"
 )
 
 // TqmSampleNotifier implements tqmsample.Notifier: it tells the requester about
-// an approve or reject decision. Best-effort: failures are logged, never returned.
+// an approve or reject decision or a completed lab trial. Best-effort: failures
+// are logged, never returned.
 type TqmSampleNotifier struct {
 	client iamclient.NotificationClient
 }
@@ -56,10 +61,22 @@ func buildTqmSampleParams(r *tqm.Request, a tqm.Action) (iamclient.RequestNotifi
 	case tqm.ActionReject:
 		p.EventType, p.Severity = EventTqmSampleRejected, iamv1.NotificationSeverity_NOTIFICATION_SEVERITY_WARNING
 		p.Title, p.Body = "Sample request rejected", fmt.Sprintf("Sample request %s was rejected.", r.RequestNo)
+	case tqm.ActionCompleteLab:
+		p.EventType, p.Severity = EventTqmSampleLabResult, iamv1.NotificationSeverity_NOTIFICATION_SEVERITY_INFO
+		p.Title, p.Body = "Lab result ready", fmt.Sprintf("The lab trial of sample request %s is complete.", r.RequestNo)
+		p.Type = iamv1.NotificationType_NOTIFICATION_TYPE_SYSTEM
+	case tqm.ActionDespatch:
+		p.EventType, p.Severity = EventTqmSampleDespatched, iamv1.NotificationSeverity_NOTIFICATION_SEVERITY_INFO
+		p.Title, p.Body = "Sample despatched", fmt.Sprintf("Sample request %s has been despatched.", r.RequestNo)
+		p.Type = iamv1.NotificationType_NOTIFICATION_TYPE_SYSTEM
 	default:
 		return p, false
 	}
 	// Revision is in the key so a re-approval after revise notifies again.
 	p.IdempotencyKey = fmt.Sprintf("%s:%d:%d", p.EventType, r.ID, r.Revision)
+	if a == tqm.ActionCompleteLab && r.UpdatedAt != nil {
+		// Every retry trial completes without a revise: the completion time keeps them apart.
+		p.IdempotencyKey += fmt.Sprintf(":%d", r.UpdatedAt.UnixNano())
+	}
 	return p, true
 }

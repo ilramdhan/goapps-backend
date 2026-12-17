@@ -15,6 +15,7 @@ import (
 	apptqm "github.com/mutugading/goapps-backend/services/finance/internal/application/tqmsample"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/costauditlog"
 	tqm "github.com/mutugading/goapps-backend/services/finance/internal/domain/tqmsample"
+	master "github.com/mutugading/goapps-backend/services/finance/internal/domain/tqmsamplemaster"
 	"github.com/mutugading/goapps-backend/services/finance/internal/infrastructure/iamclient"
 	"github.com/mutugading/goapps-backend/services/finance/internal/infrastructure/iamnotifier"
 )
@@ -44,6 +45,11 @@ func (f *fakeTqmRepo) AddHistory(_ context.Context, h tqm.HistoryEntry) error {
 	f.history = append(f.history, h)
 	return nil
 }
+func (f *fakeTqmRepo) GetTrialForUpdate(context.Context, int64) (*tqm.LabTrial, error) {
+	return nil, tqm.ErrLabNotFound
+}
+func (f *fakeTqmRepo) OpenTrial(context.Context, int64) (*tqm.LabTrial, error) { return nil, nil }
+func (f *fakeTqmRepo) SaveTrial(context.Context, *tqm.LabTrial) error          { return nil }
 
 type fakeTqmAudit struct{ got []costauditlog.NewInput }
 
@@ -178,4 +184,77 @@ func TestTqmSampleNotifierErrorDoesNotFailRPC(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, resp.GetBase().GetIsSuccess())
 	assert.Equal(t, tqm.StatusApproved, repo.req.Status)
+}
+
+// fromColorRepo serves one COLOR request with one OK variant (id 5) of a DONE trial.
+type fromColorRepo struct{ fakeTqmRepo }
+
+func (f *fromColorRepo) GetByID(context.Context, int64) (*tqm.Request, error) {
+	return &tqm.Request{ID: 1, Type: tqm.TypeColor, Status: tqm.StatusApproved, CustomerName: "Prospect", Color: &tqm.ColorDetail{Product: "p"}}, nil
+}
+func (f *fromColorRepo) VariantByID(_ context.Context, id int64) (*tqm.LabVariant, int64, error) {
+	if id != 5 {
+		return nil, 0, tqm.ErrLabNotFound
+	}
+	return &tqm.LabVariant{ID: 5, ShadeCode: "S1", Result: tqm.ResultOK}, 1, nil
+}
+func (f *fromColorRepo) TrialsByRequest(context.Context, int64) ([]*tqm.LabTrial, error) {
+	return []*tqm.LabTrial{{Status: tqm.TrialDone, Variants: []tqm.LabVariant{{ID: 5, ShadeCode: "S1", Result: tqm.ResultOK}}}}, nil
+}
+func (f *fromColorRepo) GetForUpdate(ctx context.Context, id int64) (*tqm.Request, error) {
+	return f.GetByID(ctx, id)
+}
+
+// fromColorTx is the ShipmentTx of fromColorRepo; only the methods the handler uses are served.
+type fromColorTx struct {
+	tqm.ShipmentTx
+	r *fromColorRepo
+}
+
+func (t fromColorTx) GetForUpdate(ctx context.Context, id int64) (*tqm.Request, error) {
+	return t.r.GetForUpdate(ctx, id)
+}
+func (t fromColorTx) TrialsByRequest(ctx context.Context, id int64) ([]*tqm.LabTrial, error) {
+	return t.r.TrialsByRequest(ctx, id)
+}
+func (t fromColorTx) Save(ctx context.Context, r *tqm.Request) error { return t.r.Save(ctx, r) }
+func (t fromColorTx) AddHistory(ctx context.Context, h tqm.HistoryEntry) error {
+	return t.r.AddHistory(ctx, h)
+}
+
+func (f *fromColorRepo) InShipmentTx(_ context.Context, fn func(tqm.ShipmentTx) error) error {
+	return fn(fromColorTx{r: f})
+}
+
+type usdLookups struct{}
+
+func (usdLookups) GetActive(_ context.Context, _ master.Category, code string) (*master.Lookup, error) {
+	return &master.Lookup{Code: code, DecimalPlaces: 2}, nil
+}
+
+func TestTqmSampleCreateFromColor(t *testing.T) {
+	repo := &fromColorRepo{}
+	h, err := NewTqmSampleRequestHandler(TqmSampleRequestDeps{
+		FromColor: apptqm.NewCreateFromColorHandler(repo, apptqm.NewValidator(repo, nil, usdLookups{}), nil)})
+	require.NoError(t, err)
+	ctx := tqmCtx("req-1", tqm.RoleRequester)
+
+	resp, err := h.CreateTqmSampleFromColor(ctx, &financev1.CreateTqmSampleFromColorRequest{ColorRequestId: 1, VariantId: 5})
+	require.NoError(t, err)
+	require.True(t, resp.GetBase().GetIsSuccess(), resp.GetBase().GetMessage())
+	assert.Equal(t, int64(5), resp.GetData().GetSourceVariantId())
+	require.Len(t, repo.history, 1)
+	assert.Equal(t, tqm.ActionCreate, repo.history[0].Action)
+
+	resp, err = h.CreateTqmSampleFromColor(ctx, &financev1.CreateTqmSampleFromColorRequest{ColorRequestId: 1, VariantId: 6})
+	require.NoError(t, err)
+	assert.Equal(t, "404", resp.GetBase().GetStatusCode())
+
+	resp, err = h.CreateTqmSampleFromColor(ctx, &financev1.CreateTqmSampleFromColorRequest{ColorRequestId: 2, VariantId: 5})
+	require.NoError(t, err)
+	assert.Equal(t, "400", resp.GetBase().GetStatusCode()) // variant belongs to request 1
+
+	resp, err = h.CreateTqmSampleFromColor(tqmCtx("boss", tqm.RoleApprover), &financev1.CreateTqmSampleFromColorRequest{ColorRequestId: 1, VariantId: 5})
+	require.NoError(t, err)
+	assert.Equal(t, "403", resp.GetBase().GetStatusCode())
 }

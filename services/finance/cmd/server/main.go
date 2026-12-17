@@ -1013,9 +1013,47 @@ func run() error { //nolint:gocognit,gocyclo // linear service wiring / DI setup
 		Query:      apptqmreq.NewQueryHandler(tqmReqRepo),
 		Transition: tqmTransition,
 		Duplicate:  apptqmreq.NewDuplicateHandler(tqmReqRepo, tqmValidator, tqmAudit),
+		FromColor:  apptqmreq.NewCreateFromColorHandler(tqmReqRepo, tqmValidator, tqmAudit),
 	})
 	if err != nil {
 		return fmt.Errorf("new tqm sample request handler: %w", err)
+	}
+	// TQM sample lab trials (Q020). Complete notifies the requester (Decision 9).
+	tqmLab := apptqmreq.NewLabHandler(tqmReqRepo, postgres.NewTqmSampleSupplierRepository(db), tqmAudit)
+	tqmLab.Notifier = tqmTransition.Notifier
+	tqmLabHandler, err := grpcdelivery.NewTqmSampleLabHandler(tqmLab)
+	if err != nil {
+		return fmt.Errorf("new tqm sample lab handler: %w", err)
+	}
+
+	// TQM sample shipment and despatch (Q022). Despatch notifies the requester (Decision 9).
+	tqmShipment := apptqmreq.NewShipmentHandler(tqmReqRepo, tqmLookupRepo, tqmAudit)
+	tqmShipment.Notifier = tqmTransition.Notifier
+	// The recipient name snapshot comes from IAM. grpc.NewClient dials lazily, so the nop
+	// fallback below only covers a bad address; a runtime IAM outage or timeout is handled
+	// per call in ShipmentHandler.resolveRecipient (logged, name left empty, shipment still
+	// created; an unknown user is still rejected).
+	iamUserClient, iamUserErr := iamclient.NewUserClient(cfg.IAMClient.Host, cfg.IAMClient.Port, cfg.IAMClient.InternalServiceToken)
+	if iamUserErr != nil {
+		log.Warn().Err(iamUserErr).Msg("IAM user client init failed; TQM shipment recipient names stay empty")
+		iamUserClient = iamclient.NewNopUserClient()
+	} else {
+		defer func() {
+			if closeErr := iamUserClient.Close(); closeErr != nil {
+				log.Warn().Err(closeErr).Msg("IAM user client close error")
+			}
+		}()
+	}
+	tqmShipment.Users = iamnotifier.NewTqmUserNames(iamUserClient)
+	tqmShipmentHandler, err := grpcdelivery.NewTqmSampleShipmentHandler(tqmShipment)
+	if err != nil {
+		return fmt.Errorf("new tqm sample shipment handler: %w", err)
+	}
+	// TQM sample attachments (Q027); storageSvc may be nil (uploads then answer 503).
+	tqmAttachmentHandler, err := grpcdelivery.NewTqmSampleAttachmentHandler(
+		apptqmreq.NewAttachmentHandler(tqmReqRepo, postgres.NewTqmSampleAttachmentRepository(db), storageSvc))
+	if err != nil {
+		return fmt.Errorf("new tqm sample attachment handler: %w", err)
 	}
 
 	biMVRefresher := &biMVRefresherAdapter{db: db}
@@ -1064,7 +1102,7 @@ func run() error { //nolint:gocognit,gocyclo // linear service wiring / DI setup
 		mbCrossSectionHandler, mbCrossSectionFactorHandler, mbDozingHandler,
 		mbBatchHandler,
 		machineHandler, interminglingHandler, spinFixedCostHandler, yarnTxWeightHandler, yarnTxWeightGroupHandler, productGradeHandler, lookupMasterHandler, yarnLookupFillHandler,
-		shadeHandler, customerHandler, tqmMasterHandler, tqmRequestHandler,
+		shadeHandler, customerHandler, tqmMasterHandler, tqmRequestHandler, tqmLabHandler, tqmShipmentHandler, tqmAttachmentHandler,
 		superbaCostSpHandler,
 		oracleSyncHandler, rmGroupHandler, rmCostHandler,
 		costProductTypeHandler, costRmTypeHandler, costErpHandler, costProductMasterHandler, costRouteHandler,
@@ -1206,6 +1244,9 @@ func startServers(ctx context.Context, cfg *config.Config,
 	customerHandler *grpcdelivery.CustomerHandler,
 	tqmMasterHandler *grpcdelivery.TqmSampleMasterHandler,
 	tqmRequestHandler *grpcdelivery.TqmSampleRequestHandler,
+	tqmLabHandler *grpcdelivery.TqmSampleLabHandler,
+	tqmShipmentHandler *grpcdelivery.TqmSampleShipmentHandler,
+	tqmAttachmentHandler *grpcdelivery.TqmSampleAttachmentHandler,
 	superbaCostSpHandler *grpcdelivery.SuperbaCostSpHandler,
 	oracleSyncHandler *grpcdelivery.OracleSyncHandler,
 	rmGroupHandler *grpcdelivery.RMGroupHandler,
@@ -1277,6 +1318,9 @@ func startServers(ctx context.Context, cfg *config.Config,
 	financev1.RegisterCustomerServiceServer(grpcServer.GRPCServer(), customerHandler)
 	financev1.RegisterTqmSampleMasterServiceServer(grpcServer.GRPCServer(), tqmMasterHandler)
 	financev1.RegisterTqmSampleRequestServiceServer(grpcServer.GRPCServer(), tqmRequestHandler)
+	financev1.RegisterTqmSampleLabServiceServer(grpcServer.GRPCServer(), tqmLabHandler)
+	financev1.RegisterTqmSampleShipmentServiceServer(grpcServer.GRPCServer(), tqmShipmentHandler)
+	financev1.RegisterTqmSampleAttachmentServiceServer(grpcServer.GRPCServer(), tqmAttachmentHandler)
 	financev1.RegisterSuperbaCostSpServiceServer(grpcServer.GRPCServer(), superbaCostSpHandler)
 	financev1.RegisterOracleSyncServiceServer(grpcServer.GRPCServer(), oracleSyncHandler)
 	financev1.RegisterRMGroupServiceServer(grpcServer.GRPCServer(), rmGroupHandler)

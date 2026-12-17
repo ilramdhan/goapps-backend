@@ -1,0 +1,757 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "finance/v1/tqm_sample_lab.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "TqmSampleLabService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/api/v1/finance/tqm-sample/lab-trials": {
+      "get": {
+        "summary": "ListTqmSampleLabTrials lists trials with filters and pagination.",
+        "operationId": "TqmSampleLabService_ListTqmSampleLabTrials",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTqmSampleLabTrialsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "status",
+            "description": "Filter by status. UNSPECIFIED = all.\n\n - TQM_SAMPLE_LAB_TRIAL_STATUS_UNSPECIFIED: Unspecified — \"no filter\" in list requests.\n - TQM_SAMPLE_LAB_TRIAL_STATUS_SENT: Sent to the supplier; waiting for the lab to accept it.\n - TQM_SAMPLE_LAB_TRIAL_STATUS_ACCEPTED: Accepted by the lab; results being recorded.\n - TQM_SAMPLE_LAB_TRIAL_STATUS_DONE: Completed; receipt_no issued (terminal).\n - TQM_SAMPLE_LAB_TRIAL_STATUS_CANCELLED: Cancelled together with its request (terminal).",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "TQM_SAMPLE_LAB_TRIAL_STATUS_UNSPECIFIED",
+              "TQM_SAMPLE_LAB_TRIAL_STATUS_SENT",
+              "TQM_SAMPLE_LAB_TRIAL_STATUS_ACCEPTED",
+              "TQM_SAMPLE_LAB_TRIAL_STATUS_DONE",
+              "TQM_SAMPLE_LAB_TRIAL_STATUS_CANCELLED"
+            ],
+            "default": "TQM_SAMPLE_LAB_TRIAL_STATUS_UNSPECIFIED"
+          },
+          {
+            "name": "supplierId",
+            "description": "Filter by supplier. 0 = all.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "search",
+            "description": "Search across trial_no, receipt_no, request_no, ref_name, and ref_code.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TqmSampleLabService"
+        ]
+      },
+      "post": {
+        "summary": "SendTqmSampleToLab sends a COLOR request to a supplier and opens a trial.",
+        "operationId": "TqmSampleLabService_SendTqmSampleToLab",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SendTqmSampleToLabResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "SendTqmSampleToLabRequest sends a COLOR request to a supplier and opens a trial.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SendTqmSampleToLabRequest"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleLabService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/lab-trials/by-request/{requestId}": {
+      "get": {
+        "summary": "ListTqmSampleLabTrialsByRequest lists every trial of one request.",
+        "operationId": "TqmSampleLabService_ListTqmSampleLabTrialsByRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTqmSampleLabTrialsByRequestResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "TqmSampleLabService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/lab-trials/{trialId}/accept": {
+      "post": {
+        "summary": "AcceptTqmSampleLabTrial accepts a SENT trial.",
+        "operationId": "TqmSampleLabService_AcceptTqmSampleLabTrial",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptTqmSampleLabTrialResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "trialId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TqmSampleLabServiceAcceptTqmSampleLabTrialBody"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleLabService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/lab-trials/{trialId}/complete": {
+      "post": {
+        "summary": "CompleteTqmSampleLabTrial completes an ACCEPTED trial.",
+        "operationId": "TqmSampleLabService_CompleteTqmSampleLabTrial",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CompleteTqmSampleLabTrialResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "trialId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TqmSampleLabServiceCompleteTqmSampleLabTrialBody"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleLabService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/lab-trials/{trialId}/results": {
+      "put": {
+        "summary": "SaveTqmSampleLabResults replaces the variants of an ACCEPTED trial.",
+        "operationId": "TqmSampleLabService_SaveTqmSampleLabResults",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SaveTqmSampleLabResultsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "trialId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TqmSampleLabServiceSaveTqmSampleLabResultsBody"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleLabService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "TqmSampleLabServiceAcceptTqmSampleLabTrialBody": {
+      "type": "object",
+      "description": "AcceptTqmSampleLabTrialRequest accepts a SENT trial (lab)."
+    },
+    "TqmSampleLabServiceCompleteTqmSampleLabTrialBody": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string",
+          "description": "Optional completion note."
+        }
+      },
+      "description": "CompleteTqmSampleLabTrialRequest completes an ACCEPTED trial; every variant\nneeds a result. Issues receipt_no and moves the request to RESULT."
+    },
+    "TqmSampleLabServiceSaveTqmSampleLabResultsBody": {
+      "type": "object",
+      "properties": {
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TqmSampleLabVariant"
+          },
+          "description": "Full variant list (see TqmSampleLabVariant.variant_id for keep/add/remove)."
+        }
+      },
+      "description": "SaveTqmSampleLabResultsRequest replaces the variants of an ACCEPTED trial."
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1AcceptTqmSampleLabTrialResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleLabTrial"
+        }
+      },
+      "description": "AcceptTqmSampleLabTrialResponse returns the ACCEPTED trial."
+    },
+    "v1AuditInfo": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the record was created (ISO 8601)."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "User who created the record."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the record was last updated (ISO 8601)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "User who last updated the record."
+        }
+      },
+      "description": "AuditInfo contains audit trail information."
+    },
+    "v1BaseResponse": {
+      "type": "object",
+      "properties": {
+        "validationErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ValidationError"
+          },
+          "description": "List of validation errors if any."
+        },
+        "statusCode": {
+          "type": "string",
+          "description": "HTTP-like status code (e.g., \"200\", \"400\", \"404\", \"500\")."
+        },
+        "isSuccess": {
+          "type": "boolean",
+          "description": "Indicates if the operation was successful."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable message describing the result."
+        }
+      },
+      "description": "BaseResponse is the standard response wrapper for all API responses."
+    },
+    "v1CompleteTqmSampleLabTrialResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleLabTrial"
+        }
+      },
+      "description": "CompleteTqmSampleLabTrialResponse returns the DONE trial."
+    },
+    "v1ListTqmSampleLabTrialsByRequestResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TqmSampleLabTrial"
+          }
+        }
+      },
+      "description": "ListTqmSampleLabTrialsByRequestResponse returns the trials, oldest first."
+    },
+    "v1ListTqmSampleLabTrialsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TqmSampleLabTrial"
+          }
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse"
+        }
+      },
+      "description": "ListTqmSampleLabTrialsResponse is the response for listing trials."
+    },
+    "v1PaginationResponse": {
+      "type": "object",
+      "properties": {
+        "currentPage": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Current page number."
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of items per page."
+        },
+        "totalItems": {
+          "type": "string",
+          "format": "int64",
+          "description": "Total number of items across all pages."
+        },
+        "totalPages": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of pages."
+        }
+      },
+      "description": "PaginationResponse contains pagination metadata for list responses."
+    },
+    "v1SaveTqmSampleLabResultsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleLabTrial"
+        }
+      },
+      "description": "SaveTqmSampleLabResultsResponse returns the trial with its saved variants."
+    },
+    "v1SendTqmSampleToLabRequest": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "int64",
+          "description": "COLOR request in APPROVED or RESULT (retry)."
+        },
+        "supplierId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Active supplier from the TQM sample supplier master."
+        },
+        "refName": {
+          "type": "string",
+          "description": "Reference name."
+        },
+        "refCode": {
+          "type": "string",
+          "description": "Reference code."
+        },
+        "matchingProduct": {
+          "type": "string",
+          "description": "Matching product."
+        },
+        "poyKg": {
+          "type": "string",
+          "description": "POY sent, in kg, decimal string. Empty = none."
+        },
+        "qtyBobbin": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of bobbins sent."
+        },
+        "expectedStatus": {
+          "$ref": "#/definitions/v1TqmSampleRequestStatus",
+          "description": "Request status the caller saw. When set and the request is no longer in\nit, the send fails with FailedPrecondition. UNSPECIFIED = no check."
+        }
+      },
+      "description": "SendTqmSampleToLabRequest sends a COLOR request to a supplier and opens a trial."
+    },
+    "v1SendTqmSampleToLabResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleLabTrial"
+        }
+      },
+      "description": "SendTqmSampleToLabResponse returns the new SENT trial."
+    },
+    "v1TqmSampleLabResult": {
+      "type": "string",
+      "enum": [
+        "TQM_SAMPLE_LAB_RESULT_UNSPECIFIED",
+        "TQM_SAMPLE_LAB_RESULT_OK",
+        "TQM_SAMPLE_LAB_RESULT_NOT_OK"
+      ],
+      "default": "TQM_SAMPLE_LAB_RESULT_UNSPECIFIED",
+      "description": "TqmSampleLabResult is the lab verdict on one variant.\n\n - TQM_SAMPLE_LAB_RESULT_UNSPECIFIED: Not decided yet. A trial cannot be completed while any variant has it.\n - TQM_SAMPLE_LAB_RESULT_OK: Variant matches; can be shipped or turned into a SAMPLE request.\n - TQM_SAMPLE_LAB_RESULT_NOT_OK: Variant does not match."
+    },
+    "v1TqmSampleLabTrial": {
+      "type": "object",
+      "properties": {
+        "trialId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "requestId": {
+          "type": "string",
+          "format": "int64",
+          "description": "COLOR request this trial belongs to."
+        },
+        "requestNo": {
+          "type": "string",
+          "description": "Number of that request (MGT-PD-NNN/YYYY)."
+        },
+        "trialNo": {
+          "type": "string",
+          "description": "Letter-to-supplier number (TQM_SUPP), issued on send. Output only.",
+          "readOnly": true
+        },
+        "receiptNo": {
+          "type": "string",
+          "description": "Receipt number (TQM_RECV), issued on complete. Empty until DONE. Output only.",
+          "readOnly": true
+        },
+        "status": {
+          "$ref": "#/definitions/v1TqmSampleLabTrialStatus",
+          "description": "Trial status."
+        },
+        "supplier": {
+          "$ref": "#/definitions/v1TqmSampleSupplier",
+          "description": "Supplier the trial was sent to (supplier_id, code, name, is_internal)."
+        },
+        "refName": {
+          "type": "string",
+          "description": "Reference name."
+        },
+        "refCode": {
+          "type": "string",
+          "description": "Reference code."
+        },
+        "matchingProduct": {
+          "type": "string",
+          "description": "Matching product."
+        },
+        "poyKg": {
+          "type": "string",
+          "description": "POY sent, in kg, decimal string."
+        },
+        "qtyBobbin": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of bobbins sent."
+        },
+        "sentAt": {
+          "type": "string",
+          "description": "Send timestamp (ISO 8601)."
+        },
+        "sentBy": {
+          "type": "string",
+          "description": "Sending user id."
+        },
+        "acceptedAt": {
+          "type": "string",
+          "description": "Accept timestamp (ISO 8601). Empty until accepted."
+        },
+        "acceptedBy": {
+          "type": "string",
+          "description": "Accepting user id."
+        },
+        "completedAt": {
+          "type": "string",
+          "description": "Complete timestamp (ISO 8601). Empty until DONE."
+        },
+        "completedBy": {
+          "type": "string",
+          "description": "Completing user id."
+        },
+        "note": {
+          "type": "string",
+          "description": "Completion note."
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TqmSampleLabVariant"
+          },
+          "description": "Variants recorded by the lab."
+        }
+      },
+      "description": "TqmSampleLabTrial is one send of a COLOR request to a supplier."
+    },
+    "v1TqmSampleLabTrialStatus": {
+      "type": "string",
+      "enum": [
+        "TQM_SAMPLE_LAB_TRIAL_STATUS_UNSPECIFIED",
+        "TQM_SAMPLE_LAB_TRIAL_STATUS_SENT",
+        "TQM_SAMPLE_LAB_TRIAL_STATUS_ACCEPTED",
+        "TQM_SAMPLE_LAB_TRIAL_STATUS_DONE",
+        "TQM_SAMPLE_LAB_TRIAL_STATUS_CANCELLED"
+      ],
+      "default": "TQM_SAMPLE_LAB_TRIAL_STATUS_UNSPECIFIED",
+      "description": "TqmSampleLabTrialStatus is the status of one lab trial.\n\n - TQM_SAMPLE_LAB_TRIAL_STATUS_UNSPECIFIED: Unspecified — \"no filter\" in list requests.\n - TQM_SAMPLE_LAB_TRIAL_STATUS_SENT: Sent to the supplier; waiting for the lab to accept it.\n - TQM_SAMPLE_LAB_TRIAL_STATUS_ACCEPTED: Accepted by the lab; results being recorded.\n - TQM_SAMPLE_LAB_TRIAL_STATUS_DONE: Completed; receipt_no issued (terminal).\n - TQM_SAMPLE_LAB_TRIAL_STATUS_CANCELLED: Cancelled together with its request (terminal)."
+    },
+    "v1TqmSampleLabVariant": {
+      "type": "object",
+      "properties": {
+        "variantId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Variant id. Output; on save, \u003e 0 keeps an existing variant, 0 adds a new\none, and existing variants left out are removed. Ids stay stable so a\nSAMPLE request or shipment item can reference a variant."
+        },
+        "devNo": {
+          "type": "string",
+          "description": "Development number, unique within the trial."
+        },
+        "devName": {
+          "type": "string",
+          "description": "Development name."
+        },
+        "shadeCode": {
+          "type": "string",
+          "description": "Resulting shade code, typed text (TQ-05: never written to cost_erp_shade)."
+        },
+        "shadeName": {
+          "type": "string",
+          "description": "Resulting shade name, typed text."
+        },
+        "dosingRange": {
+          "type": "string",
+          "description": "Dosing range, free text."
+        },
+        "mbLdr": {
+          "type": "string",
+          "description": "Masterbatch LDR, free text."
+        },
+        "trNo": {
+          "type": "string",
+          "description": "Trial (TR) number, free text."
+        },
+        "result": {
+          "$ref": "#/definitions/v1TqmSampleLabResult",
+          "description": "Lab verdict. UNSPECIFIED = not decided yet."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Variant notes."
+        }
+      },
+      "description": "TqmSampleLabVariant is one development variant of a trial (legacy CDM\nresult line). Also used as input on SaveTqmSampleLabResults."
+    },
+    "v1TqmSampleRequestStatus": {
+      "type": "string",
+      "enum": [
+        "TQM_SAMPLE_REQUEST_STATUS_UNSPECIFIED",
+        "TQM_SAMPLE_REQUEST_STATUS_DRAFT",
+        "TQM_SAMPLE_REQUEST_STATUS_SUBMITTED",
+        "TQM_SAMPLE_REQUEST_STATUS_APPROVED",
+        "TQM_SAMPLE_REQUEST_STATUS_REJECTED",
+        "TQM_SAMPLE_REQUEST_STATUS_LAB_TRIAL",
+        "TQM_SAMPLE_REQUEST_STATUS_RESULT",
+        "TQM_SAMPLE_REQUEST_STATUS_READY_TO_SEND",
+        "TQM_SAMPLE_REQUEST_STATUS_DESPATCHED",
+        "TQM_SAMPLE_REQUEST_STATUS_FEEDBACK",
+        "TQM_SAMPLE_REQUEST_STATUS_CLOSED",
+        "TQM_SAMPLE_REQUEST_STATUS_CANCELLED"
+      ],
+      "default": "TQM_SAMPLE_REQUEST_STATUS_UNSPECIFIED",
+      "description": "TqmSampleRequestStatus lists every state of the PRD §4 flow.\n\n - TQM_SAMPLE_REQUEST_STATUS_UNSPECIFIED: Unspecified — \"no filter\" in list requests.\n - TQM_SAMPLE_REQUEST_STATUS_DRAFT: Being drafted by the requester; no number yet.\n - TQM_SAMPLE_REQUEST_STATUS_SUBMITTED: Submitted and numbered; waiting for the Head of TQM.\n - TQM_SAMPLE_REQUEST_STATUS_APPROVED: Approved by the Head of TQM.\n - TQM_SAMPLE_REQUEST_STATUS_REJECTED: Rejected by the Head of TQM; can be revised back to DRAFT.\n - TQM_SAMPLE_REQUEST_STATUS_LAB_TRIAL: COLOR only: sent to the lab / supplier for trial.\n - TQM_SAMPLE_REQUEST_STATUS_RESULT: COLOR only: lab results recorded.\n - TQM_SAMPLE_REQUEST_STATUS_READY_TO_SEND: Ready to be despatched to the customer.\n - TQM_SAMPLE_REQUEST_STATUS_DESPATCHED: Despatched to the customer; waiting for feedback.\n - TQM_SAMPLE_REQUEST_STATUS_FEEDBACK: Customer feedback recorded.\n - TQM_SAMPLE_REQUEST_STATUS_CLOSED: Closed (terminal).\n - TQM_SAMPLE_REQUEST_STATUS_CANCELLED: Cancelled (terminal)."
+    },
+    "v1TqmSampleSupplier": {
+      "type": "object",
+      "properties": {
+        "supplierId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "code": {
+          "type": "string",
+          "description": "Unique code, upper-case. Immutable after creation."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name."
+        },
+        "isInternal": {
+          "type": "boolean",
+          "description": "True for MGT Masterbatch (internal division), false for external suppliers."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the supplier is active."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata."
+        }
+      },
+      "description": "TqmSampleSupplier is a lab trial partner: MGT Masterbatch (internal) or an\nexternal supplier."
+    },
+    "v1ValidationError": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The field name that failed validation."
+        },
+        "message": {
+          "type": "string",
+          "description": "The validation error message."
+        }
+      },
+      "description": "ValidationError represents a single field validation error."
+    }
+  }
+}

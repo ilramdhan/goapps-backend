@@ -166,6 +166,47 @@
         ]
       }
     },
+    "/api/v1/finance/tqm-sample/requests/{colorRequestId}/from-color": {
+      "post": {
+        "summary": "CreateTqmSampleFromColor creates a SAMPLE DRAFT from an OK COLOR lab variant.\nPermission: finance.tqmsample.request.create.",
+        "operationId": "TqmSampleRequestService_CreateTqmSampleFromColor",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateTqmSampleFromColorResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "colorRequestId",
+            "description": "Source COLOR request.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TqmSampleRequestServiceCreateTqmSampleFromColorBody"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleRequestService"
+        ]
+      }
+    },
     "/api/v1/finance/tqm-sample/requests/{requestId}": {
       "get": {
         "summary": "GetTqmSampleRequest retrieves a request by id.",
@@ -534,6 +575,17 @@
       },
       "description": "CancelTqmSampleRequestRequest cancels a request. A used number is never reused."
     },
+    "TqmSampleRequestServiceCreateTqmSampleFromColorBody": {
+      "type": "object",
+      "properties": {
+        "variantId": {
+          "type": "string",
+          "format": "int64",
+          "description": "OK lab variant of that request."
+        }
+      },
+      "description": "CreateTqmSampleFromColorRequest creates a SAMPLE DRAFT from an OK lab\nvariant of a COLOR request (K1, F2.6): customer from the COLOR, one advice\nitem with the COLOR product and the variant shade, source_request_id and\nsource_variant_id set."
+    },
     "TqmSampleRequestServiceDuplicateTqmSampleRequestBody": {
       "type": "object",
       "description": "DuplicateTqmSampleRequestRequest copies a request into a new DRAFT (no number,\nrevision 0, requester = caller) (F2.5)."
@@ -687,6 +739,18 @@
         }
       },
       "description": "CancelTqmSampleRequestResponse is the response for cancelling a request."
+    },
+    "v1CreateTqmSampleFromColorResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleRequest"
+        }
+      },
+      "description": "CreateTqmSampleFromColorResponse returns the new SAMPLE DRAFT."
     },
     "v1CreateTqmSampleRequestRequest": {
       "type": "object",

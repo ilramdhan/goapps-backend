@@ -1,0 +1,346 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "finance/v1/tqm_sample_attachment.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "TqmSampleAttachmentService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/api/v1/finance/tqm-sample/attachments": {
+      "post": {
+        "summary": "UploadTqmSampleAttachment uploads one file.",
+        "operationId": "TqmSampleAttachmentService_UploadTqmSampleAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UploadTqmSampleAttachmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "UploadTqmSampleAttachmentRequest uploads one file.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UploadTqmSampleAttachmentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/attachments/by-request/{requestId}": {
+      "get": {
+        "summary": "ListTqmSampleAttachments lists the files of a request.",
+        "operationId": "TqmSampleAttachmentService_ListTqmSampleAttachments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTqmSampleAttachmentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "TqmSampleAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/attachments/{attachmentId}": {
+      "delete": {
+        "summary": "DeleteTqmSampleAttachment deletes a file.",
+        "operationId": "TqmSampleAttachmentService_DeleteTqmSampleAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteTqmSampleAttachmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "TqmSampleAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/attachments/{attachmentId}/download-url": {
+      "get": {
+        "summary": "GetTqmSampleAttachmentDownloadURL returns a presigned download URL.",
+        "operationId": "TqmSampleAttachmentService_GetTqmSampleAttachmentDownloadURL",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTqmSampleAttachmentDownloadURLResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "TqmSampleAttachmentService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1BaseResponse": {
+      "type": "object",
+      "properties": {
+        "validationErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ValidationError"
+          },
+          "description": "List of validation errors if any."
+        },
+        "statusCode": {
+          "type": "string",
+          "description": "HTTP-like status code (e.g., \"200\", \"400\", \"404\", \"500\")."
+        },
+        "isSuccess": {
+          "type": "boolean",
+          "description": "Indicates if the operation was successful."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable message describing the result."
+        }
+      },
+      "description": "BaseResponse is the standard response wrapper for all API responses."
+    },
+    "v1DeleteTqmSampleAttachmentResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        }
+      },
+      "description": "DeleteTqmSampleAttachmentResponse is the response for deleting a file."
+    },
+    "v1GetTqmSampleAttachmentDownloadURLResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "url": {
+          "type": "string"
+        },
+        "validSeconds": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "GetTqmSampleAttachmentDownloadURLResponse returns the presigned URL."
+    },
+    "v1ListTqmSampleAttachmentsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TqmSampleAttachment"
+          }
+        }
+      },
+      "description": "ListTqmSampleAttachmentsResponse returns the files, oldest first."
+    },
+    "v1TqmSampleAttachment": {
+      "type": "object",
+      "properties": {
+        "attachmentId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "requestId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Request the file belongs to."
+        },
+        "variantId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Lab variant of that request the file shows. 0 = request-level."
+        },
+        "filename": {
+          "type": "string",
+          "description": "Original file name (sanitized)."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type."
+        },
+        "sizeBytes": {
+          "type": "string",
+          "format": "int64",
+          "description": "Size in bytes."
+        },
+        "storageKey": {
+          "type": "string",
+          "description": "Object storage key."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Uploading user id."
+        },
+        "uploadedAt": {
+          "type": "string",
+          "description": "Upload timestamp (ISO 8601)."
+        }
+      },
+      "description": "TqmSampleAttachment is one file on a request."
+    },
+    "v1UploadTqmSampleAttachmentRequest": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "int64"
+        },
+        "variantId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Lab variant of the request. 0 = request-level."
+        },
+        "filename": {
+          "type": "string"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "image/* or application/pdf (checked by the service)."
+        },
+        "fileContent": {
+          "type": "string",
+          "format": "byte",
+          "description": "Max 10 MB."
+        }
+      },
+      "description": "UploadTqmSampleAttachmentRequest uploads one file."
+    },
+    "v1UploadTqmSampleAttachmentResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleAttachment"
+        }
+      },
+      "description": "UploadTqmSampleAttachmentResponse returns the stored attachment."
+    },
+    "v1ValidationError": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The field name that failed validation."
+        },
+        "message": {
+          "type": "string",
+          "description": "The validation error message."
+        }
+      },
+      "description": "ValidationError represents a single field validation error."
+    }
+  }
+}

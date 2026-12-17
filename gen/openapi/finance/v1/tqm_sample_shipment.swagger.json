@@ -1,0 +1,673 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "finance/v1/tqm_sample_shipment.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "TqmSampleShipmentService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/api/v1/finance/tqm-sample/shipments": {
+      "get": {
+        "summary": "ListTqmSampleShipments lists shipments with filters and pagination.",
+        "operationId": "TqmSampleShipmentService_ListTqmSampleShipments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTqmSampleShipmentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "status",
+            "description": "Filter by status. UNSPECIFIED = all.\n\n - TQM_SAMPLE_SHIPMENT_STATUS_UNSPECIFIED: Unspecified — \"no filter\" in list requests.\n - TQM_SAMPLE_SHIPMENT_STATUS_READY: Prepared by the officer; waiting for despatch. Editable.\n - TQM_SAMPLE_SHIPMENT_STATUS_DESPATCHED: Despatched (terminal, read-only).",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "TQM_SAMPLE_SHIPMENT_STATUS_UNSPECIFIED",
+              "TQM_SAMPLE_SHIPMENT_STATUS_READY",
+              "TQM_SAMPLE_SHIPMENT_STATUS_DESPATCHED"
+            ],
+            "default": "TQM_SAMPLE_SHIPMENT_STATUS_UNSPECIFIED"
+          },
+          {
+            "name": "search",
+            "description": "Search across shipment_no, request_no, and customer name.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TqmSampleShipmentService"
+        ]
+      },
+      "post": {
+        "summary": "CreateTqmSampleShipment creates the READY shipment of a request.",
+        "operationId": "TqmSampleShipmentService_CreateTqmSampleShipment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateTqmSampleShipmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateTqmSampleShipmentRequest creates the READY shipment of a request and\nmoves the request to READY_TO_SEND. Give variant_ids for COLOR or\nadvice_item_ids for SAMPLE (at least one item).",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateTqmSampleShipmentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleShipmentService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/shipments/by-request/{requestId}": {
+      "get": {
+        "summary": "GetTqmSampleShipmentByRequest retrieves the shipment of a request.",
+        "operationId": "TqmSampleShipmentService_GetTqmSampleShipmentByRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTqmSampleShipmentByRequestResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "TqmSampleShipmentService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/shipments/{shipmentId}": {
+      "put": {
+        "summary": "UpdateTqmSampleShipment edits a READY shipment.",
+        "operationId": "TqmSampleShipmentService_UpdateTqmSampleShipment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateTqmSampleShipmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TqmSampleShipmentServiceUpdateTqmSampleShipmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleShipmentService"
+        ]
+      }
+    },
+    "/api/v1/finance/tqm-sample/shipments/{shipmentId}/despatch": {
+      "post": {
+        "summary": "DespatchTqmSampleShipment despatches a READY shipment.",
+        "operationId": "TqmSampleShipmentService_DespatchTqmSampleShipment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DespatchTqmSampleShipmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TqmSampleShipmentServiceDespatchTqmSampleShipmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "TqmSampleShipmentService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "TqmSampleShipmentServiceDespatchTqmSampleShipmentBody": {
+      "type": "object",
+      "properties": {
+        "courier": {
+          "type": "string",
+          "description": "Courier (lookup COURIER)."
+        },
+        "shipAddress": {
+          "type": "string",
+          "description": "Shipping address. Empty = the advice ship_address (SAMPLE)."
+        },
+        "packageCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of packages."
+        },
+        "dimensions": {
+          "type": "string",
+          "description": "Package dimensions, free text."
+        },
+        "grossWeightKg": {
+          "type": "string",
+          "description": "Gross weight in kg, decimal string, \u003e 0."
+        },
+        "ratePerKg": {
+          "type": "string",
+          "description": "Rate per kg in currency_code, decimal string, \u003e= 0."
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "Currency of rate_per_kg (lookup CURRENCY). Empty = IDR."
+        },
+        "despatchDate": {
+          "type": "string",
+          "description": "Despatch date (YYYY-MM-DD)."
+        }
+      },
+      "description": "DespatchTqmSampleShipmentRequest despatches a READY shipment and moves the\nrequest to DESPATCHED."
+    },
+    "TqmSampleShipmentServiceUpdateTqmSampleShipmentBody": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "description": "Send subject (lookup SEND_SUBJECT)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes."
+        },
+        "variantIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Replacement variant items (COLOR)."
+        },
+        "adviceItemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Replacement advice items (SAMPLE)."
+        }
+      },
+      "description": "UpdateTqmSampleShipmentRequest replaces subject, notes, and items of a\nREADY shipment. A despatched shipment cannot be edited."
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1AuditInfo": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the record was created (ISO 8601)."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "User who created the record."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the record was last updated (ISO 8601)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "User who last updated the record."
+        }
+      },
+      "description": "AuditInfo contains audit trail information."
+    },
+    "v1BaseResponse": {
+      "type": "object",
+      "properties": {
+        "validationErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ValidationError"
+          },
+          "description": "List of validation errors if any."
+        },
+        "statusCode": {
+          "type": "string",
+          "description": "HTTP-like status code (e.g., \"200\", \"400\", \"404\", \"500\")."
+        },
+        "isSuccess": {
+          "type": "boolean",
+          "description": "Indicates if the operation was successful."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable message describing the result."
+        }
+      },
+      "description": "BaseResponse is the standard response wrapper for all API responses."
+    },
+    "v1CreateTqmSampleShipmentRequest": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "int64",
+          "description": "COLOR request in RESULT or SAMPLE request in APPROVED."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Send subject (lookup SEND_SUBJECT)."
+        },
+        "recipientUserId": {
+          "type": "string",
+          "description": "Recipient (marketing) user id. Empty = none."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes."
+        },
+        "variantIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "OK variants of the latest DONE trial (COLOR)."
+        },
+        "adviceItemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Advice items of the request (SAMPLE)."
+        },
+        "expectedStatus": {
+          "$ref": "#/definitions/v1TqmSampleRequestStatus",
+          "description": "Request status the caller saw. When set and the request is no longer in\nit, the create fails with FailedPrecondition. UNSPECIFIED = no check."
+        }
+      },
+      "description": "CreateTqmSampleShipmentRequest creates the READY shipment of a request and\nmoves the request to READY_TO_SEND. Give variant_ids for COLOR or\nadvice_item_ids for SAMPLE (at least one item)."
+    },
+    "v1CreateTqmSampleShipmentResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleShipment"
+        }
+      },
+      "description": "CreateTqmSampleShipmentResponse returns the new READY shipment."
+    },
+    "v1DespatchTqmSampleShipmentResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleShipment"
+        }
+      },
+      "description": "DespatchTqmSampleShipmentResponse returns the DESPATCHED shipment."
+    },
+    "v1GetTqmSampleShipmentByRequestResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleShipment"
+        }
+      },
+      "description": "GetTqmSampleShipmentByRequestResponse returns the shipment; NotFound when\nthe request has none yet."
+    },
+    "v1ListTqmSampleShipmentsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TqmSampleShipment"
+          }
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse"
+        }
+      },
+      "description": "ListTqmSampleShipmentsResponse is the response for listing shipments."
+    },
+    "v1PaginationResponse": {
+      "type": "object",
+      "properties": {
+        "currentPage": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Current page number."
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of items per page."
+        },
+        "totalItems": {
+          "type": "string",
+          "format": "int64",
+          "description": "Total number of items across all pages."
+        },
+        "totalPages": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of pages."
+        }
+      },
+      "description": "PaginationResponse contains pagination metadata for list responses."
+    },
+    "v1TqmSampleRequestStatus": {
+      "type": "string",
+      "enum": [
+        "TQM_SAMPLE_REQUEST_STATUS_UNSPECIFIED",
+        "TQM_SAMPLE_REQUEST_STATUS_DRAFT",
+        "TQM_SAMPLE_REQUEST_STATUS_SUBMITTED",
+        "TQM_SAMPLE_REQUEST_STATUS_APPROVED",
+        "TQM_SAMPLE_REQUEST_STATUS_REJECTED",
+        "TQM_SAMPLE_REQUEST_STATUS_LAB_TRIAL",
+        "TQM_SAMPLE_REQUEST_STATUS_RESULT",
+        "TQM_SAMPLE_REQUEST_STATUS_READY_TO_SEND",
+        "TQM_SAMPLE_REQUEST_STATUS_DESPATCHED",
+        "TQM_SAMPLE_REQUEST_STATUS_FEEDBACK",
+        "TQM_SAMPLE_REQUEST_STATUS_CLOSED",
+        "TQM_SAMPLE_REQUEST_STATUS_CANCELLED"
+      ],
+      "default": "TQM_SAMPLE_REQUEST_STATUS_UNSPECIFIED",
+      "description": "TqmSampleRequestStatus lists every state of the PRD §4 flow.\n\n - TQM_SAMPLE_REQUEST_STATUS_UNSPECIFIED: Unspecified — \"no filter\" in list requests.\n - TQM_SAMPLE_REQUEST_STATUS_DRAFT: Being drafted by the requester; no number yet.\n - TQM_SAMPLE_REQUEST_STATUS_SUBMITTED: Submitted and numbered; waiting for the Head of TQM.\n - TQM_SAMPLE_REQUEST_STATUS_APPROVED: Approved by the Head of TQM.\n - TQM_SAMPLE_REQUEST_STATUS_REJECTED: Rejected by the Head of TQM; can be revised back to DRAFT.\n - TQM_SAMPLE_REQUEST_STATUS_LAB_TRIAL: COLOR only: sent to the lab / supplier for trial.\n - TQM_SAMPLE_REQUEST_STATUS_RESULT: COLOR only: lab results recorded.\n - TQM_SAMPLE_REQUEST_STATUS_READY_TO_SEND: Ready to be despatched to the customer.\n - TQM_SAMPLE_REQUEST_STATUS_DESPATCHED: Despatched to the customer; waiting for feedback.\n - TQM_SAMPLE_REQUEST_STATUS_FEEDBACK: Customer feedback recorded.\n - TQM_SAMPLE_REQUEST_STATUS_CLOSED: Closed (terminal).\n - TQM_SAMPLE_REQUEST_STATUS_CANCELLED: Cancelled (terminal)."
+    },
+    "v1TqmSampleShipment": {
+      "type": "object",
+      "properties": {
+        "shipmentId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "requestId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Request being shipped."
+        },
+        "requestNo": {
+          "type": "string",
+          "description": "Number of that request."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer name of that request (snapshot)."
+        },
+        "shipmentNo": {
+          "type": "string",
+          "description": "Marketing number (TQM_MKT), COLOR only. Empty for SAMPLE. Output only.",
+          "readOnly": true
+        },
+        "status": {
+          "$ref": "#/definitions/v1TqmSampleShipmentStatus",
+          "description": "Shipment status."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Send subject (lookup SEND_SUBJECT)."
+        },
+        "recipientUserId": {
+          "type": "string",
+          "description": "Recipient (marketing) user id."
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "Recipient display name."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes."
+        },
+        "courier": {
+          "type": "string",
+          "description": "Courier (lookup COURIER). Empty until despatched."
+        },
+        "shipAddress": {
+          "type": "string",
+          "description": "Shipping address."
+        },
+        "packageCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of packages."
+        },
+        "dimensions": {
+          "type": "string",
+          "description": "Package dimensions, free text."
+        },
+        "grossWeightKg": {
+          "type": "string",
+          "description": "Gross weight in kg, decimal string."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata."
+        },
+        "ratePerKg": {
+          "type": "string",
+          "description": "Rate per kg in currency_code, decimal string."
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "Currency of rate_per_kg (lookup CURRENCY)."
+        },
+        "despatchDate": {
+          "type": "string",
+          "description": "Despatch date (YYYY-MM-DD). Empty until despatched."
+        },
+        "despatchedBy": {
+          "type": "string",
+          "description": "Despatching user id. Empty until despatched."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TqmSampleShipmentItem"
+          },
+          "description": "Shipped items."
+        }
+      },
+      "description": "TqmSampleShipment is the shipment of one request."
+    },
+    "v1TqmSampleShipmentItem": {
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "variantId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Lab variant (COLOR). 0 = none."
+        },
+        "adviceItemId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Advice item (SAMPLE). 0 = none."
+        },
+        "description": {
+          "type": "string",
+          "description": "Display text: dev_no and shade of the variant, or the advice item's\nproduct name. Output only.",
+          "readOnly": true
+        }
+      },
+      "description": "TqmSampleShipmentItem is one shipped item: a lab variant (COLOR) or an\nadvice item (SAMPLE); exactly one of the two ids is set."
+    },
+    "v1TqmSampleShipmentStatus": {
+      "type": "string",
+      "enum": [
+        "TQM_SAMPLE_SHIPMENT_STATUS_UNSPECIFIED",
+        "TQM_SAMPLE_SHIPMENT_STATUS_READY",
+        "TQM_SAMPLE_SHIPMENT_STATUS_DESPATCHED"
+      ],
+      "default": "TQM_SAMPLE_SHIPMENT_STATUS_UNSPECIFIED",
+      "description": "TqmSampleShipmentStatus is the status of a shipment.\n\n - TQM_SAMPLE_SHIPMENT_STATUS_UNSPECIFIED: Unspecified — \"no filter\" in list requests.\n - TQM_SAMPLE_SHIPMENT_STATUS_READY: Prepared by the officer; waiting for despatch. Editable.\n - TQM_SAMPLE_SHIPMENT_STATUS_DESPATCHED: Despatched (terminal, read-only)."
+    },
+    "v1UpdateTqmSampleShipmentResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1TqmSampleShipment"
+        }
+      },
+      "description": "UpdateTqmSampleShipmentResponse returns the updated shipment."
+    },
+    "v1ValidationError": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The field name that failed validation."
+        },
+        "message": {
+          "type": "string",
+          "description": "The validation error message."
+        }
+      },
+      "description": "ValidationError represents a single field validation error."
+    }
+  }
+}

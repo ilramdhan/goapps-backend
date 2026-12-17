@@ -54,8 +54,8 @@ func tqmCount(t *testing.T, db *sql.DB, q string, args ...any) int {
 	return n
 }
 
-// tqmScratchDB creates a fresh database and applies every up migration sorted before tqmUpFile.
-func tqmScratchDB(t *testing.T) *sql.DB {
+// tqmScratchDB creates a fresh database and applies every up migration sorted before cutoff.
+func tqmScratchDB(t *testing.T, cutoff string) *sql.DB {
 	t.Helper()
 	if os.Getenv("INTEGRATION_TEST") != "true" {
 		t.Skip("set INTEGRATION_TEST=true")
@@ -84,7 +84,7 @@ func tqmScratchDB(t *testing.T) *sql.DB {
 	require.NoError(t, err)
 	sort.Strings(files)
 	for _, f := range files {
-		if f >= tqmUpFile {
+		if f >= cutoff {
 			break
 		}
 		tqmExec(t, db, f)
@@ -100,7 +100,7 @@ func tqmRoleHas(t *testing.T, db *sql.DB, role, perm string) bool {
 }
 
 func TestTqmSample102(t *testing.T) {
-	db := tqmScratchDB(t)
+	db := tqmScratchDB(t, tqmUpFile)
 	ctx := context.Background()
 
 	// SUPER_ADMIN is created by seeds/main.go in real deployments, not by a migration.

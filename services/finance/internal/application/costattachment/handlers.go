@@ -55,7 +55,7 @@ func (h *UploadHandler) Handle(ctx context.Context, cmd UploadCommand) (*domain.
 	key := fmt.Sprintf("cost-attachments/%s-%d/%s-%s",
 		owner, ownerID,
 		uuid.NewString(),
-		sanitizeFilename(cmd.Filename),
+		SanitizeFilename(cmd.Filename),
 	)
 	size := int64(len(cmd.FileContent))
 	if err := h.storage.PutObject(ctx, key, bytes.NewReader(cmd.FileContent), size, cmd.MimeType); err != nil {
@@ -194,10 +194,10 @@ func (h *DeleteHandler) Handle(ctx context.Context, attachmentID int64) error {
 // helpers
 // =============================================================================
 
-// sanitizeFilename strips path separators and control chars from the user-supplied filename
+// SanitizeFilename strips path separators and control chars from the user-supplied filename
 // before it becomes part of the storage key. Caller still gets the original Filename back
 // via the metadata row.
-func sanitizeFilename(name string) string {
+func SanitizeFilename(name string) string {
 	name = strings.ReplaceAll(name, "/", "_")
 	name = strings.ReplaceAll(name, "\\", "_")
 	var b strings.Builder

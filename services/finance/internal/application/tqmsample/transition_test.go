@@ -24,6 +24,11 @@ func (f *txRepo) GetForUpdate(context.Context, int64) (*tqm.Request, error) {
 func (f *txRepo) NextNo(context.Context, string, int) (int, error)   { f.nextNo++; return f.nextNo, nil }
 func (f *txRepo) Save(context.Context, *tqm.Request) error           { f.saved = true; return nil }
 func (f *txRepo) AddHistory(context.Context, tqm.HistoryEntry) error { return nil }
+func (f *txRepo) GetTrialForUpdate(context.Context, int64) (*tqm.LabTrial, error) {
+	return nil, tqm.ErrLabNotFound
+}
+func (f *txRepo) OpenTrial(context.Context, int64) (*tqm.LabTrial, error) { return nil, nil }
+func (f *txRepo) SaveTrial(context.Context, *tqm.LabTrial) error          { return nil }
 
 func TestTransition_SubmitRevalidatesDraft(t *testing.T) {
 	owner := tqm.Actor{UserID: "u1", Roles: []string{tqm.RoleRequester}}

@@ -51,7 +51,7 @@ func newTqmReqFixture(t *testing.T, name string) *tqmReqFixture {
 	raw := srv.CreateDatabase(t, name, "")
 	mig, err := pgcontainer.NewMigrator(ctx, raw, "../../../migrations/postgres")
 	require.NoError(t, err)
-	require.NoError(t, mig.UpTo(ctx, 20261212031117))
+	require.NoError(t, mig.UpTo(ctx, 20261217031344)) // through create_tqm_sample_shipment (Q022)
 	db := postgres.NewDBFromSQL(raw)
 	_, err = db.ExecContext(ctx, `INSERT INTO mst_customer (customer_code, customer_name, customer_is_active) VALUES
 		('C001', 'Master One', TRUE), ('C002', 'Frozen Two', FALSE),
@@ -65,6 +65,7 @@ func newTqmReqFixture(t *testing.T, name string) *tqmReqFixture {
 	h, err := grpcdelivery.NewTqmSampleRequestHandler(grpcdelivery.TqmSampleRequestDeps{
 		Create: app.NewCreateHandler(repo, v, audit), Update: app.NewUpdateHandler(repo, v, audit),
 		Query: app.NewQueryHandler(repo), Transition: trans, Duplicate: app.NewDuplicateHandler(repo, v, audit),
+		FromColor: app.NewCreateFromColorHandler(repo, v, audit),
 	})
 	require.NoError(t, err)
 	return &tqmReqFixture{db: db, repo: repo, trans: trans, h: h}
@@ -394,4 +395,82 @@ func TestTqmSampleAdvice_UpdateItems(t *testing.T) {
 	assert.Equal(t, kept.GetItemId(), items[1].GetItemId(), "item id stays stable")
 	assert.Equal(t, int32(2), items[1].GetLineNo())
 	assert.Equal(t, "6.00", upd.GetData().GetAdvice().GetTotalInvoice())
+}
+
+func TestTqmSampleCreateFromColor_Integration(t *testing.T) {
+	f := newTqmLabFixture(t, "tqm_req_from_color")
+	fromColor := func(a tqm.Actor, reqID, variantID int64) *financev1.CreateTqmSampleFromColorResponse {
+		resp, err := f.h.CreateTqmSampleFromColor(asUser(a), &financev1.CreateTqmSampleFromColorRequest{ColorRequestId: reqID, VariantId: variantID})
+		require.NoError(t, err)
+		return resp
+	}
+	variants := func(tr *financev1.TqmSampleLabTrial) []int64 {
+		var ids []int64
+		for _, v := range tr.GetVariants() {
+			ids = append(ids, v.GetVariantId())
+		}
+		return ids
+	}
+	// request A: trial DONE with D1 OK + D2 NOT_OK.
+	a := f.approved(t)
+	trA := f.send(t, a, f.internal)
+	require.Equal(t, "200", f.accept(t, trA.GetTrialId(), actorLab))
+	saved := f.save(t, trA.GetTrialId(),
+		&financev1.TqmSampleLabVariant{DevNo: "D1", ShadeCode: "S-1", ShadeName: "Red", Result: okResult},
+		&financev1.TqmSampleLabVariant{DevNo: "D2", Result: notOKResult})
+	vA := variants(saved)
+	require.Len(t, vA, 2)
+	require.Equal(t, "200", code(f.complete(t, trA.GetTrialId(), actorLab).GetBase()))
+
+	first := fromColor(actorB, a, vA[0])
+	require.Equal(t, "200", code(first.GetBase()), first.GetBase().GetMessage())
+	d := first.GetData()
+	assert.Equal(t, a, d.GetSourceRequestId())
+	assert.Equal(t, vA[0], d.GetSourceVariantId())
+	require.Len(t, d.GetAdvice().GetItems(), 1)
+	assert.Equal(t, "yarn", d.GetAdvice().GetItems()[0].GetProductName())
+	assert.Equal(t, "S-1", d.GetAdvice().GetItems()[0].GetShadeCode())
+	assert.Equal(t, 1, f.scalar(t, `SELECT count(*) FROM tqm_sample_request_history WHERE request_id = $1 AND action = 'CREATE'`, d.GetRequestId()))
+	second := fromColor(actorB, a, vA[0]) // two clicks, two drafts
+	require.Equal(t, "200", code(second.GetBase()))
+	assert.NotEqual(t, d.GetRequestId(), second.GetData().GetRequestId())
+	assert.Equal(t, 2, f.scalar(t, `SELECT count(*) FROM tqm_sample_request WHERE source_variant_id = $1`, vA[0]))
+
+	// request B: variant result unset (trial still ACCEPTED).
+	b := f.approved(t)
+	trB := f.send(t, b, f.internal)
+	require.Equal(t, "200", f.accept(t, trB.GetTrialId(), actorLab))
+	vB := variants(f.save(t, trB.GetTrialId(), &financev1.TqmSampleLabVariant{DevNo: "D1"}))
+	// request C: OK variant, then the COLOR is cancelled with its open trial.
+	c := f.approved(t)
+	trC := f.send(t, c, f.internal)
+	require.Equal(t, "200", f.accept(t, trC.GetTrialId(), actorLab))
+	vC := variants(f.save(t, trC.GetTrialId(), &financev1.TqmSampleLabVariant{DevNo: "D1", Result: okResult}))
+	f.do(t, c, tqm.ActionCancel, actorA, "withdrawn")
+	require.Equal(t, tqm.StatusCancelled, f.status(t, c))
+
+	// request D: OK result stored as a draft on a trial that is still ACCEPTED (not DONE).
+	dReq := f.approved(t)
+	trD := f.send(t, dReq, f.internal)
+	require.Equal(t, "200", f.accept(t, trD.GetTrialId(), actorLab))
+	vD := variants(f.save(t, trD.GetTrialId(), &financev1.TqmSampleLabVariant{DevNo: "D1", Result: okResult}))
+
+	cases := []struct {
+		name         string
+		req, variant int64
+		want         string
+	}{
+		{"variant NOT_OK", a, vA[1], "400"},
+		{"OK variant of an ACCEPTED trial", dReq, vD[0], "400"},
+		{"result unset", b, vB[0], "400"},
+		{"variant of another request", b, vA[0], "400"},
+		{"COLOR cancelled", c, vC[0], "400"},
+		{"missing variant", a, 999999, "404"},
+	}
+	for _, tc := range cases {
+		resp := fromColor(actorB, tc.req, tc.variant)
+		assert.Equal(t, tc.want, code(resp.GetBase()), "%s: %s", tc.name, resp.GetBase().GetMessage())
+	}
+	assert.Equal(t, "403", code(fromColor(actorAppr, a, vA[0]).GetBase()))
+	assert.Equal(t, 2, f.scalar(t, `SELECT count(*) FROM tqm_sample_request WHERE source_variant_id IS NOT NULL`), "rejects create nothing")
 }

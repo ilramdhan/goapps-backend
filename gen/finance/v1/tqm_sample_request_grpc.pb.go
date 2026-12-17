@@ -29,6 +29,7 @@ const (
 	TqmSampleRequestService_ReviseTqmSampleRequest_FullMethodName      = "/finance.v1.TqmSampleRequestService/ReviseTqmSampleRequest"
 	TqmSampleRequestService_CancelTqmSampleRequest_FullMethodName      = "/finance.v1.TqmSampleRequestService/CancelTqmSampleRequest"
 	TqmSampleRequestService_DuplicateTqmSampleRequest_FullMethodName   = "/finance.v1.TqmSampleRequestService/DuplicateTqmSampleRequest"
+	TqmSampleRequestService_CreateTqmSampleFromColor_FullMethodName    = "/finance.v1.TqmSampleRequestService/CreateTqmSampleFromColor"
 	TqmSampleRequestService_ListTqmSampleRequestHistory_FullMethodName = "/finance.v1.TqmSampleRequestService/ListTqmSampleRequestHistory"
 )
 
@@ -60,6 +61,9 @@ type TqmSampleRequestServiceClient interface {
 	CancelTqmSampleRequest(ctx context.Context, in *CancelTqmSampleRequestRequest, opts ...grpc.CallOption) (*CancelTqmSampleRequestResponse, error)
 	// DuplicateTqmSampleRequest copies a request into a new DRAFT.
 	DuplicateTqmSampleRequest(ctx context.Context, in *DuplicateTqmSampleRequestRequest, opts ...grpc.CallOption) (*DuplicateTqmSampleRequestResponse, error)
+	// CreateTqmSampleFromColor creates a SAMPLE DRAFT from an OK COLOR lab variant.
+	// Permission: finance.tqmsample.request.create.
+	CreateTqmSampleFromColor(ctx context.Context, in *CreateTqmSampleFromColorRequest, opts ...grpc.CallOption) (*CreateTqmSampleFromColorResponse, error)
 	// ListTqmSampleRequestHistory lists the status history of a request.
 	ListTqmSampleRequestHistory(ctx context.Context, in *ListTqmSampleRequestHistoryRequest, opts ...grpc.CallOption) (*ListTqmSampleRequestHistoryResponse, error)
 }
@@ -172,6 +176,16 @@ func (c *tqmSampleRequestServiceClient) DuplicateTqmSampleRequest(ctx context.Co
 	return out, nil
 }
 
+func (c *tqmSampleRequestServiceClient) CreateTqmSampleFromColor(ctx context.Context, in *CreateTqmSampleFromColorRequest, opts ...grpc.CallOption) (*CreateTqmSampleFromColorResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateTqmSampleFromColorResponse)
+	err := c.cc.Invoke(ctx, TqmSampleRequestService_CreateTqmSampleFromColor_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *tqmSampleRequestServiceClient) ListTqmSampleRequestHistory(ctx context.Context, in *ListTqmSampleRequestHistoryRequest, opts ...grpc.CallOption) (*ListTqmSampleRequestHistoryResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListTqmSampleRequestHistoryResponse)
@@ -210,6 +224,9 @@ type TqmSampleRequestServiceServer interface {
 	CancelTqmSampleRequest(context.Context, *CancelTqmSampleRequestRequest) (*CancelTqmSampleRequestResponse, error)
 	// DuplicateTqmSampleRequest copies a request into a new DRAFT.
 	DuplicateTqmSampleRequest(context.Context, *DuplicateTqmSampleRequestRequest) (*DuplicateTqmSampleRequestResponse, error)
+	// CreateTqmSampleFromColor creates a SAMPLE DRAFT from an OK COLOR lab variant.
+	// Permission: finance.tqmsample.request.create.
+	CreateTqmSampleFromColor(context.Context, *CreateTqmSampleFromColorRequest) (*CreateTqmSampleFromColorResponse, error)
 	// ListTqmSampleRequestHistory lists the status history of a request.
 	ListTqmSampleRequestHistory(context.Context, *ListTqmSampleRequestHistoryRequest) (*ListTqmSampleRequestHistoryResponse, error)
 	mustEmbedUnimplementedTqmSampleRequestServiceServer()
@@ -251,6 +268,9 @@ func (UnimplementedTqmSampleRequestServiceServer) CancelTqmSampleRequest(context
 }
 func (UnimplementedTqmSampleRequestServiceServer) DuplicateTqmSampleRequest(context.Context, *DuplicateTqmSampleRequestRequest) (*DuplicateTqmSampleRequestResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DuplicateTqmSampleRequest not implemented")
+}
+func (UnimplementedTqmSampleRequestServiceServer) CreateTqmSampleFromColor(context.Context, *CreateTqmSampleFromColorRequest) (*CreateTqmSampleFromColorResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateTqmSampleFromColor not implemented")
 }
 func (UnimplementedTqmSampleRequestServiceServer) ListTqmSampleRequestHistory(context.Context, *ListTqmSampleRequestHistoryRequest) (*ListTqmSampleRequestHistoryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListTqmSampleRequestHistory not implemented")
@@ -457,6 +477,24 @@ func _TqmSampleRequestService_DuplicateTqmSampleRequest_Handler(srv interface{},
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TqmSampleRequestService_CreateTqmSampleFromColor_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateTqmSampleFromColorRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TqmSampleRequestServiceServer).CreateTqmSampleFromColor(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TqmSampleRequestService_CreateTqmSampleFromColor_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TqmSampleRequestServiceServer).CreateTqmSampleFromColor(ctx, req.(*CreateTqmSampleFromColorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TqmSampleRequestService_ListTqmSampleRequestHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListTqmSampleRequestHistoryRequest)
 	if err := dec(in); err != nil {
@@ -521,6 +559,10 @@ var TqmSampleRequestService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DuplicateTqmSampleRequest",
 			Handler:    _TqmSampleRequestService_DuplicateTqmSampleRequest_Handler,
+		},
+		{
+			MethodName: "CreateTqmSampleFromColor",
+			Handler:    _TqmSampleRequestService_CreateTqmSampleFromColor_Handler,
 		},
 		{
 			MethodName: "ListTqmSampleRequestHistory",

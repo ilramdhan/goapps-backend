@@ -805,6 +805,26 @@ func getRequiredPermission(fullMethod string) string {
 		"/finance.v1.TqmSampleRequestService/CancelTqmSampleRequest":            "finance.tqmsample.request.cancel",
 		"/finance.v1.TqmSampleRequestService/DuplicateTqmSampleRequest":         "finance.tqmsample.request.duplicate",
 		"/finance.v1.TqmSampleRequestService/ListTqmSampleRequestHistory":       "finance.tqmsample.request.view",
+		"/finance.v1.TqmSampleRequestService/CreateTqmSampleFromColor":          "finance.tqmsample.request.create",
+
+		// TQM sample phase 2 (Q026) — lab trial (create = send, confirm = accept,
+		// update = save results, submit = complete), shipment (send = despatch),
+		// attachment. Permissions seeded by iam seed_tqm_sample_phase2_permissions.
+		"/finance.v1.TqmSampleLabService/SendTqmSampleToLab":                       "finance.tqmsample.labtrial.create",
+		"/finance.v1.TqmSampleLabService/AcceptTqmSampleLabTrial":                  "finance.tqmsample.labtrial.confirm",
+		"/finance.v1.TqmSampleLabService/SaveTqmSampleLabResults":                  "finance.tqmsample.labtrial.update",
+		"/finance.v1.TqmSampleLabService/CompleteTqmSampleLabTrial":                "finance.tqmsample.labtrial.submit",
+		"/finance.v1.TqmSampleLabService/ListTqmSampleLabTrials":                   "finance.tqmsample.labtrial.view",
+		"/finance.v1.TqmSampleLabService/ListTqmSampleLabTrialsByRequest":          "finance.tqmsample.labtrial.view",
+		"/finance.v1.TqmSampleShipmentService/CreateTqmSampleShipment":             "finance.tqmsample.shipment.create",
+		"/finance.v1.TqmSampleShipmentService/UpdateTqmSampleShipment":             "finance.tqmsample.shipment.update",
+		"/finance.v1.TqmSampleShipmentService/DespatchTqmSampleShipment":           "finance.tqmsample.shipment.send",
+		"/finance.v1.TqmSampleShipmentService/GetTqmSampleShipmentByRequest":       "finance.tqmsample.shipment.view",
+		"/finance.v1.TqmSampleShipmentService/ListTqmSampleShipments":              "finance.tqmsample.shipment.view",
+		"/finance.v1.TqmSampleAttachmentService/UploadTqmSampleAttachment":         "finance.tqmsample.attachment.create",
+		"/finance.v1.TqmSampleAttachmentService/ListTqmSampleAttachments":          "finance.tqmsample.attachment.view",
+		"/finance.v1.TqmSampleAttachmentService/GetTqmSampleAttachmentDownloadURL": "finance.tqmsample.attachment.view",
+		"/finance.v1.TqmSampleAttachmentService/DeleteTqmSampleAttachment":         "finance.tqmsample.attachment.delete",
 
 		// SuperbaCostSpService (topic superba-mb-cost-sp) — permissions seeded by
 		// iam migration 000095.

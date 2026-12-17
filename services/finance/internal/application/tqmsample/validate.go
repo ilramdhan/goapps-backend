@@ -68,10 +68,15 @@ func (v *Validator) Customer(ctx context.Context, r *tqm.Request) error {
 
 // lookup checks a non-empty value is an active lookup of category c (Decision 3).
 func (v *Validator) lookup(ctx context.Context, field string, c master.Category, code string) (*master.Lookup, error) {
+	return activeLookup(ctx, v.lookups, field, c, code)
+}
+
+// activeLookup is lookup for any LookupReader (the shipment use cases share it).
+func activeLookup(ctx context.Context, lr LookupReader, field string, c master.Category, code string) (*master.Lookup, error) {
 	if code == "" {
 		return nil, nil //nolint:nilnil // empty field: nothing to check
 	}
-	l, err := v.lookups.GetActive(ctx, c, code)
+	l, err := lr.GetActive(ctx, c, code)
 	if errors.Is(err, master.ErrLookupNotFound) {
 		return nil, invalid("%s: %q is not an active %s value", field, code, c)
 	}

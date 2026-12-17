@@ -90,9 +90,14 @@ func (h *TransitionHandler) apply(ctx context.Context, tx tqm.TxRepository, req 
 	if cmd.ExpectedStatus != "" && from != cmd.ExpectedStatus {
 		return fmt.Errorf("%w: status is %s, expected %s", tqm.ErrInvalidTransition, from, cmd.ExpectedStatus)
 	}
-	to, err := tqm.Transition(cmd.Action, from, cmd.Actor, req.RequesterUserID)
+	to, err := tqm.Transition(cmd.Action, subject(req), cmd.Actor)
 	if err != nil {
 		return err
+	}
+	if cmd.Action == tqm.ActionCancel {
+		if err := cancelOpenTrial(ctx, tx, req.ID); err != nil {
+			return err
+		}
 	}
 	if cmd.Action == tqm.ActionSubmit {
 		// Masters may have changed since the draft was saved (inactive customer,
@@ -125,6 +130,24 @@ func (h *TransitionHandler) apply(ctx context.Context, tx tqm.TxRepository, req 
 	}
 	return tx.AddHistory(ctx, tqm.HistoryEntry{RequestID: req.ID, Action: cmd.Action, FromStatus: from, ToStatus: to,
 		Revision: rev, ActorUserID: cmd.Actor.UserID, ActorName: cmd.Actor.Name, Note: cmd.Note, Snapshot: snapshot})
+}
+
+// subject is the request as the state machine sees it (no lab trial scope).
+func subject(r *tqm.Request) tqm.Subject {
+	return tqm.Subject{Type: r.Type, Status: r.Status, OwnerUserID: r.RequesterUserID}
+}
+
+// cancelOpenTrial cancels the request's open lab trial, if any (Decision 6).
+// The request row is already locked, so the trial is locked second.
+func cancelOpenTrial(ctx context.Context, tx tqm.TxRepository, requestID int64) error {
+	t, err := tx.OpenTrial(ctx, requestID)
+	if err != nil || t == nil {
+		return err
+	}
+	if err := t.Cancel(); err != nil {
+		return err
+	}
+	return tx.SaveTrial(ctx, t)
 }
 
 // emitAudit writes a best-effort audit row; a failure is logged, never returned

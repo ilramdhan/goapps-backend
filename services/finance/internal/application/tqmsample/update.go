@@ -41,7 +41,7 @@ func (h *UpdateHandler) Handle(ctx context.Context, cmd UpdateCommand) (*tqm.Req
 		if req, err = tx.GetForUpdate(ctx, cmd.RequestID); err != nil {
 			return err
 		}
-		if _, err = tqm.Transition(tqm.ActionUpdate, req.Status, cmd.Actor, req.RequesterUserID); err != nil {
+		if _, err = tqm.Transition(tqm.ActionUpdate, subject(req), cmd.Actor); err != nil {
 			return err
 		}
 		if err = h.applyFields(ctx, req, cmd); err != nil {
