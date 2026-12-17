@@ -99,6 +99,7 @@ func planBatch(ctx context.Context, st store, rs resolver, batch []mbsourceautof
 		res, ok := resolved[t.ProductSysID]
 		r := planRow{ProductSysID: t.ProductSysID, ProductCode: info[t.ProductSysID].Code, Shade: t.Shade,
 			CurrentOrion: info[t.ProductSysID].OrionTxt, CurrentLive: t.CurrentLive}
+		t.CurrentText = r.CurrentOrion // the plan reads the text via RelinkProductInfo
 		if t.CurrentSpinID != nil {
 			r.CurrentSpin = t.CurrentSpinID.String()
 		}
