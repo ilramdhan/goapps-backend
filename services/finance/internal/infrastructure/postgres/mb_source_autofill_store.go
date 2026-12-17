@@ -38,7 +38,7 @@ func (s *MBSourceAutoFillStore) ListTargetsByShades(ctx context.Context, shades 
 	if len(shades) == 0 {
 		return nil, nil
 	}
-	q := `
+	const q = `
 SELECT m.cpm_product_sys_id, m.cpm_shade_code, c.cpp_value_mb_spin_id,
        COALESCE(c.cpp_value_text, ''), sp.mbs_fg_product_id,
        (sp.mbs_id IS NOT NULL AND sp.deleted_at IS NULL AND sp.mbs_is_active
@@ -166,7 +166,7 @@ func (s *MBSourceAutoFillStore) ListTargets(ctx context.Context, ids []int64) ([
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	q := `
+	const q = `
 SELECT m.cpm_product_sys_id, m.cpm_shade_code
 FROM cost_product_master m
 JOIN cost_product_type t ON t.cpt_type_id = m.cpm_product_type_id

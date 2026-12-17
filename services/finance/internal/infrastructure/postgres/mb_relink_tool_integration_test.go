@@ -76,7 +76,7 @@ func TestMBRelinkTool(t *testing.T) {
 	shades, err = st.AllRelinkShades(ctx)
 	require.NoError(t, err)
 	require.Contains(t, shades, "RL-2")
-	_ = pty
+	require.NotEqual(t, pty, tg[0].ProductSysID) // PTY without its own FG spin is not listed
 
 	ps := mbsourceautofill.ParamSet{TriggerID: spParam, Children: map[string]uuid.UUID{}}
 	changes, err := st.ApplyForceTaggedDetailed(ctx, ps, mbsourceautofill.Plan{ProductSysID: pid,
