@@ -98,6 +98,14 @@ func TestRelinkShades_Eligibility(t *testing.T) {
 	tg := func(id int64, p *uuid.UUID, live bool) mbsourceautofill.Target {
 		return mbsourceautofill.Target{ProductSysID: id, Shade: "a", CurrentSpinID: p, CurrentLive: live}
 	}
+	own, shadeFg := int64(1), int64(99)
+	fgOwn := mbsource.Resolution{SPCode: "FG", Source: mbsource.SourceMBSpinFg, SpinID: &other, FgProductID: &own}
+	fgOther := mbsource.Resolution{SPCode: "FG", Source: mbsource.SourceMBSpinFg, SpinID: &other, FgProductID: &shadeFg}
+	fgSameTxt := mbsource.Resolution{SPCode: "CANON", Source: mbsource.SourceMBSpinFg, SpinID: &cur, FgProductID: &own}
+	withText := func(tt mbsourceautofill.Target, txt string, fgp *int64) mbsourceautofill.Target {
+		tt.CurrentText, tt.CurrentFgProductID = txt, fgp
+		return tt
+	}
 	cases := []struct {
 		name   string
 		target mbsourceautofill.Target
@@ -109,10 +117,17 @@ func TestRelinkShades_Eligibility(t *testing.T) {
 		{"dead pointer -> superba", tg(1, &cur, false), map[int64]mbsource.Resolution{1: sup}, mbsourceautofill.RelinkOutcome{Considered: 1, Relinked: 1}},
 		{"dead pointer, NONE -> kept", tg(1, &cur, false), nil, mbsourceautofill.RelinkOutcome{Considered: 1, None: 1}},
 		{"live shade-only, FG now exists", tg(1, &cur, true), map[int64]mbsource.Resolution{1: fg}, mbsourceautofill.RelinkOutcome{Considered: 1, Relinked: 1}},
-		{"live, resolution is same FG", tg(1, &cur, true), map[int64]mbsource.Resolution{1: fgSame}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
+		{"live, resolution is same FG", withText(tg(1, &cur, true), "FG", nil), map[int64]mbsource.Resolution{1: fgSame}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
 		{"live manual pick, shade-only resolution", tg(1, &cur, true), map[int64]mbsource.Resolution{1: shade}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
 		{"live, superba resolution", tg(1, &cur, true), map[int64]mbsource.Resolution{1: sup}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
-		{"no pointer", tg(1, nil, false), map[int64]mbsource.Resolution{1: fg}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
+		{"no pointer, FG via route (PTY)", tg(1, nil, false), map[int64]mbsource.Resolution{1: fgOther}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
+		{"no pointer, FG without product", tg(1, nil, false), map[int64]mbsource.Resolution{1: fg}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
+		{"no pointer, shade-only", tg(1, nil, false), map[int64]mbsource.Resolution{1: shade}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
+		{"no pointer, own FG spin", tg(1, nil, false), map[int64]mbsource.Resolution{1: fgOwn}, mbsourceautofill.RelinkOutcome{Considered: 1, Relinked: 1}},
+		{"same spin, text differs", withText(tg(1, &cur, true), "uuid", &own), map[int64]mbsource.Resolution{1: fgSameTxt}, mbsourceautofill.RelinkOutcome{Considered: 1, Relinked: 1}},
+		{"same spin, text equal", withText(tg(1, &cur, true), "CANON", &own), map[int64]mbsource.Resolution{1: fgSameTxt}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
+		{"own-FG current never moved", withText(tg(1, &cur, true), "X", &own), map[int64]mbsource.Resolution{1: fgOther}, mbsourceautofill.RelinkOutcome{Considered: 1, NotNeeded: 1}},
+		{"current FG of another product still moves", withText(tg(1, &cur, true), "X", &shadeFg), map[int64]mbsource.Resolution{1: fgOwn}, mbsourceautofill.RelinkOutcome{Considered: 1, Relinked: 1}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
