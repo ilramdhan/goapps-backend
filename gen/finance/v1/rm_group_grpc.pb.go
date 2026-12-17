@@ -67,7 +67,7 @@ type RMGroupServiceClient interface {
 	// GetRMGroupItemRates returns per-item per-stage rates for every active
 	// detail of a group in a given period.
 	GetRMGroupItemRates(ctx context.Context, in *GetRMGroupItemRatesRequest, opts ...grpc.CallOption) (*GetRMGroupItemRatesResponse, error)
-	// ExportRMGroups exports all groups + their items to a 2-sheet Excel.
+	// ExportRMGroups exports all groups + their items to a single-sheet Finance-format Excel.
 	ExportRMGroups(ctx context.Context, in *ExportRMGroupsRequest, opts ...grpc.CallOption) (*ExportRMGroupsResponse, error)
 	// ImportRMGroups imports groups and/or items from a 2-sheet Excel. Users can
 	// include only the Groups sheet, only the Items sheet, or both.
@@ -283,7 +283,7 @@ type RMGroupServiceServer interface {
 	// GetRMGroupItemRates returns per-item per-stage rates for every active
 	// detail of a group in a given period.
 	GetRMGroupItemRates(context.Context, *GetRMGroupItemRatesRequest) (*GetRMGroupItemRatesResponse, error)
-	// ExportRMGroups exports all groups + their items to a 2-sheet Excel.
+	// ExportRMGroups exports all groups + their items to a single-sheet Finance-format Excel.
 	ExportRMGroups(context.Context, *ExportRMGroupsRequest) (*ExportRMGroupsResponse, error)
 	// ImportRMGroups imports groups and/or items from a 2-sheet Excel. Users can
 	// include only the Groups sheet, only the Items sheet, or both.

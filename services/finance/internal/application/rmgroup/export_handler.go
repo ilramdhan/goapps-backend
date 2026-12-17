@@ -12,23 +12,22 @@ package rmgroup
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 	"github.com/xuri/excelize/v2"
-
-	"github.com/mutugading/goapps-backend/services/finance/internal/domain/rmgroup"
 )
 
-// ExportQuery selects which groups to export. All three filters are optional;
-// when GroupHeadIDs is non-empty it overrides the others.
+// ExportQuery selects which groups to export. All filters are optional;
+// when GroupHeadIDs is non-empty it overrides IsActive/Search. Period is
+// YYYYMM; empty = latest calculated period. With no calculated period (or
+// none for the requested one) groups and items are still exported, value cells blank.
 type ExportQuery struct {
 	IsActive     *bool
 	Search       string
 	GroupHeadIDs []uuid.UUID
+	Period       string
 }
 
 // ExportResult is the export bytes + filename.
@@ -37,14 +36,14 @@ type ExportResult struct {
 	FileName    string
 }
 
-// ExportHandler produces a 2-sheet Excel (Groups + Items) for selected RM groups.
+// ExportHandler produces the Finance-format single-sheet Excel.
 type ExportHandler struct {
-	repo rmgroup.Repository
+	reader ExportReader
 }
 
 // NewExportHandler builds an ExportHandler.
-func NewExportHandler(repo rmgroup.Repository) *ExportHandler {
-	return &ExportHandler{repo: repo}
+func NewExportHandler(reader ExportReader) *ExportHandler {
+	return &ExportHandler{reader: reader}
 }
 
 // Sheet names + column orderings shared with import + template handlers.
@@ -70,9 +69,17 @@ var itemsHeaders = []string{
 	"is_active",
 }
 
-// Handle executes the export.
+// Handle executes the export: one bulk read, one flat sheet.
 func (h *ExportHandler) Handle(ctx context.Context, q ExportQuery) (result *ExportResult, err error) {
-	heads, err := h.fetchHeads(ctx, q)
+	period := q.Period
+	if period == "" {
+		if period, err = h.reader.LatestExportPeriod(ctx); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := h.reader.ListExportRows(ctx, ExportFilter{
+		Period: period, IsActive: q.IsActive, Search: q.Search, GroupHeadIDs: q.GroupHeadIDs,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -86,167 +93,18 @@ func (h *ExportHandler) Handle(ctx context.Context, q ExportQuery) (result *Expo
 			}
 		}
 	}()
-
-	if err := buildGroupsSheet(f, heads); err != nil {
+	if err := buildFinanceSheet(f, rows); err != nil {
 		return nil, err
 	}
-	if err := buildItemsSheet(ctx, f, h.repo, heads); err != nil {
-		return nil, err
-	}
-	if err := buildNotesSheet(f); err != nil {
-		log.Debug().Err(err).Msg("notes sheet (non-critical)")
-	}
-
-	if delErr := f.DeleteSheet("Sheet1"); delErr != nil {
-		log.Debug().Err(delErr).Msg("delete default sheet")
-	}
-	if idx, idxErr := f.GetSheetIndex(sheetGroups); idxErr == nil {
-		f.SetActiveSheet(idx)
-	}
-
 	buf, err := f.WriteToBuffer()
 	if err != nil {
 		return nil, fmt.Errorf("write buffer: %w", err)
 	}
-	return &ExportResult{FileContent: buf.Bytes(), FileName: "rm_groups_export.xlsx"}, nil
-}
-
-// fetchHeads honors the three modes: Selected (by ID list, ignores other
-// filters), Filtered (active + search), or All.
-func (h *ExportHandler) fetchHeads(ctx context.Context, q ExportQuery) ([]*rmgroup.Head, error) {
-	if len(q.GroupHeadIDs) > 0 {
-		return h.fetchHeadsByIDs(ctx, q.GroupHeadIDs)
+	name := "rm_groups.xlsx"
+	if period != "" {
+		name = "rm_groups_" + period + ".xlsx"
 	}
-	heads, err := h.repo.ListAllHeads(ctx, q.IsActive)
-	if err != nil {
-		return nil, fmt.Errorf("list heads: %w", err)
-	}
-	if q.Search == "" {
-		return heads, nil
-	}
-	return filterHeadsBySearch(heads, q.Search), nil
-}
-
-func (h *ExportHandler) fetchHeadsByIDs(ctx context.Context, ids []uuid.UUID) ([]*rmgroup.Head, error) {
-	out := make([]*rmgroup.Head, 0, len(ids))
-	for _, id := range ids {
-		head, err := h.repo.GetHeadByID(ctx, id)
-		if err != nil {
-			if errors.Is(err, rmgroup.ErrNotFound) {
-				continue
-			}
-			return nil, fmt.Errorf("get head %s: %w", id, err)
-		}
-		out = append(out, head)
-	}
-	return out, nil
-}
-
-func filterHeadsBySearch(heads []*rmgroup.Head, search string) []*rmgroup.Head {
-	needle := strings.ToLower(strings.TrimSpace(search))
-	if needle == "" {
-		return heads
-	}
-	out := make([]*rmgroup.Head, 0, len(heads))
-	for _, h := range heads {
-		hay := strings.ToLower(h.Code().String() + " " + h.Name() + " " + h.Description())
-		if strings.Contains(hay, needle) {
-			out = append(out, h)
-		}
-	}
-	return out
-}
-
-// buildGroupsSheet writes the Groups sheet with V2 columns.
-func buildGroupsSheet(f *excelize.File, heads []*rmgroup.Head) error {
-	if _, err := f.NewSheet(sheetGroups); err != nil {
-		return fmt.Errorf("new sheet %s: %w", sheetGroups, err)
-	}
-	if err := writeHeaderRow(f, sheetGroups, groupsHeaders); err != nil {
-		return err
-	}
-	var errs []error
-	for i, head := range heads {
-		row := i + 2
-		mi := head.MarketingInputs()
-		vals := []any{
-			head.Code().String(),
-			head.Name(),
-			head.Description(),
-			head.Colorant(),
-			head.CIName(),
-			pctFromDecimal(head.CostPercentage()),
-			head.CostPerKg(),
-			optFloatToCell(mi.FreightRate),
-			optFloatToPctCell(mi.AntiDumpingPct),
-			optFloatToCell(mi.DefaultValue),
-			mi.ValuationFlag.String(),
-			mi.MarketingFlag.String(),
-			head.IsActive(),
-		}
-		if err := writeRow(f, sheetGroups, row, vals); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	if len(errs) > 0 {
-		log.Warn().Err(errors.Join(errs...)).Msg("groups sheet partial errors")
-	}
-	return nil
-}
-
-// buildItemsSheet writes the Items sheet with V2 columns. Detail valuation
-// pct fields are converted from decimal to whole-percent for round-trip with
-// the per-item edit dialog.
-func buildItemsSheet(
-	ctx context.Context,
-	f *excelize.File,
-	repo rmgroup.Repository,
-	heads []*rmgroup.Head,
-) error {
-	if _, err := f.NewSheet(sheetItems); err != nil {
-		return fmt.Errorf("new sheet %s: %w", sheetItems, err)
-	}
-	if err := writeHeaderRow(f, sheetItems, itemsHeaders); err != nil {
-		return err
-	}
-	rowIdx := 2
-	var errs []error
-	for _, head := range heads {
-		details, err := repo.ListDetailsByHeadID(ctx, head.ID())
-		if err != nil {
-			return fmt.Errorf("list details for %s: %w", head.Code().String(), err)
-		}
-		for _, d := range details {
-			if d.IsDeleted() {
-				continue
-			}
-			vi := d.ValuationInputs()
-			vals := []any{
-				head.Code().String(),
-				d.ItemCode().String(),
-				d.ItemName(),
-				d.ItemTypeCode(),
-				d.GradeCode(),
-				d.ItemGrade(),
-				d.UOMCode(),
-				d.SortOrder(),
-				optFloatToCell(vi.FreightRate),
-				optFloatToPctCell(vi.AntiDumpingPct),
-				optFloatToPctCell(vi.DutyPct),
-				optFloatToCell(vi.TransportRate),
-				optFloatToCell(vi.DefaultValue),
-				d.IsActive(),
-			}
-			if werr := writeRow(f, sheetItems, rowIdx, vals); werr != nil {
-				errs = append(errs, werr)
-			}
-			rowIdx++
-		}
-	}
-	if len(errs) > 0 {
-		log.Warn().Err(errors.Join(errs...)).Msg("items sheet partial errors")
-	}
-	return nil
+	return &ExportResult{FileContent: buf.Bytes(), FileName: name}, nil
 }
 
 // buildNotesSheet emits a small reference page documenting the conventions
@@ -278,28 +136,6 @@ func buildNotesSheet(f *excelize.File) error {
 		}
 	}
 	return nil
-}
-
-// pctFromDecimal converts a decimal-stored percent (0.04) to whole percent (4).
-func pctFromDecimal(v float64) float64 {
-	return v * 100.0
-}
-
-// optFloatToCell renders a *float64 as either the value or empty string.
-func optFloatToCell(v *float64) any {
-	if v == nil {
-		return ""
-	}
-	return *v
-}
-
-// optFloatToPctCell renders a decimal-stored percent *float64 as whole percent
-// (4 instead of 0.04). Empty when nil.
-func optFloatToPctCell(v *float64) any {
-	if v == nil {
-		return ""
-	}
-	return *v * 100.0
 }
 
 func writeHeaderRow(f *excelize.File, sheet string, headers []string) error {

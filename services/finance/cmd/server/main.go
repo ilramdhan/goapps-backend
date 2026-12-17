@@ -384,7 +384,7 @@ func run() error { //nolint:gocognit,gocyclo // linear service wiring / DI setup
 		rmCostRepo.ListDistinctPeriods,
 		syncDataRepo.GetDistinctPeriods,
 	)
-	rmGroupHandler, err := grpcdelivery.NewRMGroupHandler(rmGroupRepo, syncDataRepo, syncDataRepo, syncDataRepo, rmCostRepo, syncDataRepo, recalcChain)
+	rmGroupHandler, err := grpcdelivery.NewRMGroupHandler(rmGroupRepo, syncDataRepo, syncDataRepo, syncDataRepo, rmCostRepo, syncDataRepo, rmGroupRepo, recalcChain)
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS idx_rm_cost_detail_group_detail_period;

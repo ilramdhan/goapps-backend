@@ -223,6 +223,7 @@ func NewRMGroupHandler(
 	itemLookup ItemMetadataLookup,
 	costChecker appgroup.CostChecker,
 	importLookup appgroup.ImportItemLookup,
+	exportReader appgroup.ExportReader,
 	recalc *RecalcChain,
 ) (*RMGroupHandler, error) {
 	v, err := NewValidationHelper()
@@ -241,7 +242,7 @@ func NewRMGroupHandler(
 		ungroupedHandler:   appgroup.NewUngroupedHandler(ungroupedReader),
 		ungroupedExport:    appgroup.NewUngroupedExportHandler(ungroupedReader),
 		itemRatesHandler:   appgroup.NewGroupItemRatesHandler(itemRatesReader),
-		exportHandler:      appgroup.NewExportHandler(repo),
+		exportHandler:      appgroup.NewExportHandler(exportReader),
 		importHandler:      appgroup.NewImportHandler(repo, importLookup),
 		importItemsHandler: appgroup.NewImportGroupItemsHandler(appgroup.NewAddItemsHandler(repo), importLookup),
 		templateHandler:    appgroup.NewTemplateHandler(),
@@ -1039,14 +1040,14 @@ func removeModeFromProto(m financev1.RemoveItemsMode) appgroup.RemoveMode {
 	}
 }
 
-// ExportRMGroups generates a 2-sheet Excel (Groups + Items) of all RM groups.
+// ExportRMGroups generates the single-sheet Finance-format Excel for a period.
 func (h *RMGroupHandler) ExportRMGroups(ctx context.Context, req *financev1.ExportRMGroupsRequest) (*financev1.ExportRMGroupsResponse, error) {
 	if baseResp := h.validationHelper.ValidateRequest(req); baseResp != nil {
 		RecordRMGroupOperation(opExport, false)
 		return &financev1.ExportRMGroupsResponse{Base: baseResp}, nil
 	}
 
-	query := appgroup.ExportQuery{Search: req.Search}
+	query := appgroup.ExportQuery{Search: req.Search, Period: req.Period}
 	switch req.ActiveFilter {
 	case financev1.ActiveFilter_ACTIVE_FILTER_ACTIVE:
 		v := true

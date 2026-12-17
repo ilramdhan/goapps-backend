@@ -132,7 +132,7 @@
     },
     "/api/v1/finance/rm-groups/export": {
       "get": {
-        "summary": "ExportRMGroups exports all groups + their items to a 2-sheet Excel.",
+        "summary": "ExportRMGroups exports all groups + their items to a single-sheet Finance-format Excel.",
         "operationId": "RMGroupService_ExportRMGroups",
         "responses": {
           "200": {
@@ -176,6 +176,13 @@
           {
             "name": "search",
             "description": "Optional code/name search string. Empty = no search filter.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "period",
+            "description": "Costing period YYYYMM; empty = latest calculated period.",
             "in": "query",
             "required": false,
             "type": "string"
@@ -1244,7 +1251,7 @@
           "description": "Suggested filename."
         }
       },
-      "description": "ExportRMGroupsResponse returns a multi-sheet Excel (Groups + Items)."
+      "description": "ExportRMGroupsResponse returns a single-sheet Finance-format Excel."
     },
     "v1ExportUngroupedItemsResponse": {
       "type": "object",

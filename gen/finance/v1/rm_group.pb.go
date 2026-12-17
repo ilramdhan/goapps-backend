@@ -3566,7 +3566,9 @@ type ExportRMGroupsRequest struct {
 	// are exported (overrides `active_filter` and `search`).
 	GroupHeadIds []string `protobuf:"bytes,2,rep,name=group_head_ids,json=groupHeadIds,proto3" json:"group_head_ids,omitempty"`
 	// Optional code/name search string. Empty = no search filter.
-	Search        string `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
+	Search string `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
+	// Costing period YYYYMM; empty = latest calculated period.
+	Period        string `protobuf:"bytes,4,opt,name=period,proto3" json:"period,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3622,7 +3624,14 @@ func (x *ExportRMGroupsRequest) GetSearch() string {
 	return ""
 }
 
-// ExportRMGroupsResponse returns a multi-sheet Excel (Groups + Items).
+func (x *ExportRMGroupsRequest) GetPeriod() string {
+	if x != nil {
+		return x.Period
+	}
+	return ""
+}
+
+// ExportRMGroupsResponse returns a single-sheet Finance-format Excel.
 type ExportRMGroupsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Standard response envelope.
@@ -4347,12 +4356,13 @@ const file_finance_v1_rm_group_proto_rawDesc = "" +
 	"\x06period\x18\x02 \x01(\tB\x11\xbaH\x0er\f2\a^\\d{6}$\x98\x01\x06R\x06period\"|\n" +
 	"\x1bGetRMGroupItemRatesResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x120\n" +
-	"\x04data\x18\x02 \x03(\v2\x1c.finance.v1.RMGroupItemRatesR\x04data\"\xac\x01\n" +
+	"\x04data\x18\x02 \x03(\v2\x1c.finance.v1.RMGroupItemRatesR\x04data\"\xda\x01\n" +
 	"\x15ExportRMGroupsRequest\x12=\n" +
 	"\ractive_filter\x18\x01 \x01(\x0e2\x18.finance.v1.ActiveFilterR\factiveFilter\x123\n" +
 	"\x0egroup_head_ids\x18\x02 \x03(\tB\r\xbaH\n" +
 	"\x92\x01\a\"\x05r\x03\xb0\x01\x01R\fgroupHeadIds\x12\x1f\n" +
-	"\x06search\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18dR\x06search\"\x85\x01\n" +
+	"\x06search\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18dR\x06search\x12,\n" +
+	"\x06period\x18\x04 \x01(\tB\x14\xbaH\x11r\x0f2\r^$|^[0-9]{6}$R\x06period\"\x85\x01\n" +
 	"\x16ExportRMGroupsResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x12!\n" +
 	"\ffile_content\x18\x02 \x01(\fR\vfileContent\x12\x1b\n" +
