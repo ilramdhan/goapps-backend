@@ -20,31 +20,39 @@ type MBSourceAutoFillStore struct{ db *DB }
 // NewMBSourceAutoFillStore creates the store.
 func NewMBSourceAutoFillStore(db *DB) *MBSourceAutoFillStore { return &MBSourceAutoFillStore{db: db} }
 
+// ownLiveFGSpin: the product owns a live FG spin of its own shade (pointer-less eligibility).
+const ownLiveFGSpin = `EXISTS (SELECT 1 FROM mst_mb_spin o WHERE o.mbs_fg_product_id = m.cpm_product_sys_id
+  AND o.deleted_at IS NULL AND o.mbs_is_active AND o.mbs_superseded_by_spin_id IS NULL
+  AND UPPER(TRIM(o.mbs_shade_code)) = UPPER(TRIM(m.cpm_shade_code)))`
+
 var (
 	_ mbsourceautofill.Store            = (*MBSourceAutoFillStore)(nil)
 	_ mbsourceautofill.ShadeRelinkStore = (*MBSourceAutoFillStore)(nil)
 )
 
 // ListTargetsByShades returns unlocked, non-MB products whose UPPER(TRIM(shade)) is in
-// shades (already normalized) and whose MB_SP_CODE row has a spin pointer, with the pointed
-// spin's liveness (deleted_at NULL, active, not superseded; a missing spin = not live).
+// shades (already normalized) that either have an MB_SP_CODE spin pointer or (pointer-less)
+// own a live FG spin of their shade, with the pointed spin's liveness (deleted_at NULL,
+// active, not superseded; a missing spin = not live), text and FG product.
 func (s *MBSourceAutoFillStore) ListTargetsByShades(ctx context.Context, shades []string) ([]mbsourceautofill.Target, error) {
 	if len(shades) == 0 {
 		return nil, nil
 	}
-	const q = `
+	q := `
 SELECT m.cpm_product_sys_id, m.cpm_shade_code, c.cpp_value_mb_spin_id,
+       COALESCE(c.cpp_value_text, ''), sp.mbs_fg_product_id,
        (sp.mbs_id IS NOT NULL AND sp.deleted_at IS NULL AND sp.mbs_is_active
         AND sp.mbs_superseded_by_spin_id IS NULL)
 FROM cost_product_master m
 JOIN cost_product_type t ON t.cpt_type_id = m.cpm_product_type_id
-JOIN cost_product_parameter c ON c.cpp_product_sys_id = m.cpm_product_sys_id
-JOIN mst_parameter p ON p.id = c.cpp_param_id AND p.param_code = $2 AND p.deleted_at IS NULL
+LEFT JOIN (SELECT cc.* FROM cost_product_parameter cc
+            JOIN mst_parameter p ON p.id = cc.cpp_param_id AND p.param_code = $2 AND p.deleted_at IS NULL) c
+       ON c.cpp_product_sys_id = m.cpm_product_sys_id
 LEFT JOIN mst_mb_spin sp ON sp.mbs_id = c.cpp_value_mb_spin_id
 WHERE UPPER(TRIM(m.cpm_shade_code)) = ANY($1)
   AND NOT m.cpm_is_locked
   AND t.cpt_type_code <> 'MB'
-  AND c.cpp_value_mb_spin_id IS NOT NULL
+  AND (c.cpp_value_mb_spin_id IS NOT NULL OR ` + ownLiveFGSpin + `)
 ORDER BY m.cpm_product_sys_id`
 	rows, err := s.db.QueryContext(ctx, q, pq.Array(shades), mbsource.ParamSPCode)
 	if err != nil {
@@ -55,12 +63,18 @@ ORDER BY m.cpm_product_sys_id`
 	for rows.Next() {
 		var (
 			t    mbsourceautofill.Target
-			spin uuid.UUID
+			spin sql.Null[uuid.UUID]
+			fgp  sql.NullInt64
 		)
-		if err := rows.Scan(&t.ProductSysID, &t.Shade, &spin, &t.CurrentLive); err != nil {
+		if err := rows.Scan(&t.ProductSysID, &t.Shade, &spin, &t.CurrentText, &fgp, &t.CurrentLive); err != nil {
 			return nil, fmt.Errorf("scan relink target: %w", err)
 		}
-		t.CurrentSpinID = &spin
+		if spin.Valid {
+			t.CurrentSpinID = &spin.V
+		}
+		if fgp.Valid {
+			t.CurrentFgProductID = &fgp.Int64
+		}
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -152,7 +166,7 @@ func (s *MBSourceAutoFillStore) ListTargets(ctx context.Context, ids []int64) ([
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	const q = `
+	q := `
 SELECT m.cpm_product_sys_id, m.cpm_shade_code
 FROM cost_product_master m
 JOIN cost_product_type t ON t.cpt_type_id = m.cpm_product_type_id

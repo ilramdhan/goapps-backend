@@ -15,15 +15,16 @@ import (
 // Helpers for cmd/mb-relink-shades (bulk relink tool). Kept next to the store, no new port.
 
 // AllRelinkShades returns the distinct normalized shades of unlocked non-MB products that
-// have an MB_SP_CODE spin pointer (same eligibility as ListTargetsByShades).
+// have an MB_SP_CODE spin pointer or own a live FG spin (same eligibility as ListTargetsByShades).
 func (s *MBSourceAutoFillStore) AllRelinkShades(ctx context.Context) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT DISTINCT UPPER(TRIM(m.cpm_shade_code))
 FROM cost_product_master m
 JOIN cost_product_type t ON t.cpt_type_id = m.cpm_product_type_id
-JOIN cost_product_parameter c ON c.cpp_product_sys_id = m.cpm_product_sys_id
-JOIN mst_parameter p ON p.id = c.cpp_param_id AND p.param_code = $1 AND p.deleted_at IS NULL
-WHERE NOT m.cpm_is_locked AND t.cpt_type_code <> 'MB' AND c.cpp_value_mb_spin_id IS NOT NULL
+LEFT JOIN (SELECT cc.* FROM cost_product_parameter cc
+            JOIN mst_parameter p ON p.id = cc.cpp_param_id AND p.param_code = $1 AND p.deleted_at IS NULL) c
+       ON c.cpp_product_sys_id = m.cpm_product_sys_id
+WHERE NOT m.cpm_is_locked AND t.cpt_type_code <> 'MB' AND (c.cpp_value_mb_spin_id IS NOT NULL OR `+ownLiveFGSpin+`)
   AND m.cpm_shade_code IS NOT NULL AND TRIM(m.cpm_shade_code) <> ''
 ORDER BY 1`, mbsource.ParamSPCode)
 	if err != nil {

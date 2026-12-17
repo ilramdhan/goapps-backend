@@ -57,6 +57,27 @@ func TestMBRelinkTool(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "OLD-ORION", info[pid].OrionTxt)
 
+	// pointer-less eligibility: owns a live FG spin of its shade -> listed (nil pointer, text "");
+	// same shade, no FG spin (PTY-like) -> not listed.
+	var own, pty int64
+	for code, dst := range map[string]*int64{"ITEST-OWN": &own, "ITEST-PTY": &pty} {
+		require.NoError(t, raw.QueryRowContext(ctx, `
+			INSERT INTO cost_product_master (cpm_product_code, cpm_product_type_id, cpm_product_name, cpm_shade_code, cpm_is_active, cpm_created_by, cpm_updated_by)
+			VALUES ($1, $2, 'p', 'RL-2', TRUE, 'itest', 'itest') RETURNING cpm_product_sys_id`, code, fgType).Scan(dst))
+	}
+	exec(`INSERT INTO mst_mb_spin (mbs_id, mbs_mbh_id, mbs_mgt_name, mbs_mb_costing, mbs_is_active, mbs_shade_code, mbs_fg_product_id, created_at, created_by)
+		VALUES ($1, $2, 'S2', 'S2', TRUE, 'RL-2', $3, NOW(), 'itest')`, uuid.New(), head, own)
+	tg, err := st.ListTargetsByShades(ctx, []string{"RL-2"})
+	require.NoError(t, err)
+	require.Len(t, tg, 1)
+	require.Equal(t, own, tg[0].ProductSysID)
+	require.Nil(t, tg[0].CurrentSpinID)
+	require.Equal(t, "", tg[0].CurrentText)
+	shades, err = st.AllRelinkShades(ctx)
+	require.NoError(t, err)
+	require.Contains(t, shades, "RL-2")
+	_ = pty
+
 	ps := mbsourceautofill.ParamSet{TriggerID: spParam, Children: map[string]uuid.UUID{}}
 	changes, err := st.ApplyForceTaggedDetailed(ctx, ps, mbsourceautofill.Plan{ProductSysID: pid,
 		Resolution: mbsource.Resolution{SPCode: "NEW-ORION", Source: mbsource.SourceMBSpin, SpinID: &newSpin}},
