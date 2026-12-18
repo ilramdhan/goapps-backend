@@ -25,7 +25,7 @@ var File_ppc_v1_ppc_service_proto protoreflect.FileDescriptor
 
 const file_ppc_v1_ppc_service_proto_rawDesc = "" +
 	"\n" +
-	"\x18ppc/v1/ppc_service.proto\x12\x06ppc.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17ppc/v1/changeover.proto\x1a\x15ppc/v1/customer.proto\x1a\x1eppc/v1/daily_performance.proto\x1a\x16ppc/v1/dashboard.proto\x1a\x13ppc/v1/demand.proto\x1a\x13ppc/v1/master.proto\x1a\x14ppc/v1/packing.proto\x1a\x16ppc/v1/plan_item.proto\x1a\x17ppc/v1/work_order.proto2\x92\x90\x01\n" +
+	"\x18ppc/v1/ppc_service.proto\x12\x06ppc.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17ppc/v1/changeover.proto\x1a\x15ppc/v1/customer.proto\x1a\x1eppc/v1/daily_performance.proto\x1a\x16ppc/v1/dashboard.proto\x1a\x13ppc/v1/demand.proto\x1a\x13ppc/v1/master.proto\x1a\x16ppc/v1/mlr_match.proto\x1a\x14ppc/v1/packing.proto\x1a\x16ppc/v1/plan_item.proto\x1a\x1appc/v1/plan_progress.proto\x1a\x17ppc/v1/work_order.proto2\xa6\x96\x01\n" +
 	"\n" +
 	"PPCService\x12\x82\x01\n" +
 	"\x12CreateMachineGroup\x12!.ppc.v1.CreateMachineGroupRequest\x1a\".ppc.v1.CreateMachineGroupResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1/ppc/machine-groups\x12\x81\x01\n" +
@@ -160,7 +160,13 @@ const file_ppc_v1_ppc_service_proto_rawDesc = "" +
 	"\vGetPpcShift\x12\x1a.ppc.v1.GetPpcShiftRequest\x1a\x1b.ppc.v1.GetPpcShiftResponse\"%\x82\xd3\xe4\x93\x02\x1f\x12\x1d/api/v1/ppc/shifts/{shift_id}\x12y\n" +
 	"\x0eUpdatePpcShift\x12\x1d.ppc.v1.UpdatePpcShiftRequest\x1a\x1e.ppc.v1.UpdatePpcShiftResponse\"(\x82\xd3\xe4\x93\x02\":\x01*\x1a\x1d/api/v1/ppc/shifts/{shift_id}\x12v\n" +
 	"\x0eDeletePpcShift\x12\x1d.ppc.v1.DeletePpcShiftRequest\x1a\x1e.ppc.v1.DeletePpcShiftResponse\"%\x82\xd3\xe4\x93\x02\x1f*\x1d/api/v1/ppc/shifts/{shift_id}\x12h\n" +
-	"\rListPpcShifts\x12\x1c.ppc.v1.ListPpcShiftsRequest\x1a\x1d.ppc.v1.ListPpcShiftsResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/api/v1/ppc/shiftsB\x8d\x01\n" +
+	"\rListPpcShifts\x12\x1c.ppc.v1.ListPpcShiftsRequest\x1a\x1d.ppc.v1.ListPpcShiftsResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/api/v1/ppc/shifts\x12p\n" +
+	"\x0eListMlrEntries\x12\x1d.ppc.v1.ListMlrEntriesRequest\x1a\x1e.ppc.v1.ListMlrEntriesResponse\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/api/v1/ppc/mlr-entries\x12w\n" +
+	"\vPinMlrEntry\x12\x1a.ppc.v1.PinMlrEntryRequest\x1a\x1b.ppc.v1.PinMlrEntryResponse\"/\x82\xd3\xe4\x93\x02):\x01*\"$/api/v1/ppc/mlr-entries/{sys_id}/pin\x12|\n" +
+	"\rUnpinMlrEntry\x12\x1c.ppc.v1.UnpinMlrEntryRequest\x1a\x1d.ppc.v1.UnpinMlrEntryResponse\".\x82\xd3\xe4\x93\x02(\"&/api/v1/ppc/mlr-entries/{sys_id}/unpin\x12\x8c\x01\n" +
+	"\x13GetPlanItemProgress\x12\".ppc.v1.GetPlanItemProgressRequest\x1a#.ppc.v1.GetPlanItemProgressResponse\",\x82\xd3\xe4\x93\x02&\x12$/api/v1/ppc/plan-progress/plan-items\x12\x83\x01\n" +
+	"\x11GetDemandProgress\x12 .ppc.v1.GetDemandProgressRequest\x1a!.ppc.v1.GetDemandProgressResponse\")\x82\xd3\xe4\x93\x02#\x12!/api/v1/ppc/plan-progress/demands\x12\x93\x01\n" +
+	"\x15GetUnallocatedActuals\x12$.ppc.v1.GetUnallocatedActualsRequest\x1a%.ppc.v1.GetUnallocatedActualsResponse\"-\x82\xd3\xe4\x93\x02'\x12%/api/v1/ppc/plan-progress/unallocatedB\x8d\x01\n" +
 	"\n" +
 	"com.ppc.v1B\x0fPpcServiceProtoP\x01Z5github.com/mutugading/goapps-backend/gen/ppc/v1;ppcv1\xa2\x02\x03PXX\xaa\x02\x06Ppc.V1\xca\x02\x06Ppc\\V1\xe2\x02\x12Ppc\\V1\\GPBMetadata\xea\x02\aPpc::V1b\x06proto3"
 
@@ -297,138 +303,150 @@ var file_ppc_v1_ppc_service_proto_goTypes = []any{
 	(*UpdatePpcShiftRequest)(nil),                       // 129: ppc.v1.UpdatePpcShiftRequest
 	(*DeletePpcShiftRequest)(nil),                       // 130: ppc.v1.DeletePpcShiftRequest
 	(*ListPpcShiftsRequest)(nil),                        // 131: ppc.v1.ListPpcShiftsRequest
-	(*CreateMachineGroupResponse)(nil),                  // 132: ppc.v1.CreateMachineGroupResponse
-	(*GetMachineGroupResponse)(nil),                     // 133: ppc.v1.GetMachineGroupResponse
-	(*UpdateMachineGroupResponse)(nil),                  // 134: ppc.v1.UpdateMachineGroupResponse
-	(*DeleteMachineGroupResponse)(nil),                  // 135: ppc.v1.DeleteMachineGroupResponse
-	(*ListMachineGroupsResponse)(nil),                   // 136: ppc.v1.ListMachineGroupsResponse
-	(*CreateMachineResponse)(nil),                       // 137: ppc.v1.CreateMachineResponse
-	(*GetMachineResponse)(nil),                          // 138: ppc.v1.GetMachineResponse
-	(*UpdateMachineResponse)(nil),                       // 139: ppc.v1.UpdateMachineResponse
-	(*ListMachinesResponse)(nil),                        // 140: ppc.v1.ListMachinesResponse
-	(*SyncMachinesResponse)(nil),                        // 141: ppc.v1.SyncMachinesResponse
-	(*CreateCustomerResponse)(nil),                      // 142: ppc.v1.CreateCustomerResponse
-	(*GetCustomerResponse)(nil),                         // 143: ppc.v1.GetCustomerResponse
-	(*UpdateCustomerResponse)(nil),                      // 144: ppc.v1.UpdateCustomerResponse
-	(*ListCustomersResponse)(nil),                       // 145: ppc.v1.ListCustomersResponse
-	(*SyncCustomersResponse)(nil),                       // 146: ppc.v1.SyncCustomersResponse
-	(*ExportCustomersResponse)(nil),                     // 147: ppc.v1.ExportCustomersResponse
-	(*ImportCustomersResponse)(nil),                     // 148: ppc.v1.ImportCustomersResponse
-	(*DownloadCustomerTemplateResponse)(nil),            // 149: ppc.v1.DownloadCustomerTemplateResponse
-	(*CreateLotMasterResponse)(nil),                     // 150: ppc.v1.CreateLotMasterResponse
-	(*GetLotMasterResponse)(nil),                        // 151: ppc.v1.GetLotMasterResponse
-	(*UpdateLotMasterResponse)(nil),                     // 152: ppc.v1.UpdateLotMasterResponse
-	(*DeleteLotMasterResponse)(nil),                     // 153: ppc.v1.DeleteLotMasterResponse
-	(*ListLotMastersResponse)(nil),                      // 154: ppc.v1.ListLotMastersResponse
-	(*SyncLotsResponse)(nil),                            // 155: ppc.v1.SyncLotsResponse
-	(*CreateProductPPCConfigResponse)(nil),              // 156: ppc.v1.CreateProductPPCConfigResponse
-	(*GetProductPPCConfigResponse)(nil),                 // 157: ppc.v1.GetProductPPCConfigResponse
-	(*UpdateProductPPCConfigResponse)(nil),              // 158: ppc.v1.UpdateProductPPCConfigResponse
-	(*DeleteProductPPCConfigResponse)(nil),              // 159: ppc.v1.DeleteProductPPCConfigResponse
-	(*ListProductPPCConfigsResponse)(nil),               // 160: ppc.v1.ListProductPPCConfigsResponse
-	(*CreateProductMachineCapacityResponse)(nil),        // 161: ppc.v1.CreateProductMachineCapacityResponse
-	(*GetProductMachineCapacityResponse)(nil),           // 162: ppc.v1.GetProductMachineCapacityResponse
-	(*UpdateProductMachineCapacityResponse)(nil),        // 163: ppc.v1.UpdateProductMachineCapacityResponse
-	(*DeleteProductMachineCapacityResponse)(nil),        // 164: ppc.v1.DeleteProductMachineCapacityResponse
-	(*ListProductMachineCapacitiesResponse)(nil),        // 165: ppc.v1.ListProductMachineCapacitiesResponse
-	(*CreateProductMachineParameterResponse)(nil),       // 166: ppc.v1.CreateProductMachineParameterResponse
-	(*GetProductMachineParameterResponse)(nil),          // 167: ppc.v1.GetProductMachineParameterResponse
-	(*UpdateProductMachineParameterResponse)(nil),       // 168: ppc.v1.UpdateProductMachineParameterResponse
-	(*DeleteProductMachineParameterResponse)(nil),       // 169: ppc.v1.DeleteProductMachineParameterResponse
-	(*ListProductMachineParametersResponse)(nil),        // 170: ppc.v1.ListProductMachineParametersResponse
-	(*CreateOverrunThresholdConfigResponse)(nil),        // 171: ppc.v1.CreateOverrunThresholdConfigResponse
-	(*GetOverrunThresholdConfigResponse)(nil),           // 172: ppc.v1.GetOverrunThresholdConfigResponse
-	(*UpdateOverrunThresholdConfigResponse)(nil),        // 173: ppc.v1.UpdateOverrunThresholdConfigResponse
-	(*DeleteOverrunThresholdConfigResponse)(nil),        // 174: ppc.v1.DeleteOverrunThresholdConfigResponse
-	(*ListOverrunThresholdConfigsResponse)(nil),         // 175: ppc.v1.ListOverrunThresholdConfigsResponse
-	(*CreateDowntimeReasonMasterResponse)(nil),          // 176: ppc.v1.CreateDowntimeReasonMasterResponse
-	(*GetDowntimeReasonMasterResponse)(nil),             // 177: ppc.v1.GetDowntimeReasonMasterResponse
-	(*UpdateDowntimeReasonMasterResponse)(nil),          // 178: ppc.v1.UpdateDowntimeReasonMasterResponse
-	(*DeleteDowntimeReasonMasterResponse)(nil),          // 179: ppc.v1.DeleteDowntimeReasonMasterResponse
-	(*ListDowntimeReasonMastersResponse)(nil),           // 180: ppc.v1.ListDowntimeReasonMastersResponse
-	(*CreateWasteCategoryMasterResponse)(nil),           // 181: ppc.v1.CreateWasteCategoryMasterResponse
-	(*GetWasteCategoryMasterResponse)(nil),              // 182: ppc.v1.GetWasteCategoryMasterResponse
-	(*UpdateWasteCategoryMasterResponse)(nil),           // 183: ppc.v1.UpdateWasteCategoryMasterResponse
-	(*DeleteWasteCategoryMasterResponse)(nil),           // 184: ppc.v1.DeleteWasteCategoryMasterResponse
-	(*ListWasteCategoryMastersResponse)(nil),            // 185: ppc.v1.ListWasteCategoryMastersResponse
-	(*ListSalesOrderStagingResponse)(nil),               // 186: ppc.v1.ListSalesOrderStagingResponse
-	(*ListSalesOrderStagingIdsResponse)(nil),            // 187: ppc.v1.ListSalesOrderStagingIdsResponse
-	(*SetStagingProductResponse)(nil),                   // 188: ppc.v1.SetStagingProductResponse
-	(*CreateDemandResponse)(nil),                        // 189: ppc.v1.CreateDemandResponse
-	(*GetDemandResponse)(nil),                           // 190: ppc.v1.GetDemandResponse
-	(*UpdateDemandResponse)(nil),                        // 191: ppc.v1.UpdateDemandResponse
-	(*MapDemandProductResponse)(nil),                    // 192: ppc.v1.MapDemandProductResponse
-	(*DeleteDemandResponse)(nil),                        // 193: ppc.v1.DeleteDemandResponse
-	(*ListDemandsResponse)(nil),                         // 194: ppc.v1.ListDemandsResponse
-	(*ConfirmDemandResponse)(nil),                       // 195: ppc.v1.ConfirmDemandResponse
-	(*PullFromOrionResponse)(nil),                       // 196: ppc.v1.PullFromOrionResponse
-	(*ListCarryForwardCandidatesResponse)(nil),          // 197: ppc.v1.ListCarryForwardCandidatesResponse
-	(*ProcessCarryForwardResponse)(nil),                 // 198: ppc.v1.ProcessCarryForwardResponse
-	(*ApproveMTSDemandResponse)(nil),                    // 199: ppc.v1.ApproveMTSDemandResponse
-	(*CreatePlanItemResponse)(nil),                      // 200: ppc.v1.CreatePlanItemResponse
-	(*GetPlanItemResponse)(nil),                         // 201: ppc.v1.GetPlanItemResponse
-	(*UpdatePlanItemResponse)(nil),                      // 202: ppc.v1.UpdatePlanItemResponse
-	(*DeletePlanItemResponse)(nil),                      // 203: ppc.v1.DeletePlanItemResponse
-	(*ListPlanItemsResponse)(nil),                       // 204: ppc.v1.ListPlanItemsResponse
-	(*GetGanttViewResponse)(nil),                        // 205: ppc.v1.GetGanttViewResponse
-	(*ListPlanCarryForwardCandidatesResponse)(nil),      // 206: ppc.v1.ListPlanCarryForwardCandidatesResponse
-	(*ProcessPlanCarryForwardResponse)(nil),             // 207: ppc.v1.ProcessPlanCarryForwardResponse
-	(*ListWorkOrderCarryForwardCandidatesResponse)(nil), // 208: ppc.v1.ListWorkOrderCarryForwardCandidatesResponse
-	(*ProcessWorkOrderCarryForwardResponse)(nil),        // 209: ppc.v1.ProcessWorkOrderCarryForwardResponse
-	(*CreateWorkOrderResponse)(nil),                     // 210: ppc.v1.CreateWorkOrderResponse
-	(*GetWorkOrderResponse)(nil),                        // 211: ppc.v1.GetWorkOrderResponse
-	(*UpdateWorkOrderResponse)(nil),                     // 212: ppc.v1.UpdateWorkOrderResponse
-	(*DeleteWorkOrderResponse)(nil),                     // 213: ppc.v1.DeleteWorkOrderResponse
-	(*ListWorkOrdersResponse)(nil),                      // 214: ppc.v1.ListWorkOrdersResponse
-	(*ListMergeCandidatesResponse)(nil),                 // 215: ppc.v1.ListMergeCandidatesResponse
-	(*ResolveWOParametersResponse)(nil),                 // 216: ppc.v1.ResolveWOParametersResponse
-	(*SaveWOParametersResponse)(nil),                    // 217: ppc.v1.SaveWOParametersResponse
-	(*SaveWORmAllocationsResponse)(nil),                 // 218: ppc.v1.SaveWORmAllocationsResponse
-	(*PopulateWORmFromRouteResponse)(nil),               // 219: ppc.v1.PopulateWORmFromRouteResponse
-	(*SaveWOExecutionResponse)(nil),                     // 220: ppc.v1.SaveWOExecutionResponse
-	(*ListWOExecutionsResponse)(nil),                    // 221: ppc.v1.ListWOExecutionsResponse
-	(*SubmitWOResponse)(nil),                            // 222: ppc.v1.SubmitWOResponse
-	(*ApproveWOParameterResponse)(nil),                  // 223: ppc.v1.ApproveWOParameterResponse
-	(*ApproveWOResponse)(nil),                           // 224: ppc.v1.ApproveWOResponse
-	(*RejectWOResponse)(nil),                            // 225: ppc.v1.RejectWOResponse
-	(*CreateWOReferenceResponse)(nil),                   // 226: ppc.v1.CreateWOReferenceResponse
-	(*GetWOProductionActualResponse)(nil),               // 227: ppc.v1.GetWOProductionActualResponse
-	(*AdjustWOActualResponse)(nil),                      // 228: ppc.v1.AdjustWOActualResponse
-	(*SuggestWOActualResponse)(nil),                     // 229: ppc.v1.SuggestWOActualResponse
-	(*SubmitShiftEntryResponse)(nil),                    // 230: ppc.v1.SubmitShiftEntryResponse
-	(*SubmitAreaShiftLogResponse)(nil),                  // 231: ppc.v1.SubmitAreaShiftLogResponse
-	(*ListMachineShiftLogsResponse)(nil),                // 232: ppc.v1.ListMachineShiftLogsResponse
-	(*RecalcEfficiencyResponse)(nil),                    // 233: ppc.v1.RecalcEfficiencyResponse
-	(*ListEfficiencySnapshotsResponse)(nil),             // 234: ppc.v1.ListEfficiencySnapshotsResponse
-	(*CreateShiftLogNoteResponse)(nil),                  // 235: ppc.v1.CreateShiftLogNoteResponse
-	(*GetShiftLogNoteResponse)(nil),                     // 236: ppc.v1.GetShiftLogNoteResponse
-	(*UpdateShiftLogNoteResponse)(nil),                  // 237: ppc.v1.UpdateShiftLogNoteResponse
-	(*DeleteShiftLogNoteResponse)(nil),                  // 238: ppc.v1.DeleteShiftLogNoteResponse
-	(*ListShiftLogNotesResponse)(nil),                   // 239: ppc.v1.ListShiftLogNotesResponse
-	(*GetMorningReviewResponse)(nil),                    // 240: ppc.v1.GetMorningReviewResponse
-	(*GetBalanceForSaleResponse)(nil),                   // 241: ppc.v1.GetBalanceForSaleResponse
-	(*GetDailyPerformanceResponse)(nil),                 // 242: ppc.v1.GetDailyPerformanceResponse
-	(*GetChangeoverEventResponse)(nil),                  // 243: ppc.v1.GetChangeoverEventResponse
-	(*ListChangeoverEventsResponse)(nil),                // 244: ppc.v1.ListChangeoverEventsResponse
-	(*DetectChangeoverResponse)(nil),                    // 245: ppc.v1.DetectChangeoverResponse
-	(*CreateChangeoverEventResponse)(nil),               // 246: ppc.v1.CreateChangeoverEventResponse
-	(*StartChangeoverResponse)(nil),                     // 247: ppc.v1.StartChangeoverResponse
-	(*UpdateChangeoverActualResponse)(nil),              // 248: ppc.v1.UpdateChangeoverActualResponse
-	(*ListWOGradeActualsResponse)(nil),                  // 249: ppc.v1.ListWOGradeActualsResponse
-	(*CreateCommonLotResponse)(nil),                     // 250: ppc.v1.CreateCommonLotResponse
-	(*GetCommonLotResponse)(nil),                        // 251: ppc.v1.GetCommonLotResponse
-	(*ListCommonLotsResponse)(nil),                      // 252: ppc.v1.ListCommonLotsResponse
-	(*ExportDailyPerformanceResponse)(nil),              // 253: ppc.v1.ExportDailyPerformanceResponse
-	(*CreatePpcLookupResponse)(nil),                     // 254: ppc.v1.CreatePpcLookupResponse
-	(*GetPpcLookupResponse)(nil),                        // 255: ppc.v1.GetPpcLookupResponse
-	(*UpdatePpcLookupResponse)(nil),                     // 256: ppc.v1.UpdatePpcLookupResponse
-	(*DeletePpcLookupResponse)(nil),                     // 257: ppc.v1.DeletePpcLookupResponse
-	(*ListPpcLookupsResponse)(nil),                      // 258: ppc.v1.ListPpcLookupsResponse
-	(*CreatePpcShiftResponse)(nil),                      // 259: ppc.v1.CreatePpcShiftResponse
-	(*GetPpcShiftResponse)(nil),                         // 260: ppc.v1.GetPpcShiftResponse
-	(*UpdatePpcShiftResponse)(nil),                      // 261: ppc.v1.UpdatePpcShiftResponse
-	(*DeletePpcShiftResponse)(nil),                      // 262: ppc.v1.DeletePpcShiftResponse
-	(*ListPpcShiftsResponse)(nil),                       // 263: ppc.v1.ListPpcShiftsResponse
+	(*ListMlrEntriesRequest)(nil),                       // 132: ppc.v1.ListMlrEntriesRequest
+	(*PinMlrEntryRequest)(nil),                          // 133: ppc.v1.PinMlrEntryRequest
+	(*UnpinMlrEntryRequest)(nil),                        // 134: ppc.v1.UnpinMlrEntryRequest
+	(*GetPlanItemProgressRequest)(nil),                  // 135: ppc.v1.GetPlanItemProgressRequest
+	(*GetDemandProgressRequest)(nil),                    // 136: ppc.v1.GetDemandProgressRequest
+	(*GetUnallocatedActualsRequest)(nil),                // 137: ppc.v1.GetUnallocatedActualsRequest
+	(*CreateMachineGroupResponse)(nil),                  // 138: ppc.v1.CreateMachineGroupResponse
+	(*GetMachineGroupResponse)(nil),                     // 139: ppc.v1.GetMachineGroupResponse
+	(*UpdateMachineGroupResponse)(nil),                  // 140: ppc.v1.UpdateMachineGroupResponse
+	(*DeleteMachineGroupResponse)(nil),                  // 141: ppc.v1.DeleteMachineGroupResponse
+	(*ListMachineGroupsResponse)(nil),                   // 142: ppc.v1.ListMachineGroupsResponse
+	(*CreateMachineResponse)(nil),                       // 143: ppc.v1.CreateMachineResponse
+	(*GetMachineResponse)(nil),                          // 144: ppc.v1.GetMachineResponse
+	(*UpdateMachineResponse)(nil),                       // 145: ppc.v1.UpdateMachineResponse
+	(*ListMachinesResponse)(nil),                        // 146: ppc.v1.ListMachinesResponse
+	(*SyncMachinesResponse)(nil),                        // 147: ppc.v1.SyncMachinesResponse
+	(*CreateCustomerResponse)(nil),                      // 148: ppc.v1.CreateCustomerResponse
+	(*GetCustomerResponse)(nil),                         // 149: ppc.v1.GetCustomerResponse
+	(*UpdateCustomerResponse)(nil),                      // 150: ppc.v1.UpdateCustomerResponse
+	(*ListCustomersResponse)(nil),                       // 151: ppc.v1.ListCustomersResponse
+	(*SyncCustomersResponse)(nil),                       // 152: ppc.v1.SyncCustomersResponse
+	(*ExportCustomersResponse)(nil),                     // 153: ppc.v1.ExportCustomersResponse
+	(*ImportCustomersResponse)(nil),                     // 154: ppc.v1.ImportCustomersResponse
+	(*DownloadCustomerTemplateResponse)(nil),            // 155: ppc.v1.DownloadCustomerTemplateResponse
+	(*CreateLotMasterResponse)(nil),                     // 156: ppc.v1.CreateLotMasterResponse
+	(*GetLotMasterResponse)(nil),                        // 157: ppc.v1.GetLotMasterResponse
+	(*UpdateLotMasterResponse)(nil),                     // 158: ppc.v1.UpdateLotMasterResponse
+	(*DeleteLotMasterResponse)(nil),                     // 159: ppc.v1.DeleteLotMasterResponse
+	(*ListLotMastersResponse)(nil),                      // 160: ppc.v1.ListLotMastersResponse
+	(*SyncLotsResponse)(nil),                            // 161: ppc.v1.SyncLotsResponse
+	(*CreateProductPPCConfigResponse)(nil),              // 162: ppc.v1.CreateProductPPCConfigResponse
+	(*GetProductPPCConfigResponse)(nil),                 // 163: ppc.v1.GetProductPPCConfigResponse
+	(*UpdateProductPPCConfigResponse)(nil),              // 164: ppc.v1.UpdateProductPPCConfigResponse
+	(*DeleteProductPPCConfigResponse)(nil),              // 165: ppc.v1.DeleteProductPPCConfigResponse
+	(*ListProductPPCConfigsResponse)(nil),               // 166: ppc.v1.ListProductPPCConfigsResponse
+	(*CreateProductMachineCapacityResponse)(nil),        // 167: ppc.v1.CreateProductMachineCapacityResponse
+	(*GetProductMachineCapacityResponse)(nil),           // 168: ppc.v1.GetProductMachineCapacityResponse
+	(*UpdateProductMachineCapacityResponse)(nil),        // 169: ppc.v1.UpdateProductMachineCapacityResponse
+	(*DeleteProductMachineCapacityResponse)(nil),        // 170: ppc.v1.DeleteProductMachineCapacityResponse
+	(*ListProductMachineCapacitiesResponse)(nil),        // 171: ppc.v1.ListProductMachineCapacitiesResponse
+	(*CreateProductMachineParameterResponse)(nil),       // 172: ppc.v1.CreateProductMachineParameterResponse
+	(*GetProductMachineParameterResponse)(nil),          // 173: ppc.v1.GetProductMachineParameterResponse
+	(*UpdateProductMachineParameterResponse)(nil),       // 174: ppc.v1.UpdateProductMachineParameterResponse
+	(*DeleteProductMachineParameterResponse)(nil),       // 175: ppc.v1.DeleteProductMachineParameterResponse
+	(*ListProductMachineParametersResponse)(nil),        // 176: ppc.v1.ListProductMachineParametersResponse
+	(*CreateOverrunThresholdConfigResponse)(nil),        // 177: ppc.v1.CreateOverrunThresholdConfigResponse
+	(*GetOverrunThresholdConfigResponse)(nil),           // 178: ppc.v1.GetOverrunThresholdConfigResponse
+	(*UpdateOverrunThresholdConfigResponse)(nil),        // 179: ppc.v1.UpdateOverrunThresholdConfigResponse
+	(*DeleteOverrunThresholdConfigResponse)(nil),        // 180: ppc.v1.DeleteOverrunThresholdConfigResponse
+	(*ListOverrunThresholdConfigsResponse)(nil),         // 181: ppc.v1.ListOverrunThresholdConfigsResponse
+	(*CreateDowntimeReasonMasterResponse)(nil),          // 182: ppc.v1.CreateDowntimeReasonMasterResponse
+	(*GetDowntimeReasonMasterResponse)(nil),             // 183: ppc.v1.GetDowntimeReasonMasterResponse
+	(*UpdateDowntimeReasonMasterResponse)(nil),          // 184: ppc.v1.UpdateDowntimeReasonMasterResponse
+	(*DeleteDowntimeReasonMasterResponse)(nil),          // 185: ppc.v1.DeleteDowntimeReasonMasterResponse
+	(*ListDowntimeReasonMastersResponse)(nil),           // 186: ppc.v1.ListDowntimeReasonMastersResponse
+	(*CreateWasteCategoryMasterResponse)(nil),           // 187: ppc.v1.CreateWasteCategoryMasterResponse
+	(*GetWasteCategoryMasterResponse)(nil),              // 188: ppc.v1.GetWasteCategoryMasterResponse
+	(*UpdateWasteCategoryMasterResponse)(nil),           // 189: ppc.v1.UpdateWasteCategoryMasterResponse
+	(*DeleteWasteCategoryMasterResponse)(nil),           // 190: ppc.v1.DeleteWasteCategoryMasterResponse
+	(*ListWasteCategoryMastersResponse)(nil),            // 191: ppc.v1.ListWasteCategoryMastersResponse
+	(*ListSalesOrderStagingResponse)(nil),               // 192: ppc.v1.ListSalesOrderStagingResponse
+	(*ListSalesOrderStagingIdsResponse)(nil),            // 193: ppc.v1.ListSalesOrderStagingIdsResponse
+	(*SetStagingProductResponse)(nil),                   // 194: ppc.v1.SetStagingProductResponse
+	(*CreateDemandResponse)(nil),                        // 195: ppc.v1.CreateDemandResponse
+	(*GetDemandResponse)(nil),                           // 196: ppc.v1.GetDemandResponse
+	(*UpdateDemandResponse)(nil),                        // 197: ppc.v1.UpdateDemandResponse
+	(*MapDemandProductResponse)(nil),                    // 198: ppc.v1.MapDemandProductResponse
+	(*DeleteDemandResponse)(nil),                        // 199: ppc.v1.DeleteDemandResponse
+	(*ListDemandsResponse)(nil),                         // 200: ppc.v1.ListDemandsResponse
+	(*ConfirmDemandResponse)(nil),                       // 201: ppc.v1.ConfirmDemandResponse
+	(*PullFromOrionResponse)(nil),                       // 202: ppc.v1.PullFromOrionResponse
+	(*ListCarryForwardCandidatesResponse)(nil),          // 203: ppc.v1.ListCarryForwardCandidatesResponse
+	(*ProcessCarryForwardResponse)(nil),                 // 204: ppc.v1.ProcessCarryForwardResponse
+	(*ApproveMTSDemandResponse)(nil),                    // 205: ppc.v1.ApproveMTSDemandResponse
+	(*CreatePlanItemResponse)(nil),                      // 206: ppc.v1.CreatePlanItemResponse
+	(*GetPlanItemResponse)(nil),                         // 207: ppc.v1.GetPlanItemResponse
+	(*UpdatePlanItemResponse)(nil),                      // 208: ppc.v1.UpdatePlanItemResponse
+	(*DeletePlanItemResponse)(nil),                      // 209: ppc.v1.DeletePlanItemResponse
+	(*ListPlanItemsResponse)(nil),                       // 210: ppc.v1.ListPlanItemsResponse
+	(*GetGanttViewResponse)(nil),                        // 211: ppc.v1.GetGanttViewResponse
+	(*ListPlanCarryForwardCandidatesResponse)(nil),      // 212: ppc.v1.ListPlanCarryForwardCandidatesResponse
+	(*ProcessPlanCarryForwardResponse)(nil),             // 213: ppc.v1.ProcessPlanCarryForwardResponse
+	(*ListWorkOrderCarryForwardCandidatesResponse)(nil), // 214: ppc.v1.ListWorkOrderCarryForwardCandidatesResponse
+	(*ProcessWorkOrderCarryForwardResponse)(nil),        // 215: ppc.v1.ProcessWorkOrderCarryForwardResponse
+	(*CreateWorkOrderResponse)(nil),                     // 216: ppc.v1.CreateWorkOrderResponse
+	(*GetWorkOrderResponse)(nil),                        // 217: ppc.v1.GetWorkOrderResponse
+	(*UpdateWorkOrderResponse)(nil),                     // 218: ppc.v1.UpdateWorkOrderResponse
+	(*DeleteWorkOrderResponse)(nil),                     // 219: ppc.v1.DeleteWorkOrderResponse
+	(*ListWorkOrdersResponse)(nil),                      // 220: ppc.v1.ListWorkOrdersResponse
+	(*ListMergeCandidatesResponse)(nil),                 // 221: ppc.v1.ListMergeCandidatesResponse
+	(*ResolveWOParametersResponse)(nil),                 // 222: ppc.v1.ResolveWOParametersResponse
+	(*SaveWOParametersResponse)(nil),                    // 223: ppc.v1.SaveWOParametersResponse
+	(*SaveWORmAllocationsResponse)(nil),                 // 224: ppc.v1.SaveWORmAllocationsResponse
+	(*PopulateWORmFromRouteResponse)(nil),               // 225: ppc.v1.PopulateWORmFromRouteResponse
+	(*SaveWOExecutionResponse)(nil),                     // 226: ppc.v1.SaveWOExecutionResponse
+	(*ListWOExecutionsResponse)(nil),                    // 227: ppc.v1.ListWOExecutionsResponse
+	(*SubmitWOResponse)(nil),                            // 228: ppc.v1.SubmitWOResponse
+	(*ApproveWOParameterResponse)(nil),                  // 229: ppc.v1.ApproveWOParameterResponse
+	(*ApproveWOResponse)(nil),                           // 230: ppc.v1.ApproveWOResponse
+	(*RejectWOResponse)(nil),                            // 231: ppc.v1.RejectWOResponse
+	(*CreateWOReferenceResponse)(nil),                   // 232: ppc.v1.CreateWOReferenceResponse
+	(*GetWOProductionActualResponse)(nil),               // 233: ppc.v1.GetWOProductionActualResponse
+	(*AdjustWOActualResponse)(nil),                      // 234: ppc.v1.AdjustWOActualResponse
+	(*SuggestWOActualResponse)(nil),                     // 235: ppc.v1.SuggestWOActualResponse
+	(*SubmitShiftEntryResponse)(nil),                    // 236: ppc.v1.SubmitShiftEntryResponse
+	(*SubmitAreaShiftLogResponse)(nil),                  // 237: ppc.v1.SubmitAreaShiftLogResponse
+	(*ListMachineShiftLogsResponse)(nil),                // 238: ppc.v1.ListMachineShiftLogsResponse
+	(*RecalcEfficiencyResponse)(nil),                    // 239: ppc.v1.RecalcEfficiencyResponse
+	(*ListEfficiencySnapshotsResponse)(nil),             // 240: ppc.v1.ListEfficiencySnapshotsResponse
+	(*CreateShiftLogNoteResponse)(nil),                  // 241: ppc.v1.CreateShiftLogNoteResponse
+	(*GetShiftLogNoteResponse)(nil),                     // 242: ppc.v1.GetShiftLogNoteResponse
+	(*UpdateShiftLogNoteResponse)(nil),                  // 243: ppc.v1.UpdateShiftLogNoteResponse
+	(*DeleteShiftLogNoteResponse)(nil),                  // 244: ppc.v1.DeleteShiftLogNoteResponse
+	(*ListShiftLogNotesResponse)(nil),                   // 245: ppc.v1.ListShiftLogNotesResponse
+	(*GetMorningReviewResponse)(nil),                    // 246: ppc.v1.GetMorningReviewResponse
+	(*GetBalanceForSaleResponse)(nil),                   // 247: ppc.v1.GetBalanceForSaleResponse
+	(*GetDailyPerformanceResponse)(nil),                 // 248: ppc.v1.GetDailyPerformanceResponse
+	(*GetChangeoverEventResponse)(nil),                  // 249: ppc.v1.GetChangeoverEventResponse
+	(*ListChangeoverEventsResponse)(nil),                // 250: ppc.v1.ListChangeoverEventsResponse
+	(*DetectChangeoverResponse)(nil),                    // 251: ppc.v1.DetectChangeoverResponse
+	(*CreateChangeoverEventResponse)(nil),               // 252: ppc.v1.CreateChangeoverEventResponse
+	(*StartChangeoverResponse)(nil),                     // 253: ppc.v1.StartChangeoverResponse
+	(*UpdateChangeoverActualResponse)(nil),              // 254: ppc.v1.UpdateChangeoverActualResponse
+	(*ListWOGradeActualsResponse)(nil),                  // 255: ppc.v1.ListWOGradeActualsResponse
+	(*CreateCommonLotResponse)(nil),                     // 256: ppc.v1.CreateCommonLotResponse
+	(*GetCommonLotResponse)(nil),                        // 257: ppc.v1.GetCommonLotResponse
+	(*ListCommonLotsResponse)(nil),                      // 258: ppc.v1.ListCommonLotsResponse
+	(*ExportDailyPerformanceResponse)(nil),              // 259: ppc.v1.ExportDailyPerformanceResponse
+	(*CreatePpcLookupResponse)(nil),                     // 260: ppc.v1.CreatePpcLookupResponse
+	(*GetPpcLookupResponse)(nil),                        // 261: ppc.v1.GetPpcLookupResponse
+	(*UpdatePpcLookupResponse)(nil),                     // 262: ppc.v1.UpdatePpcLookupResponse
+	(*DeletePpcLookupResponse)(nil),                     // 263: ppc.v1.DeletePpcLookupResponse
+	(*ListPpcLookupsResponse)(nil),                      // 264: ppc.v1.ListPpcLookupsResponse
+	(*CreatePpcShiftResponse)(nil),                      // 265: ppc.v1.CreatePpcShiftResponse
+	(*GetPpcShiftResponse)(nil),                         // 266: ppc.v1.GetPpcShiftResponse
+	(*UpdatePpcShiftResponse)(nil),                      // 267: ppc.v1.UpdatePpcShiftResponse
+	(*DeletePpcShiftResponse)(nil),                      // 268: ppc.v1.DeletePpcShiftResponse
+	(*ListPpcShiftsResponse)(nil),                       // 269: ppc.v1.ListPpcShiftsResponse
+	(*ListMlrEntriesResponse)(nil),                      // 270: ppc.v1.ListMlrEntriesResponse
+	(*PinMlrEntryResponse)(nil),                         // 271: ppc.v1.PinMlrEntryResponse
+	(*UnpinMlrEntryResponse)(nil),                       // 272: ppc.v1.UnpinMlrEntryResponse
+	(*GetPlanItemProgressResponse)(nil),                 // 273: ppc.v1.GetPlanItemProgressResponse
+	(*GetDemandProgressResponse)(nil),                   // 274: ppc.v1.GetDemandProgressResponse
+	(*GetUnallocatedActualsResponse)(nil),               // 275: ppc.v1.GetUnallocatedActualsResponse
 }
 var file_ppc_v1_ppc_service_proto_depIdxs = []int32{
 	0,   // 0: ppc.v1.PPCService.CreateMachineGroup:input_type -> ppc.v1.CreateMachineGroupRequest
@@ -563,140 +581,152 @@ var file_ppc_v1_ppc_service_proto_depIdxs = []int32{
 	129, // 129: ppc.v1.PPCService.UpdatePpcShift:input_type -> ppc.v1.UpdatePpcShiftRequest
 	130, // 130: ppc.v1.PPCService.DeletePpcShift:input_type -> ppc.v1.DeletePpcShiftRequest
 	131, // 131: ppc.v1.PPCService.ListPpcShifts:input_type -> ppc.v1.ListPpcShiftsRequest
-	132, // 132: ppc.v1.PPCService.CreateMachineGroup:output_type -> ppc.v1.CreateMachineGroupResponse
-	133, // 133: ppc.v1.PPCService.GetMachineGroup:output_type -> ppc.v1.GetMachineGroupResponse
-	134, // 134: ppc.v1.PPCService.UpdateMachineGroup:output_type -> ppc.v1.UpdateMachineGroupResponse
-	135, // 135: ppc.v1.PPCService.DeleteMachineGroup:output_type -> ppc.v1.DeleteMachineGroupResponse
-	136, // 136: ppc.v1.PPCService.ListMachineGroups:output_type -> ppc.v1.ListMachineGroupsResponse
-	137, // 137: ppc.v1.PPCService.CreateMachine:output_type -> ppc.v1.CreateMachineResponse
-	138, // 138: ppc.v1.PPCService.GetMachine:output_type -> ppc.v1.GetMachineResponse
-	139, // 139: ppc.v1.PPCService.UpdateMachine:output_type -> ppc.v1.UpdateMachineResponse
-	140, // 140: ppc.v1.PPCService.ListMachines:output_type -> ppc.v1.ListMachinesResponse
-	141, // 141: ppc.v1.PPCService.SyncMachines:output_type -> ppc.v1.SyncMachinesResponse
-	142, // 142: ppc.v1.PPCService.CreateCustomer:output_type -> ppc.v1.CreateCustomerResponse
-	143, // 143: ppc.v1.PPCService.GetCustomer:output_type -> ppc.v1.GetCustomerResponse
-	144, // 144: ppc.v1.PPCService.UpdateCustomer:output_type -> ppc.v1.UpdateCustomerResponse
-	145, // 145: ppc.v1.PPCService.ListCustomers:output_type -> ppc.v1.ListCustomersResponse
-	146, // 146: ppc.v1.PPCService.SyncCustomers:output_type -> ppc.v1.SyncCustomersResponse
-	147, // 147: ppc.v1.PPCService.ExportCustomers:output_type -> ppc.v1.ExportCustomersResponse
-	148, // 148: ppc.v1.PPCService.ImportCustomers:output_type -> ppc.v1.ImportCustomersResponse
-	149, // 149: ppc.v1.PPCService.DownloadCustomerTemplate:output_type -> ppc.v1.DownloadCustomerTemplateResponse
-	150, // 150: ppc.v1.PPCService.CreateLotMaster:output_type -> ppc.v1.CreateLotMasterResponse
-	151, // 151: ppc.v1.PPCService.GetLotMaster:output_type -> ppc.v1.GetLotMasterResponse
-	152, // 152: ppc.v1.PPCService.UpdateLotMaster:output_type -> ppc.v1.UpdateLotMasterResponse
-	153, // 153: ppc.v1.PPCService.DeleteLotMaster:output_type -> ppc.v1.DeleteLotMasterResponse
-	154, // 154: ppc.v1.PPCService.ListLotMasters:output_type -> ppc.v1.ListLotMastersResponse
-	155, // 155: ppc.v1.PPCService.SyncLots:output_type -> ppc.v1.SyncLotsResponse
-	156, // 156: ppc.v1.PPCService.CreateProductPPCConfig:output_type -> ppc.v1.CreateProductPPCConfigResponse
-	157, // 157: ppc.v1.PPCService.GetProductPPCConfig:output_type -> ppc.v1.GetProductPPCConfigResponse
-	158, // 158: ppc.v1.PPCService.UpdateProductPPCConfig:output_type -> ppc.v1.UpdateProductPPCConfigResponse
-	159, // 159: ppc.v1.PPCService.DeleteProductPPCConfig:output_type -> ppc.v1.DeleteProductPPCConfigResponse
-	160, // 160: ppc.v1.PPCService.ListProductPPCConfigs:output_type -> ppc.v1.ListProductPPCConfigsResponse
-	161, // 161: ppc.v1.PPCService.CreateProductMachineCapacity:output_type -> ppc.v1.CreateProductMachineCapacityResponse
-	162, // 162: ppc.v1.PPCService.GetProductMachineCapacity:output_type -> ppc.v1.GetProductMachineCapacityResponse
-	163, // 163: ppc.v1.PPCService.UpdateProductMachineCapacity:output_type -> ppc.v1.UpdateProductMachineCapacityResponse
-	164, // 164: ppc.v1.PPCService.DeleteProductMachineCapacity:output_type -> ppc.v1.DeleteProductMachineCapacityResponse
-	165, // 165: ppc.v1.PPCService.ListProductMachineCapacities:output_type -> ppc.v1.ListProductMachineCapacitiesResponse
-	166, // 166: ppc.v1.PPCService.CreateProductMachineParameter:output_type -> ppc.v1.CreateProductMachineParameterResponse
-	167, // 167: ppc.v1.PPCService.GetProductMachineParameter:output_type -> ppc.v1.GetProductMachineParameterResponse
-	168, // 168: ppc.v1.PPCService.UpdateProductMachineParameter:output_type -> ppc.v1.UpdateProductMachineParameterResponse
-	169, // 169: ppc.v1.PPCService.DeleteProductMachineParameter:output_type -> ppc.v1.DeleteProductMachineParameterResponse
-	170, // 170: ppc.v1.PPCService.ListProductMachineParameters:output_type -> ppc.v1.ListProductMachineParametersResponse
-	171, // 171: ppc.v1.PPCService.CreateOverrunThresholdConfig:output_type -> ppc.v1.CreateOverrunThresholdConfigResponse
-	172, // 172: ppc.v1.PPCService.GetOverrunThresholdConfig:output_type -> ppc.v1.GetOverrunThresholdConfigResponse
-	173, // 173: ppc.v1.PPCService.UpdateOverrunThresholdConfig:output_type -> ppc.v1.UpdateOverrunThresholdConfigResponse
-	174, // 174: ppc.v1.PPCService.DeleteOverrunThresholdConfig:output_type -> ppc.v1.DeleteOverrunThresholdConfigResponse
-	175, // 175: ppc.v1.PPCService.ListOverrunThresholdConfigs:output_type -> ppc.v1.ListOverrunThresholdConfigsResponse
-	176, // 176: ppc.v1.PPCService.CreateDowntimeReasonMaster:output_type -> ppc.v1.CreateDowntimeReasonMasterResponse
-	177, // 177: ppc.v1.PPCService.GetDowntimeReasonMaster:output_type -> ppc.v1.GetDowntimeReasonMasterResponse
-	178, // 178: ppc.v1.PPCService.UpdateDowntimeReasonMaster:output_type -> ppc.v1.UpdateDowntimeReasonMasterResponse
-	179, // 179: ppc.v1.PPCService.DeleteDowntimeReasonMaster:output_type -> ppc.v1.DeleteDowntimeReasonMasterResponse
-	180, // 180: ppc.v1.PPCService.ListDowntimeReasonMasters:output_type -> ppc.v1.ListDowntimeReasonMastersResponse
-	181, // 181: ppc.v1.PPCService.CreateWasteCategoryMaster:output_type -> ppc.v1.CreateWasteCategoryMasterResponse
-	182, // 182: ppc.v1.PPCService.GetWasteCategoryMaster:output_type -> ppc.v1.GetWasteCategoryMasterResponse
-	183, // 183: ppc.v1.PPCService.UpdateWasteCategoryMaster:output_type -> ppc.v1.UpdateWasteCategoryMasterResponse
-	184, // 184: ppc.v1.PPCService.DeleteWasteCategoryMaster:output_type -> ppc.v1.DeleteWasteCategoryMasterResponse
-	185, // 185: ppc.v1.PPCService.ListWasteCategoryMasters:output_type -> ppc.v1.ListWasteCategoryMastersResponse
-	186, // 186: ppc.v1.PPCService.ListSalesOrderStaging:output_type -> ppc.v1.ListSalesOrderStagingResponse
-	187, // 187: ppc.v1.PPCService.ListSalesOrderStagingIds:output_type -> ppc.v1.ListSalesOrderStagingIdsResponse
-	188, // 188: ppc.v1.PPCService.SetStagingProduct:output_type -> ppc.v1.SetStagingProductResponse
-	189, // 189: ppc.v1.PPCService.CreateDemand:output_type -> ppc.v1.CreateDemandResponse
-	190, // 190: ppc.v1.PPCService.GetDemand:output_type -> ppc.v1.GetDemandResponse
-	191, // 191: ppc.v1.PPCService.UpdateDemand:output_type -> ppc.v1.UpdateDemandResponse
-	192, // 192: ppc.v1.PPCService.MapDemandProduct:output_type -> ppc.v1.MapDemandProductResponse
-	193, // 193: ppc.v1.PPCService.DeleteDemand:output_type -> ppc.v1.DeleteDemandResponse
-	194, // 194: ppc.v1.PPCService.ListDemands:output_type -> ppc.v1.ListDemandsResponse
-	195, // 195: ppc.v1.PPCService.ConfirmDemand:output_type -> ppc.v1.ConfirmDemandResponse
-	196, // 196: ppc.v1.PPCService.PullFromOrion:output_type -> ppc.v1.PullFromOrionResponse
-	197, // 197: ppc.v1.PPCService.ListCarryForwardCandidates:output_type -> ppc.v1.ListCarryForwardCandidatesResponse
-	198, // 198: ppc.v1.PPCService.ProcessCarryForward:output_type -> ppc.v1.ProcessCarryForwardResponse
-	199, // 199: ppc.v1.PPCService.ApproveMTSDemand:output_type -> ppc.v1.ApproveMTSDemandResponse
-	200, // 200: ppc.v1.PPCService.CreatePlanItem:output_type -> ppc.v1.CreatePlanItemResponse
-	201, // 201: ppc.v1.PPCService.GetPlanItem:output_type -> ppc.v1.GetPlanItemResponse
-	202, // 202: ppc.v1.PPCService.UpdatePlanItem:output_type -> ppc.v1.UpdatePlanItemResponse
-	203, // 203: ppc.v1.PPCService.DeletePlanItem:output_type -> ppc.v1.DeletePlanItemResponse
-	204, // 204: ppc.v1.PPCService.ListPlanItems:output_type -> ppc.v1.ListPlanItemsResponse
-	205, // 205: ppc.v1.PPCService.GetGanttView:output_type -> ppc.v1.GetGanttViewResponse
-	206, // 206: ppc.v1.PPCService.ListPlanCarryForwardCandidates:output_type -> ppc.v1.ListPlanCarryForwardCandidatesResponse
-	207, // 207: ppc.v1.PPCService.ProcessPlanCarryForward:output_type -> ppc.v1.ProcessPlanCarryForwardResponse
-	208, // 208: ppc.v1.PPCService.ListWorkOrderCarryForwardCandidates:output_type -> ppc.v1.ListWorkOrderCarryForwardCandidatesResponse
-	209, // 209: ppc.v1.PPCService.ProcessWorkOrderCarryForward:output_type -> ppc.v1.ProcessWorkOrderCarryForwardResponse
-	210, // 210: ppc.v1.PPCService.CreateWorkOrder:output_type -> ppc.v1.CreateWorkOrderResponse
-	211, // 211: ppc.v1.PPCService.GetWorkOrder:output_type -> ppc.v1.GetWorkOrderResponse
-	212, // 212: ppc.v1.PPCService.UpdateWorkOrder:output_type -> ppc.v1.UpdateWorkOrderResponse
-	213, // 213: ppc.v1.PPCService.DeleteWorkOrder:output_type -> ppc.v1.DeleteWorkOrderResponse
-	214, // 214: ppc.v1.PPCService.ListWorkOrders:output_type -> ppc.v1.ListWorkOrdersResponse
-	215, // 215: ppc.v1.PPCService.ListMergeCandidates:output_type -> ppc.v1.ListMergeCandidatesResponse
-	216, // 216: ppc.v1.PPCService.ResolveWOParameters:output_type -> ppc.v1.ResolveWOParametersResponse
-	217, // 217: ppc.v1.PPCService.SaveWOParameters:output_type -> ppc.v1.SaveWOParametersResponse
-	218, // 218: ppc.v1.PPCService.SaveWORmAllocations:output_type -> ppc.v1.SaveWORmAllocationsResponse
-	219, // 219: ppc.v1.PPCService.PopulateWORmFromRoute:output_type -> ppc.v1.PopulateWORmFromRouteResponse
-	220, // 220: ppc.v1.PPCService.SaveWOExecution:output_type -> ppc.v1.SaveWOExecutionResponse
-	221, // 221: ppc.v1.PPCService.ListWOExecutions:output_type -> ppc.v1.ListWOExecutionsResponse
-	222, // 222: ppc.v1.PPCService.SubmitWO:output_type -> ppc.v1.SubmitWOResponse
-	223, // 223: ppc.v1.PPCService.ApproveWOParameter:output_type -> ppc.v1.ApproveWOParameterResponse
-	224, // 224: ppc.v1.PPCService.ApproveWO:output_type -> ppc.v1.ApproveWOResponse
-	225, // 225: ppc.v1.PPCService.RejectWO:output_type -> ppc.v1.RejectWOResponse
-	226, // 226: ppc.v1.PPCService.CreateWOReference:output_type -> ppc.v1.CreateWOReferenceResponse
-	227, // 227: ppc.v1.PPCService.GetWOProductionActual:output_type -> ppc.v1.GetWOProductionActualResponse
-	228, // 228: ppc.v1.PPCService.AdjustWOActual:output_type -> ppc.v1.AdjustWOActualResponse
-	229, // 229: ppc.v1.PPCService.SuggestWOActual:output_type -> ppc.v1.SuggestWOActualResponse
-	230, // 230: ppc.v1.PPCService.SubmitShiftEntry:output_type -> ppc.v1.SubmitShiftEntryResponse
-	231, // 231: ppc.v1.PPCService.SubmitAreaShiftLog:output_type -> ppc.v1.SubmitAreaShiftLogResponse
-	232, // 232: ppc.v1.PPCService.ListMachineShiftLogs:output_type -> ppc.v1.ListMachineShiftLogsResponse
-	233, // 233: ppc.v1.PPCService.RecalcEfficiency:output_type -> ppc.v1.RecalcEfficiencyResponse
-	234, // 234: ppc.v1.PPCService.ListEfficiencySnapshots:output_type -> ppc.v1.ListEfficiencySnapshotsResponse
-	235, // 235: ppc.v1.PPCService.CreateShiftLogNote:output_type -> ppc.v1.CreateShiftLogNoteResponse
-	236, // 236: ppc.v1.PPCService.GetShiftLogNote:output_type -> ppc.v1.GetShiftLogNoteResponse
-	237, // 237: ppc.v1.PPCService.UpdateShiftLogNote:output_type -> ppc.v1.UpdateShiftLogNoteResponse
-	238, // 238: ppc.v1.PPCService.DeleteShiftLogNote:output_type -> ppc.v1.DeleteShiftLogNoteResponse
-	239, // 239: ppc.v1.PPCService.ListShiftLogNotes:output_type -> ppc.v1.ListShiftLogNotesResponse
-	240, // 240: ppc.v1.PPCService.GetMorningReview:output_type -> ppc.v1.GetMorningReviewResponse
-	241, // 241: ppc.v1.PPCService.GetBalanceForSale:output_type -> ppc.v1.GetBalanceForSaleResponse
-	242, // 242: ppc.v1.PPCService.GetDailyPerformance:output_type -> ppc.v1.GetDailyPerformanceResponse
-	243, // 243: ppc.v1.PPCService.GetChangeoverEvent:output_type -> ppc.v1.GetChangeoverEventResponse
-	244, // 244: ppc.v1.PPCService.ListChangeoverEvents:output_type -> ppc.v1.ListChangeoverEventsResponse
-	245, // 245: ppc.v1.PPCService.DetectChangeover:output_type -> ppc.v1.DetectChangeoverResponse
-	246, // 246: ppc.v1.PPCService.CreateChangeoverEvent:output_type -> ppc.v1.CreateChangeoverEventResponse
-	247, // 247: ppc.v1.PPCService.StartChangeover:output_type -> ppc.v1.StartChangeoverResponse
-	248, // 248: ppc.v1.PPCService.UpdateChangeoverActual:output_type -> ppc.v1.UpdateChangeoverActualResponse
-	249, // 249: ppc.v1.PPCService.ListWOGradeActuals:output_type -> ppc.v1.ListWOGradeActualsResponse
-	250, // 250: ppc.v1.PPCService.CreateCommonLot:output_type -> ppc.v1.CreateCommonLotResponse
-	251, // 251: ppc.v1.PPCService.GetCommonLot:output_type -> ppc.v1.GetCommonLotResponse
-	252, // 252: ppc.v1.PPCService.ListCommonLots:output_type -> ppc.v1.ListCommonLotsResponse
-	253, // 253: ppc.v1.PPCService.ExportDailyPerformance:output_type -> ppc.v1.ExportDailyPerformanceResponse
-	254, // 254: ppc.v1.PPCService.CreatePpcLookup:output_type -> ppc.v1.CreatePpcLookupResponse
-	255, // 255: ppc.v1.PPCService.GetPpcLookup:output_type -> ppc.v1.GetPpcLookupResponse
-	256, // 256: ppc.v1.PPCService.UpdatePpcLookup:output_type -> ppc.v1.UpdatePpcLookupResponse
-	257, // 257: ppc.v1.PPCService.DeletePpcLookup:output_type -> ppc.v1.DeletePpcLookupResponse
-	258, // 258: ppc.v1.PPCService.ListPpcLookups:output_type -> ppc.v1.ListPpcLookupsResponse
-	259, // 259: ppc.v1.PPCService.CreatePpcShift:output_type -> ppc.v1.CreatePpcShiftResponse
-	260, // 260: ppc.v1.PPCService.GetPpcShift:output_type -> ppc.v1.GetPpcShiftResponse
-	261, // 261: ppc.v1.PPCService.UpdatePpcShift:output_type -> ppc.v1.UpdatePpcShiftResponse
-	262, // 262: ppc.v1.PPCService.DeletePpcShift:output_type -> ppc.v1.DeletePpcShiftResponse
-	263, // 263: ppc.v1.PPCService.ListPpcShifts:output_type -> ppc.v1.ListPpcShiftsResponse
-	132, // [132:264] is the sub-list for method output_type
-	0,   // [0:132] is the sub-list for method input_type
+	132, // 132: ppc.v1.PPCService.ListMlrEntries:input_type -> ppc.v1.ListMlrEntriesRequest
+	133, // 133: ppc.v1.PPCService.PinMlrEntry:input_type -> ppc.v1.PinMlrEntryRequest
+	134, // 134: ppc.v1.PPCService.UnpinMlrEntry:input_type -> ppc.v1.UnpinMlrEntryRequest
+	135, // 135: ppc.v1.PPCService.GetPlanItemProgress:input_type -> ppc.v1.GetPlanItemProgressRequest
+	136, // 136: ppc.v1.PPCService.GetDemandProgress:input_type -> ppc.v1.GetDemandProgressRequest
+	137, // 137: ppc.v1.PPCService.GetUnallocatedActuals:input_type -> ppc.v1.GetUnallocatedActualsRequest
+	138, // 138: ppc.v1.PPCService.CreateMachineGroup:output_type -> ppc.v1.CreateMachineGroupResponse
+	139, // 139: ppc.v1.PPCService.GetMachineGroup:output_type -> ppc.v1.GetMachineGroupResponse
+	140, // 140: ppc.v1.PPCService.UpdateMachineGroup:output_type -> ppc.v1.UpdateMachineGroupResponse
+	141, // 141: ppc.v1.PPCService.DeleteMachineGroup:output_type -> ppc.v1.DeleteMachineGroupResponse
+	142, // 142: ppc.v1.PPCService.ListMachineGroups:output_type -> ppc.v1.ListMachineGroupsResponse
+	143, // 143: ppc.v1.PPCService.CreateMachine:output_type -> ppc.v1.CreateMachineResponse
+	144, // 144: ppc.v1.PPCService.GetMachine:output_type -> ppc.v1.GetMachineResponse
+	145, // 145: ppc.v1.PPCService.UpdateMachine:output_type -> ppc.v1.UpdateMachineResponse
+	146, // 146: ppc.v1.PPCService.ListMachines:output_type -> ppc.v1.ListMachinesResponse
+	147, // 147: ppc.v1.PPCService.SyncMachines:output_type -> ppc.v1.SyncMachinesResponse
+	148, // 148: ppc.v1.PPCService.CreateCustomer:output_type -> ppc.v1.CreateCustomerResponse
+	149, // 149: ppc.v1.PPCService.GetCustomer:output_type -> ppc.v1.GetCustomerResponse
+	150, // 150: ppc.v1.PPCService.UpdateCustomer:output_type -> ppc.v1.UpdateCustomerResponse
+	151, // 151: ppc.v1.PPCService.ListCustomers:output_type -> ppc.v1.ListCustomersResponse
+	152, // 152: ppc.v1.PPCService.SyncCustomers:output_type -> ppc.v1.SyncCustomersResponse
+	153, // 153: ppc.v1.PPCService.ExportCustomers:output_type -> ppc.v1.ExportCustomersResponse
+	154, // 154: ppc.v1.PPCService.ImportCustomers:output_type -> ppc.v1.ImportCustomersResponse
+	155, // 155: ppc.v1.PPCService.DownloadCustomerTemplate:output_type -> ppc.v1.DownloadCustomerTemplateResponse
+	156, // 156: ppc.v1.PPCService.CreateLotMaster:output_type -> ppc.v1.CreateLotMasterResponse
+	157, // 157: ppc.v1.PPCService.GetLotMaster:output_type -> ppc.v1.GetLotMasterResponse
+	158, // 158: ppc.v1.PPCService.UpdateLotMaster:output_type -> ppc.v1.UpdateLotMasterResponse
+	159, // 159: ppc.v1.PPCService.DeleteLotMaster:output_type -> ppc.v1.DeleteLotMasterResponse
+	160, // 160: ppc.v1.PPCService.ListLotMasters:output_type -> ppc.v1.ListLotMastersResponse
+	161, // 161: ppc.v1.PPCService.SyncLots:output_type -> ppc.v1.SyncLotsResponse
+	162, // 162: ppc.v1.PPCService.CreateProductPPCConfig:output_type -> ppc.v1.CreateProductPPCConfigResponse
+	163, // 163: ppc.v1.PPCService.GetProductPPCConfig:output_type -> ppc.v1.GetProductPPCConfigResponse
+	164, // 164: ppc.v1.PPCService.UpdateProductPPCConfig:output_type -> ppc.v1.UpdateProductPPCConfigResponse
+	165, // 165: ppc.v1.PPCService.DeleteProductPPCConfig:output_type -> ppc.v1.DeleteProductPPCConfigResponse
+	166, // 166: ppc.v1.PPCService.ListProductPPCConfigs:output_type -> ppc.v1.ListProductPPCConfigsResponse
+	167, // 167: ppc.v1.PPCService.CreateProductMachineCapacity:output_type -> ppc.v1.CreateProductMachineCapacityResponse
+	168, // 168: ppc.v1.PPCService.GetProductMachineCapacity:output_type -> ppc.v1.GetProductMachineCapacityResponse
+	169, // 169: ppc.v1.PPCService.UpdateProductMachineCapacity:output_type -> ppc.v1.UpdateProductMachineCapacityResponse
+	170, // 170: ppc.v1.PPCService.DeleteProductMachineCapacity:output_type -> ppc.v1.DeleteProductMachineCapacityResponse
+	171, // 171: ppc.v1.PPCService.ListProductMachineCapacities:output_type -> ppc.v1.ListProductMachineCapacitiesResponse
+	172, // 172: ppc.v1.PPCService.CreateProductMachineParameter:output_type -> ppc.v1.CreateProductMachineParameterResponse
+	173, // 173: ppc.v1.PPCService.GetProductMachineParameter:output_type -> ppc.v1.GetProductMachineParameterResponse
+	174, // 174: ppc.v1.PPCService.UpdateProductMachineParameter:output_type -> ppc.v1.UpdateProductMachineParameterResponse
+	175, // 175: ppc.v1.PPCService.DeleteProductMachineParameter:output_type -> ppc.v1.DeleteProductMachineParameterResponse
+	176, // 176: ppc.v1.PPCService.ListProductMachineParameters:output_type -> ppc.v1.ListProductMachineParametersResponse
+	177, // 177: ppc.v1.PPCService.CreateOverrunThresholdConfig:output_type -> ppc.v1.CreateOverrunThresholdConfigResponse
+	178, // 178: ppc.v1.PPCService.GetOverrunThresholdConfig:output_type -> ppc.v1.GetOverrunThresholdConfigResponse
+	179, // 179: ppc.v1.PPCService.UpdateOverrunThresholdConfig:output_type -> ppc.v1.UpdateOverrunThresholdConfigResponse
+	180, // 180: ppc.v1.PPCService.DeleteOverrunThresholdConfig:output_type -> ppc.v1.DeleteOverrunThresholdConfigResponse
+	181, // 181: ppc.v1.PPCService.ListOverrunThresholdConfigs:output_type -> ppc.v1.ListOverrunThresholdConfigsResponse
+	182, // 182: ppc.v1.PPCService.CreateDowntimeReasonMaster:output_type -> ppc.v1.CreateDowntimeReasonMasterResponse
+	183, // 183: ppc.v1.PPCService.GetDowntimeReasonMaster:output_type -> ppc.v1.GetDowntimeReasonMasterResponse
+	184, // 184: ppc.v1.PPCService.UpdateDowntimeReasonMaster:output_type -> ppc.v1.UpdateDowntimeReasonMasterResponse
+	185, // 185: ppc.v1.PPCService.DeleteDowntimeReasonMaster:output_type -> ppc.v1.DeleteDowntimeReasonMasterResponse
+	186, // 186: ppc.v1.PPCService.ListDowntimeReasonMasters:output_type -> ppc.v1.ListDowntimeReasonMastersResponse
+	187, // 187: ppc.v1.PPCService.CreateWasteCategoryMaster:output_type -> ppc.v1.CreateWasteCategoryMasterResponse
+	188, // 188: ppc.v1.PPCService.GetWasteCategoryMaster:output_type -> ppc.v1.GetWasteCategoryMasterResponse
+	189, // 189: ppc.v1.PPCService.UpdateWasteCategoryMaster:output_type -> ppc.v1.UpdateWasteCategoryMasterResponse
+	190, // 190: ppc.v1.PPCService.DeleteWasteCategoryMaster:output_type -> ppc.v1.DeleteWasteCategoryMasterResponse
+	191, // 191: ppc.v1.PPCService.ListWasteCategoryMasters:output_type -> ppc.v1.ListWasteCategoryMastersResponse
+	192, // 192: ppc.v1.PPCService.ListSalesOrderStaging:output_type -> ppc.v1.ListSalesOrderStagingResponse
+	193, // 193: ppc.v1.PPCService.ListSalesOrderStagingIds:output_type -> ppc.v1.ListSalesOrderStagingIdsResponse
+	194, // 194: ppc.v1.PPCService.SetStagingProduct:output_type -> ppc.v1.SetStagingProductResponse
+	195, // 195: ppc.v1.PPCService.CreateDemand:output_type -> ppc.v1.CreateDemandResponse
+	196, // 196: ppc.v1.PPCService.GetDemand:output_type -> ppc.v1.GetDemandResponse
+	197, // 197: ppc.v1.PPCService.UpdateDemand:output_type -> ppc.v1.UpdateDemandResponse
+	198, // 198: ppc.v1.PPCService.MapDemandProduct:output_type -> ppc.v1.MapDemandProductResponse
+	199, // 199: ppc.v1.PPCService.DeleteDemand:output_type -> ppc.v1.DeleteDemandResponse
+	200, // 200: ppc.v1.PPCService.ListDemands:output_type -> ppc.v1.ListDemandsResponse
+	201, // 201: ppc.v1.PPCService.ConfirmDemand:output_type -> ppc.v1.ConfirmDemandResponse
+	202, // 202: ppc.v1.PPCService.PullFromOrion:output_type -> ppc.v1.PullFromOrionResponse
+	203, // 203: ppc.v1.PPCService.ListCarryForwardCandidates:output_type -> ppc.v1.ListCarryForwardCandidatesResponse
+	204, // 204: ppc.v1.PPCService.ProcessCarryForward:output_type -> ppc.v1.ProcessCarryForwardResponse
+	205, // 205: ppc.v1.PPCService.ApproveMTSDemand:output_type -> ppc.v1.ApproveMTSDemandResponse
+	206, // 206: ppc.v1.PPCService.CreatePlanItem:output_type -> ppc.v1.CreatePlanItemResponse
+	207, // 207: ppc.v1.PPCService.GetPlanItem:output_type -> ppc.v1.GetPlanItemResponse
+	208, // 208: ppc.v1.PPCService.UpdatePlanItem:output_type -> ppc.v1.UpdatePlanItemResponse
+	209, // 209: ppc.v1.PPCService.DeletePlanItem:output_type -> ppc.v1.DeletePlanItemResponse
+	210, // 210: ppc.v1.PPCService.ListPlanItems:output_type -> ppc.v1.ListPlanItemsResponse
+	211, // 211: ppc.v1.PPCService.GetGanttView:output_type -> ppc.v1.GetGanttViewResponse
+	212, // 212: ppc.v1.PPCService.ListPlanCarryForwardCandidates:output_type -> ppc.v1.ListPlanCarryForwardCandidatesResponse
+	213, // 213: ppc.v1.PPCService.ProcessPlanCarryForward:output_type -> ppc.v1.ProcessPlanCarryForwardResponse
+	214, // 214: ppc.v1.PPCService.ListWorkOrderCarryForwardCandidates:output_type -> ppc.v1.ListWorkOrderCarryForwardCandidatesResponse
+	215, // 215: ppc.v1.PPCService.ProcessWorkOrderCarryForward:output_type -> ppc.v1.ProcessWorkOrderCarryForwardResponse
+	216, // 216: ppc.v1.PPCService.CreateWorkOrder:output_type -> ppc.v1.CreateWorkOrderResponse
+	217, // 217: ppc.v1.PPCService.GetWorkOrder:output_type -> ppc.v1.GetWorkOrderResponse
+	218, // 218: ppc.v1.PPCService.UpdateWorkOrder:output_type -> ppc.v1.UpdateWorkOrderResponse
+	219, // 219: ppc.v1.PPCService.DeleteWorkOrder:output_type -> ppc.v1.DeleteWorkOrderResponse
+	220, // 220: ppc.v1.PPCService.ListWorkOrders:output_type -> ppc.v1.ListWorkOrdersResponse
+	221, // 221: ppc.v1.PPCService.ListMergeCandidates:output_type -> ppc.v1.ListMergeCandidatesResponse
+	222, // 222: ppc.v1.PPCService.ResolveWOParameters:output_type -> ppc.v1.ResolveWOParametersResponse
+	223, // 223: ppc.v1.PPCService.SaveWOParameters:output_type -> ppc.v1.SaveWOParametersResponse
+	224, // 224: ppc.v1.PPCService.SaveWORmAllocations:output_type -> ppc.v1.SaveWORmAllocationsResponse
+	225, // 225: ppc.v1.PPCService.PopulateWORmFromRoute:output_type -> ppc.v1.PopulateWORmFromRouteResponse
+	226, // 226: ppc.v1.PPCService.SaveWOExecution:output_type -> ppc.v1.SaveWOExecutionResponse
+	227, // 227: ppc.v1.PPCService.ListWOExecutions:output_type -> ppc.v1.ListWOExecutionsResponse
+	228, // 228: ppc.v1.PPCService.SubmitWO:output_type -> ppc.v1.SubmitWOResponse
+	229, // 229: ppc.v1.PPCService.ApproveWOParameter:output_type -> ppc.v1.ApproveWOParameterResponse
+	230, // 230: ppc.v1.PPCService.ApproveWO:output_type -> ppc.v1.ApproveWOResponse
+	231, // 231: ppc.v1.PPCService.RejectWO:output_type -> ppc.v1.RejectWOResponse
+	232, // 232: ppc.v1.PPCService.CreateWOReference:output_type -> ppc.v1.CreateWOReferenceResponse
+	233, // 233: ppc.v1.PPCService.GetWOProductionActual:output_type -> ppc.v1.GetWOProductionActualResponse
+	234, // 234: ppc.v1.PPCService.AdjustWOActual:output_type -> ppc.v1.AdjustWOActualResponse
+	235, // 235: ppc.v1.PPCService.SuggestWOActual:output_type -> ppc.v1.SuggestWOActualResponse
+	236, // 236: ppc.v1.PPCService.SubmitShiftEntry:output_type -> ppc.v1.SubmitShiftEntryResponse
+	237, // 237: ppc.v1.PPCService.SubmitAreaShiftLog:output_type -> ppc.v1.SubmitAreaShiftLogResponse
+	238, // 238: ppc.v1.PPCService.ListMachineShiftLogs:output_type -> ppc.v1.ListMachineShiftLogsResponse
+	239, // 239: ppc.v1.PPCService.RecalcEfficiency:output_type -> ppc.v1.RecalcEfficiencyResponse
+	240, // 240: ppc.v1.PPCService.ListEfficiencySnapshots:output_type -> ppc.v1.ListEfficiencySnapshotsResponse
+	241, // 241: ppc.v1.PPCService.CreateShiftLogNote:output_type -> ppc.v1.CreateShiftLogNoteResponse
+	242, // 242: ppc.v1.PPCService.GetShiftLogNote:output_type -> ppc.v1.GetShiftLogNoteResponse
+	243, // 243: ppc.v1.PPCService.UpdateShiftLogNote:output_type -> ppc.v1.UpdateShiftLogNoteResponse
+	244, // 244: ppc.v1.PPCService.DeleteShiftLogNote:output_type -> ppc.v1.DeleteShiftLogNoteResponse
+	245, // 245: ppc.v1.PPCService.ListShiftLogNotes:output_type -> ppc.v1.ListShiftLogNotesResponse
+	246, // 246: ppc.v1.PPCService.GetMorningReview:output_type -> ppc.v1.GetMorningReviewResponse
+	247, // 247: ppc.v1.PPCService.GetBalanceForSale:output_type -> ppc.v1.GetBalanceForSaleResponse
+	248, // 248: ppc.v1.PPCService.GetDailyPerformance:output_type -> ppc.v1.GetDailyPerformanceResponse
+	249, // 249: ppc.v1.PPCService.GetChangeoverEvent:output_type -> ppc.v1.GetChangeoverEventResponse
+	250, // 250: ppc.v1.PPCService.ListChangeoverEvents:output_type -> ppc.v1.ListChangeoverEventsResponse
+	251, // 251: ppc.v1.PPCService.DetectChangeover:output_type -> ppc.v1.DetectChangeoverResponse
+	252, // 252: ppc.v1.PPCService.CreateChangeoverEvent:output_type -> ppc.v1.CreateChangeoverEventResponse
+	253, // 253: ppc.v1.PPCService.StartChangeover:output_type -> ppc.v1.StartChangeoverResponse
+	254, // 254: ppc.v1.PPCService.UpdateChangeoverActual:output_type -> ppc.v1.UpdateChangeoverActualResponse
+	255, // 255: ppc.v1.PPCService.ListWOGradeActuals:output_type -> ppc.v1.ListWOGradeActualsResponse
+	256, // 256: ppc.v1.PPCService.CreateCommonLot:output_type -> ppc.v1.CreateCommonLotResponse
+	257, // 257: ppc.v1.PPCService.GetCommonLot:output_type -> ppc.v1.GetCommonLotResponse
+	258, // 258: ppc.v1.PPCService.ListCommonLots:output_type -> ppc.v1.ListCommonLotsResponse
+	259, // 259: ppc.v1.PPCService.ExportDailyPerformance:output_type -> ppc.v1.ExportDailyPerformanceResponse
+	260, // 260: ppc.v1.PPCService.CreatePpcLookup:output_type -> ppc.v1.CreatePpcLookupResponse
+	261, // 261: ppc.v1.PPCService.GetPpcLookup:output_type -> ppc.v1.GetPpcLookupResponse
+	262, // 262: ppc.v1.PPCService.UpdatePpcLookup:output_type -> ppc.v1.UpdatePpcLookupResponse
+	263, // 263: ppc.v1.PPCService.DeletePpcLookup:output_type -> ppc.v1.DeletePpcLookupResponse
+	264, // 264: ppc.v1.PPCService.ListPpcLookups:output_type -> ppc.v1.ListPpcLookupsResponse
+	265, // 265: ppc.v1.PPCService.CreatePpcShift:output_type -> ppc.v1.CreatePpcShiftResponse
+	266, // 266: ppc.v1.PPCService.GetPpcShift:output_type -> ppc.v1.GetPpcShiftResponse
+	267, // 267: ppc.v1.PPCService.UpdatePpcShift:output_type -> ppc.v1.UpdatePpcShiftResponse
+	268, // 268: ppc.v1.PPCService.DeletePpcShift:output_type -> ppc.v1.DeletePpcShiftResponse
+	269, // 269: ppc.v1.PPCService.ListPpcShifts:output_type -> ppc.v1.ListPpcShiftsResponse
+	270, // 270: ppc.v1.PPCService.ListMlrEntries:output_type -> ppc.v1.ListMlrEntriesResponse
+	271, // 271: ppc.v1.PPCService.PinMlrEntry:output_type -> ppc.v1.PinMlrEntryResponse
+	272, // 272: ppc.v1.PPCService.UnpinMlrEntry:output_type -> ppc.v1.UnpinMlrEntryResponse
+	273, // 273: ppc.v1.PPCService.GetPlanItemProgress:output_type -> ppc.v1.GetPlanItemProgressResponse
+	274, // 274: ppc.v1.PPCService.GetDemandProgress:output_type -> ppc.v1.GetDemandProgressResponse
+	275, // 275: ppc.v1.PPCService.GetUnallocatedActuals:output_type -> ppc.v1.GetUnallocatedActualsResponse
+	138, // [138:276] is the sub-list for method output_type
+	0,   // [0:138] is the sub-list for method input_type
 	0,   // [0:0] is the sub-list for extension type_name
 	0,   // [0:0] is the sub-list for extension extendee
 	0,   // [0:0] is the sub-list for field type_name
@@ -713,8 +743,10 @@ func file_ppc_v1_ppc_service_proto_init() {
 	file_ppc_v1_dashboard_proto_init()
 	file_ppc_v1_demand_proto_init()
 	file_ppc_v1_master_proto_init()
+	file_ppc_v1_mlr_match_proto_init()
 	file_ppc_v1_packing_proto_init()
 	file_ppc_v1_plan_item_proto_init()
+	file_ppc_v1_plan_progress_proto_init()
 	file_ppc_v1_work_order_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

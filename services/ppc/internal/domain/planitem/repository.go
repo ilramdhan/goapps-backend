@@ -57,6 +57,12 @@ type Coverage struct {
 	// excluding work orders that were cancelled or rejected — those consumed
 	// nothing and their share is legitimately still carryable.
 	QtyCovered float64
+	// QtyProducedMlr is the bobbin kg already produced for the item through the
+	// legacy MLR (PL006, PLD-04: v_mlr_actual_allocation). While work orders
+	// still live in the MLR app this is the only production debit; it never
+	// overlaps QtyCovered because MLR actuals are recorded only for lots without
+	// a PPC work order.
+	QtyProducedMlr float64
 	// WorkOrderCount counts the same non-void work orders.
 	WorkOrderCount int32
 	// QtyCarriedAway is SUM(qty_target) over every plan item anywhere that names
@@ -88,10 +94,11 @@ type CarryCandidate struct {
 // committed to work orders, and quantity already handed to a carried child in
 // any month. Subtracting only the first would let Aug→Sep followed by Aug→Oct
 // carry the same quantity twice, which is the double-count S-2.2 forbids.
+// Production already reported through the MLR (PL006) is debited too.
 // Clamped at zero: an over-contributing work order must never produce a
 // negative carry.
 func (c *CarryCandidate) QtyUncovered() float64 {
-	remaining := c.Item.QtyTarget() - c.Coverage.QtyCovered - c.Coverage.QtyCarriedAway
+	remaining := c.Item.QtyTarget() - c.Coverage.QtyCovered - c.Coverage.QtyProducedMlr - c.Coverage.QtyCarriedAway
 	if remaining < 0 {
 		return 0
 	}

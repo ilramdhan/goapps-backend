@@ -28,14 +28,19 @@ type TxtProductionRepo interface {
 	MatchWO(ctx context.Context, lotNo, machineNo string) (woID int64, area string, ok bool, err error)
 	LotStdWeights(ctx context.Context, lotNo string) (full, unfull float64, ok bool, err error)
 	UpsertProductionActual(ctx context.Context, in postgres.ProductionActualUpsert) error
+	UpsertMlrProductionActual(ctx context.Context, in postgres.MlrProductionActualUpsert) error
 }
 
-// Result summarizes a TXT ETL run.
+// Result summarizes a TXT or SPG ETL run. Unmatched counts aggregates without a
+// PPC work order; they are still recorded for the MLR (MlrRecorded): TXT/TWT in
+// mlr_production_actual (PL006), SPG in mlr_spg_actual per MLR sub-line (PL010),
+// and reach a plan item through the MLR match.
 type Result struct {
-	Pulled    int
-	Upserted  int
-	Unmatched int
-	OracleUp  bool
+	Pulled      int
+	Upserted    int
+	Unmatched   int
+	MlrRecorded int
+	OracleUp    bool
 }
 
 // TxtProductionETL is the incremental TXT/TWT production ETL usecase. It pulls
@@ -143,20 +148,13 @@ func aggregateRows(rows []oracle.TxtProductionRow) (map[aggKey]*aggValue, time.T
 }
 
 // processAggregate matches one aggregate to a WO and upserts its production-actual
-// row, computing the bobbin quantity from the lot's standard weights.
+// row, computing the bobbin quantity from the lot's standard weights. Without a
+// WO the aggregate goes to mlr_production_actual instead (PL006, PLD-04): while
+// work orders still live in the MLR app that is the normal path.
 func (e *TxtProductionETL) processAggregate(ctx context.Context, key aggKey, val *aggValue, res *Result) error {
 	woID, area, ok, err := e.repo.MatchWO(ctx, key.lotNo, key.machineNo)
 	if err != nil {
 		return err
-	}
-	if !ok {
-		res.Unmatched++
-		log.Warn().
-			Str("lot_no", key.lotNo).
-			Str("machine_no", key.machineNo).
-			Str("shift", key.shift).
-			Msg("txt production ETL: SYNC_FAILED, no matching WO")
-		return nil
 	}
 
 	stdFull, stdUnfull, hasLot, err := e.repo.LotStdWeights(ctx, key.lotNo)
@@ -166,6 +164,11 @@ func (e *TxtProductionETL) processAggregate(ctx context.Context, key aggKey, val
 	var qtyBobbin float64
 	if hasLot {
 		qtyBobbin = shared.QtyTXT(val.fullBobbins, val.unfullBobbins, stdFull, stdUnfull)
+	}
+
+	if !ok {
+		res.Unmatched++
+		return e.recordMlrActual(ctx, key, val, qtyBobbin, hasLot, res)
 	}
 
 	if area == "" {
@@ -189,5 +192,38 @@ func (e *TxtProductionETL) processAggregate(ctx context.Context, key aggKey, val
 		return err
 	}
 	res.Upserted++
+	return nil
+}
+
+// recordMlrActual stores a no-WO aggregate keyed by lot + machine. Which plan item
+// it feeds (or why none) is decided by v_mlr_actual_allocation, not here.
+func (e *TxtProductionETL) recordMlrActual(
+	ctx context.Context, key aggKey, val *aggValue, qtyBobbin float64, hasLot bool, res *Result,
+) error {
+	var qty *float64
+	if hasLot {
+		qty = &qtyBobbin
+	} else {
+		log.Warn().Str("lot_no", key.lotNo).Msg("txt production ETL: lot not in lot_master, MLR actual kept without kg")
+	}
+	in := postgres.MlrProductionActualUpsert{
+		LotNo:         key.lotNo,
+		MachineNo:     key.machineNo,
+		Date:          key.date,
+		Shift:         key.shift,
+		Area:          val.area,
+		TotalBobbins:  val.totalBobbins,
+		FullBobbins:   val.fullBobbins,
+		UnfullBobbins: val.unfullBobbins,
+		NormalBobs:    val.normalBobs,
+		DowngradeBobs: val.downgradeBobs,
+		PendingBobs:   val.pendingBobs,
+		PackCekBobs:   val.packCekBobs,
+		QtyBobbin:     qty,
+	}
+	if err := e.repo.UpsertMlrProductionActual(ctx, in); err != nil {
+		return err
+	}
+	res.MlrRecorded++
 	return nil
 }

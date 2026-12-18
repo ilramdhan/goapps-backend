@@ -15,6 +15,8 @@ import (
 // DOFF_OPTION SPG convention: 1=Full, 2=Unfull (INVERSE of TXT TRN_STS).
 // Sanity: GROSS = TRANSFERRED + CUT + NOT_TRANSFER;
 // TRANSFERRED = NORMAL + DOWNGRADE + NOT_CHECKED.
+// DoffCategory (PLD-06) is NORMAL, WASTE_RM, STARTUP_BREAK or CHANGEOVER; only NORMAL
+// doffs count toward plan progress. It is distinct from NormalBobs (bobbin quality).
 type SpgProductionRow struct {
 	LotNo          string
 	MachineLine    string
@@ -30,12 +32,13 @@ type SpgProductionRow struct {
 	DowngradeBobs  int
 	NotCheckedBobs int
 	WeightPerBob   float64
+	DoffCategory   string
 	LastUpdated    time.Time
 }
 
 const spgProductionQuery = `SELECT LOT_NO, MACHINE_LINE, DOFF_DATE, POSITION_NO, DOFF_NO, ` +
 	`DOFF_OPTION, GROSS_BOBBINS, TRANSFERRED_BOBS, CUT_BOBBINS, NOT_TRANSFER, ` +
-	`NORMAL_BOBS, DOWNGRADE_BOBS, NOT_CHECKED_BOBS, WEIGHT_PER_BOB, LAST_UPDATED ` +
+	`NORMAL_BOBS, DOWNGRADE_BOBS, NOT_CHECKED_BOBS, WEIGHT_PER_BOB, DOFF_CATEGORY, LAST_UPDATED ` +
 	`FROM MGTDAT.PPC_SPG_PRODUCTION WHERE LAST_UPDATED > :1 ORDER BY LAST_UPDATED`
 
 // ListSpgProduction reads incremental SPG production rows whose LAST_UPDATED is
@@ -74,6 +77,7 @@ func (c *Client) ListSpgProduction(ctx context.Context, watermark time.Time) ([]
 func scanSpgProductionRow(rows *sql.Rows) (SpgProductionRow, error) {
 	var (
 		lotNo, machineLine                       string
+		doffCategory                             sql.NullString
 		positionNo, doffNo, doffOption           sql.NullInt64
 		grossBobbins, transferredBob, cutBobbins sql.NullInt64
 		notTransfer, normalBobs, downgradeBobs   sql.NullInt64
@@ -84,7 +88,7 @@ func scanSpgProductionRow(rows *sql.Rows) (SpgProductionRow, error) {
 	if err := rows.Scan(
 		&lotNo, &machineLine, &doffDate, &positionNo, &doffNo,
 		&doffOption, &grossBobbins, &transferredBob, &cutBobbins, &notTransfer,
-		&normalBobs, &downgradeBobs, &notCheckedBobs, &weightPerBob, &lastUpdated,
+		&normalBobs, &downgradeBobs, &notCheckedBobs, &weightPerBob, &doffCategory, &lastUpdated,
 	); err != nil {
 		return SpgProductionRow{}, fmt.Errorf("scan PPC_SPG_PRODUCTION row: %w", err)
 	}
@@ -103,6 +107,7 @@ func scanSpgProductionRow(rows *sql.Rows) (SpgProductionRow, error) {
 		DowngradeBobs:  int(downgradeBobs.Int64),
 		NotCheckedBobs: int(notCheckedBobs.Int64),
 		WeightPerBob:   weightPerBob.Float64,
+		DoffCategory:   strings.ToUpper(strings.TrimSpace(doffCategory.String)),
 		LastUpdated:    lastUpdated,
 	}, nil
 }

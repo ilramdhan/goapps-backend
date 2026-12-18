@@ -38,6 +38,26 @@ type Service struct {
 	routes        RouteProvider
 	machineGroups MachineGroupResolver
 	demandLinks   DemandLinkChecker
+	changeHook    ChangeNotifier
+}
+
+// ChangeNotifier is told, without blocking, that plan items changed (PL005: the
+// MLR matcher re-evaluates its links). Nil-safe.
+type ChangeNotifier interface {
+	Notify()
+}
+
+// WithChangeNotifier attaches the plan-change hook.
+func (s *Service) WithChangeNotifier(n ChangeNotifier) *Service {
+	s.changeHook = n
+	return s
+}
+
+// notifyChanged fires the plan-change hook, if any.
+func (s *Service) notifyChanged() {
+	if s.changeHook != nil {
+		s.changeHook.Notify()
+	}
 }
 
 // WithDemandLinks attaches the demand product-link guard. Without one, plan
@@ -165,6 +185,7 @@ func (s *Service) Create(ctx context.Context, cmd CreateCommand) (*CreateResult,
 		if err := s.repo.Create(ctx, entity); err != nil {
 			return nil, err
 		}
+		s.notifyChanged()
 		return &CreateResult{Item: entity}, nil
 	}
 
@@ -176,6 +197,7 @@ func (s *Service) Create(ctx context.Context, cmd CreateCommand) (*CreateResult,
 	if err := s.repo.CreateBatch(ctx, batch); err != nil {
 		return nil, err
 	}
+	s.notifyChanged()
 	return &CreateResult{
 		Item:         entity,
 		Children:     cascade.items,
@@ -261,12 +283,17 @@ func (s *Service) Update(ctx context.Context, cmd UpdateCommand) (*planitemdomai
 	if err := s.repo.Update(ctx, entity, log); err != nil {
 		return nil, err
 	}
+	s.notifyChanged()
 	return entity, nil
 }
 
 // Delete removes a plan item by ID.
 func (s *Service) Delete(ctx context.Context, id int64) error {
-	return s.repo.Delete(ctx, id)
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+	s.notifyChanged()
+	return nil
 }
 
 // ListQuery carries inputs for listing plan items.

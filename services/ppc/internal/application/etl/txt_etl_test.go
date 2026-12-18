@@ -30,6 +30,7 @@ type stubTxtRepo struct {
 	lotUnfull     float64
 	lotOK         bool
 	upserts       []postgres.ProductionActualUpsert
+	mlrUpserts    []postgres.MlrProductionActualUpsert
 	advanceCalled bool
 }
 
@@ -52,6 +53,11 @@ func (r *stubTxtRepo) MatchWO(_ context.Context, _, _ string) (int64, string, bo
 
 func (r *stubTxtRepo) LotStdWeights(_ context.Context, _ string) (float64, float64, bool, error) {
 	return r.lotFull, r.lotUnfull, r.lotOK, nil
+}
+
+func (r *stubTxtRepo) UpsertMlrProductionActual(_ context.Context, in postgres.MlrProductionActualUpsert) error {
+	r.mlrUpserts = append(r.mlrUpserts, in)
+	return nil
 }
 
 func (r *stubTxtRepo) UpsertProductionActual(_ context.Context, in postgres.ProductionActualUpsert) error {
@@ -126,25 +132,46 @@ func TestTxtETLAggregatesAndComputesQty(t *testing.T) {
 	}
 }
 
-func TestTxtETLUnmatchedIsSkipped(t *testing.T) {
+// A lot without a PPC WO is not dropped (PL006): it is recorded for the MLR path,
+// with kg when the lot is known and without kg (nil) when it is not.
+func TestTxtETLNoWOGoesToMlrActual(t *testing.T) {
 	src := &stubTxtSource{rows: []oracle.TxtProductionRow{
 		{
 			LotNo: "nope", MachineNo: "X1", Area: "TXT",
 			TrnDate: fixtureDate(), TrnShift: "1", DoffNo: 1,
-			TotalBobbins: 5, FullBobbins: 5, LastUpdated: time.Now(),
+			TotalBobbins: 5, FullBobbins: 4, UnfullBobbins: 1, LastUpdated: time.Now(),
 		},
 	}}
-	repo := &stubTxtRepo{watermark: time.Unix(0, 0).UTC(), matchOK: false}
+	repo := &stubTxtRepo{watermark: time.Unix(0, 0).UTC(), matchOK: false, lotFull: 4, lotUnfull: 2, lotOK: true}
 	uc := NewTxtProductionETL(src, repo, 0)
 
 	res, err := uc.Run(context.Background())
 	if err != nil {
 		t.Fatalf("Run error: %v", err)
 	}
-	if res.Unmatched != 1 || res.Upserted != 0 {
-		t.Errorf("unmatched=%d upserted=%d, want 1/0", res.Unmatched, res.Upserted)
+	if res.Unmatched != 1 || res.Upserted != 0 || res.MlrRecorded != 1 {
+		t.Errorf("unmatched=%d upserted=%d mlr=%d, want 1/0/1", res.Unmatched, res.Upserted, res.MlrRecorded)
 	}
 	if len(repo.upserts) != 0 {
-		t.Errorf("expected no upserts for unmatched row")
+		t.Errorf("expected no WO upserts for a lot without WO")
+	}
+	if len(repo.mlrUpserts) != 1 {
+		t.Fatalf("expected 1 MLR actual upsert, got %d", len(repo.mlrUpserts))
+	}
+	got := repo.mlrUpserts[0]
+	if got.LotNo != "nope" || got.MachineNo != "X1" || got.Shift != "1" || got.Area != "TXT" {
+		t.Errorf("key = %+v", got)
+	}
+	if got.QtyBobbin == nil || *got.QtyBobbin != 18.0 {
+		t.Errorf("QtyBobbin = %v, want 18 (4*4 + 1*2)", got.QtyBobbin)
+	}
+
+	repo.lotOK = false
+	repo.mlrUpserts = nil
+	if _, err := uc.Run(context.Background()); err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if len(repo.mlrUpserts) != 1 || repo.mlrUpserts[0].QtyBobbin != nil {
+		t.Errorf("unknown lot: want one upsert with nil qty, got %+v", repo.mlrUpserts)
 	}
 }

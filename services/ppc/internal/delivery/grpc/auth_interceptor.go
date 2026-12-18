@@ -256,9 +256,14 @@ func PermissionInterceptor() grpc.UnaryServerInterceptor {
 }
 
 // rpcPermissions maps a fully-qualified gRPC method to the ppc.* permission
-// code it requires. Intentionally empty during Phase-1 scaffolding; per-RPC
-// mappings are added alongside the business handlers (plan-03+).
-var rpcPermissions = map[string]string{}
+// code it requires. Only the RPCs listed here are gated; every other method needs
+// authentication only (Phase-1 scaffolding). MLR match (PL008): view to read the
+// list, update to pin or unpin an entry.
+var rpcPermissions = map[string]string{
+	"/ppc.v1.PPCService/ListMlrEntries": "ppc.plan.mlrmatch.view",
+	"/ppc.v1.PPCService/PinMlrEntry":    "ppc.plan.mlrmatch.update",
+	"/ppc.v1.PPCService/UnpinMlrEntry":  "ppc.plan.mlrmatch.update",
+}
 
 // getRequiredPermission returns the permission code needed for a method, or ""
 // when the method requires only authenticated access.

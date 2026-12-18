@@ -27,7 +27,9 @@ import (
 	machineapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/machine"
 	machinegroupapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/machinegroup"
 	"github.com/mutugading/goapps-backend/services/ppc/internal/application/machinesync"
+	mlrmatchapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/mlrmatch"
 	planitemapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/planitem"
+	planprogressapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/planprogress"
 	productconfigapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/productconfig"
 	pmpapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/productmachineparameter"
 	shiftapp "github.com/mutugading/goapps-backend/services/ppc/internal/application/shift"
@@ -128,7 +130,9 @@ func run() error {
 	)
 
 	// Layer-3 WO service (shared by the gRPC handler + auto-approve worker).
-	// Notifier + snapshot builder are nil in Phase-1 (wired later).
+	// Notifier is nil in Phase-1 (wired later). The snapshot builder freezes the
+	// product spec + packing at PM approval (PRD 05).
+	lotSpecSource := financeclient.NewLotSpecSource(lookupClient)
 	woService := workorderapp.NewService(woRepo, workorderapp.Deps{
 		Machines:     postgres.NewMachineAreaLookup(machineRepo),
 		MachineNames: postgres.NewMachineNoLookup(machineRepo),
@@ -137,9 +141,10 @@ func run() error {
 		Resolver:     resolver,
 		RouteRms:     financeclient.NewRouteRmSource(lookupClient),
 		Merge:        postgres.NewMergeCandidateLookup(db),
-		LotSpecs:     financeclient.NewLotSpecSource(lookupClient),
+		LotSpecs:     lotSpecSource,
 		LotProv:      postgres.NewLotProvisioner(db),
 		WOCarryRepo:  postgres.NewWOCarryRepository(db),
+		Snapshots:    workorderapp.NewParamSnapshotBuilder(resolver, lotSpecSource),
 	})
 
 	// Dual-approval auto-approve worker (1-min ticker, AUTO_APPROVE_HOURS window).
@@ -176,10 +181,21 @@ func run() error {
 	// Packing grade-actual ETL (Phase 3): PPC_GRADE_ACTUAL → wo_grade_actual,
 	// which makes the suggest-chain P1 (PACKING_DONE) branch live.
 	gradeETL := etlapp.NewGradeActualETL(oracleGradeSource(oracleClient), etlRepo, cfg.ETL.WatermarkBufferMinutes)
+	// Legacy MLR entries (PL004, PLD-02): bridge plan items to bobbin actuals while
+	// work orders still live in the MLR app.
+	// PL005 / PLD-03: link running MLR entries to plan items after each MLR ETL
+	// run, and in the background whenever plan items change.
+	mlrMatchService := mlrmatchapp.NewService(postgres.NewMlrMatchRepository(db),
+		financeclient.NewStagingResolver(lookupClient))
+	mlrMatchTrigger := mlrmatchapp.NewTrigger(mlrMatchService)
+	go mlrMatchTrigger.Start(ctx)
+	mlrETL := etlapp.NewMlrEntryETL(oracleMlrSource(oracleClient), etlRepo, cfg.ETL.WatermarkBufferMinutes).
+		WithAfterRun(mlrMatchService.AfterETL)
 	go worker.NewTxtProductionETLWorker(txtETL, time.Duration(cfg.ETL.IntervalMinutes)*time.Minute).Start(ctx)
 	go worker.NewSpgProductionETLWorker(spgETL, time.Duration(cfg.ETL.IntervalMinutes)*time.Minute).Start(ctx)
 	go worker.NewSoStagingETLWorker(soETL, time.Duration(cfg.ETL.SOIntervalMinutes)*time.Minute).Start(ctx)
 	go worker.NewGradeActualETLWorker(gradeETL, time.Duration(cfg.ETL.IntervalMinutes)*time.Minute).Start(ctx)
+	go worker.NewMlrEntryETLWorker(mlrETL, time.Duration(cfg.ETL.IntervalMinutes)*time.Minute).Start(ctx)
 
 	// Daily Performance (v1.2): shift-entry, efficiency engine (derived-only from
 	// well-known pinned params), snapshot roll-up worker, shift-log notes.
@@ -221,6 +237,8 @@ func run() error {
 		etlRepo:        etlRepo,
 		customer:       customerService,
 		lot:            lotService,
+		planChange:     mlrMatchTrigger,
+		mlrMatch:       mlrMatchService,
 	})
 
 	return startServers(ctx, cfg, ppcHandler)
@@ -291,6 +309,15 @@ func oracleGradeSource(c *oracle.Client) etlapp.GradeActualSource {
 	return c
 }
 
+// oracleMlrSource adapts the Oracle client to the MLR entry source, returning a
+// true nil interface when Oracle is unavailable.
+func oracleMlrSource(c *oracle.Client) etlapp.MlrEntrySource {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
 // buildDailyPerfService wires the Daily Performance application service from the
 // daily-perf repository plus the shared parameter resolver (for well-known
 // efficiency params). The base repository satisfies most ports directly; the
@@ -330,6 +357,8 @@ type ppcDeps struct {
 	demandService  *demandapp.Service
 	customer       *customerapp.Service
 	lot            *lotapp.Service
+	planChange     *mlrmatchapp.Trigger
+	mlrMatch       *mlrmatchapp.Service
 }
 
 // buildPPCHandler wires repositories and application services into the composite
@@ -353,7 +382,8 @@ func buildPPCHandler(d ppcDeps) *grpcdelivery.PPCHandler {
 			WithCapacity(postgres.NewCapacityRepository(db)).
 			WithRoutes(d.validator).
 			WithMachineGroups(postgres.NewProductConfigRepository(db)).
-			WithDemandLinks(d.demandService),
+			WithDemandLinks(d.demandService).
+			WithChangeNotifier(d.planChange),
 		WorkOrder:         d.woService,
 		Suggest:           d.suggestService,
 		DailyPerf:         d.dailyPerf,
@@ -366,6 +396,8 @@ func buildPPCHandler(d ppcDeps) *grpcdelivery.PPCHandler {
 		DailyPerfExporter: dpapp.NewExporter(postgres.NewDailyPerfRepository(db)),
 		Lookup:            lookupapp.NewService(postgres.NewLookupRepository(db)),
 		Shift:             shiftapp.NewService(postgres.NewShiftRepository(db)),
+		MlrMatch:          d.mlrMatch,
+		PlanProgress:      planprogressapp.NewService(postgres.NewPlanProgressRepository(db)),
 	})
 }
 

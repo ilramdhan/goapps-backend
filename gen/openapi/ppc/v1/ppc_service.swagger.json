@@ -3062,6 +3062,154 @@
         ]
       }
     },
+    "/api/v1/ppc/mlr-entries": {
+      "get": {
+        "summary": "── MLR match (PL008) ──────────────────────────────────────────────────────\nListMlrEntries lists MLR entries with their plan item match result.",
+        "operationId": "PPCService_ListMlrEntries",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListMlrEntriesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "matchStatus",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "matchReason",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "month",
+            "description": "YYYY-MM of the MLR date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "trans no, SO, item, lot or machine",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "planItemId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "PPCService"
+        ]
+      }
+    },
+    "/api/v1/ppc/mlr-entries/{sysId}/pin": {
+      "post": {
+        "summary": "PinMlrEntry links an MLR entry to a plan item by hand.",
+        "operationId": "PPCService_PinMlrEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PinMlrEntryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "sysId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PPCServicePinMlrEntryBody"
+            }
+          }
+        ],
+        "tags": [
+          "PPCService"
+        ]
+      }
+    },
+    "/api/v1/ppc/mlr-entries/{sysId}/unpin": {
+      "post": {
+        "summary": "UnpinMlrEntry removes a manual link; the matcher evaluates the entry again.",
+        "operationId": "PPCService_UnpinMlrEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UnpinMlrEntryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "sysId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "PPCService"
+        ]
+      }
+    },
     "/api/v1/ppc/overrun-thresholds": {
       "get": {
         "summary": "ListOverrunThresholdConfigs lists over-production thresholds.",
@@ -3647,6 +3795,117 @@
             "schema": {
               "$ref": "#/definitions/PPCServiceProcessPlanCarryForwardBody"
             }
+          }
+        ],
+        "tags": [
+          "PPCService"
+        ]
+      }
+    },
+    "/api/v1/ppc/plan-progress/demands": {
+      "get": {
+        "summary": "GetDemandProgress returns actual vs original qty for demands.",
+        "operationId": "PPCService_GetDemandProgress",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetDemandProgressResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "demandIds",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "PPCService"
+        ]
+      }
+    },
+    "/api/v1/ppc/plan-progress/plan-items": {
+      "get": {
+        "summary": "── Plan progress from MLR actuals (PL009) ─────────────────────────────────\nGetPlanItemProgress returns actual vs target for plan items.",
+        "operationId": "PPCService_GetPlanItemProgress",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetPlanItemProgressResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "planItemIds",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "PPCService"
+        ]
+      }
+    },
+    "/api/v1/ppc/plan-progress/unallocated": {
+      "get": {
+        "summary": "GetUnallocatedActuals summarizes MLR actuals that reached no plan item.",
+        "operationId": "PPCService_GetUnallocatedActuals",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetUnallocatedActualsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "fromDate",
+            "description": "YYYY-MM-DD",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "toDate",
+            "description": "YYYY-MM-DD",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -5778,6 +6037,16 @@
       },
       "description": "MapDemandProduct maps a product onto a demand with no product yet mapped\n(e.g. an Orion-pulled demand). Rejected if the demand is already mapped."
     },
+    "PPCServicePinMlrEntryBody": {
+      "type": "object",
+      "properties": {
+        "planItemId": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "PinMlrEntry links an MLR entry to a plan item by hand. The matcher never\noverwrites a pinned entry until it is unpinned."
+    },
     "PPCServicePopulateWORmFromRouteBody": {
       "type": "object",
       "properties": {
@@ -7858,6 +8127,29 @@
       },
       "description": "Demand is a Layer-1 production commitment."
     },
+    "v1DemandProgress": {
+      "type": "object",
+      "properties": {
+        "demandId": {
+          "type": "string",
+          "format": "int64"
+        },
+        "qtyTarget": {
+          "type": "string"
+        },
+        "qtyActual": {
+          "type": "string"
+        },
+        "qtyRemaining": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "title": "NOT_STARTED / PARTIAL / FULFILLED"
+        }
+      },
+      "description": "DemandProgress is the actual-vs-original position of one demand, summed over\nits FG_DELIVERY plan items."
+    },
     "v1DemandSource": {
       "type": "string",
       "enum": [
@@ -8296,6 +8588,21 @@
         }
       }
     },
+    "v1GetDemandProgressResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DemandProgress"
+          }
+        }
+      }
+    },
     "v1GetDemandResponse": {
       "type": "object",
       "properties": {
@@ -8422,6 +8729,21 @@
         }
       }
     },
+    "v1GetPlanItemProgressResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PlanItemProgress"
+          }
+        }
+      }
+    },
     "v1GetPlanItemResponse": {
       "type": "object",
       "properties": {
@@ -8496,6 +8818,21 @@
         },
         "data": {
           "$ref": "#/definitions/v1ShiftLogNote"
+        }
+      }
+    },
+    "v1GetUnallocatedActualsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UnallocatedActual"
+          }
         }
       }
     },
@@ -8801,6 +9138,27 @@
             "type": "object",
             "$ref": "#/definitions/v1PlanItem"
           }
+        }
+      }
+    },
+    "v1ListMlrEntriesResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MlrEntry"
+          }
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse"
+        },
+        "summary": {
+          "$ref": "#/definitions/v1MlrMatchSummary"
         }
       }
     },
@@ -9373,6 +9731,124 @@
       },
       "description": "McEffCell is one machine-shift efficiency heatmap cell."
     },
+    "v1MlrEntry": {
+      "type": "object",
+      "properties": {
+        "sysId": {
+          "type": "string",
+          "title": "PTME_SYS_ID"
+        },
+        "transNo": {
+          "type": "string"
+        },
+        "area": {
+          "type": "string",
+          "title": "TXT / SPG"
+        },
+        "date": {
+          "type": "string",
+          "title": "YYYY-MM-DD"
+        },
+        "machineNo": {
+          "type": "string"
+        },
+        "lotNo": {
+          "type": "string"
+        },
+        "soNo": {
+          "type": "string",
+          "title": "contract no"
+        },
+        "itemCode": {
+          "type": "string"
+        },
+        "shadeCode": {
+          "type": "string"
+        },
+        "itemDesc": {
+          "type": "string"
+        },
+        "qty": {
+          "type": "string",
+          "title": "decimal-as-string (kg)"
+        },
+        "mlrStatus": {
+          "type": "string",
+          "title": "PTME_STATUS, \"5\" = running on the machine"
+        },
+        "sysIdRef": {
+          "type": "string",
+          "title": "continuation of this MLR entry"
+        },
+        "matchStatus": {
+          "type": "string",
+          "description": "MATCHED / UNMATCHED / AMBIGUOUS / PINNED; empty = not evaluated yet."
+        },
+        "matchRule": {
+          "type": "string",
+          "title": "R1 / R2 / R3, only when MATCHED"
+        },
+        "matchReason": {
+          "type": "string",
+          "title": "NO_PRODUCT / NO_DEMAND / DEMAND_NO_PLAN / NO_PLAN, only when UNMATCHED"
+        },
+        "planItemId": {
+          "type": "string",
+          "format": "int64"
+        },
+        "planItemType": {
+          "type": "string",
+          "title": "FG_DELIVERY / INTERMEDIATE / MTS"
+        },
+        "planItemStatus": {
+          "type": "string"
+        },
+        "planItemMonth": {
+          "type": "string",
+          "title": "YYYY-MM"
+        },
+        "matchedAt": {
+          "type": "string",
+          "title": "ISO-8601, last matcher or pin write"
+        },
+        "pinnedAt": {
+          "type": "string",
+          "title": "ISO-8601, only when PINNED"
+        },
+        "pinnedBy": {
+          "type": "string",
+          "format": "int64",
+          "title": "user id, only when PINNED"
+        }
+      },
+      "description": "MlrEntry is one MLR entry in the matcher's scope, with its match result."
+    },
+    "v1MlrMatchSummary": {
+      "type": "object",
+      "properties": {
+        "matched": {
+          "type": "string",
+          "format": "int64"
+        },
+        "unmatched": {
+          "type": "string",
+          "format": "int64"
+        },
+        "ambiguous": {
+          "type": "string",
+          "format": "int64"
+        },
+        "pinned": {
+          "type": "string",
+          "format": "int64"
+        },
+        "notEvaluated": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "MlrMatchSummary counts the entries of a list filter by match status. It\nignores the match_status filter itself so the tab counts stay stable."
+    },
     "v1MorningReviewIssue": {
       "type": "object",
       "properties": {
@@ -9536,6 +10012,17 @@
       "default": "PARAM_RESOLUTION_SOURCE_UNSPECIFIED",
       "description": "ParamResolutionSource is which layer of the WO parameter chain a resolved\nvalue came from (v1.2): WO-ref -\u003e product+machine -\u003e product -\u003e default.\n\n - PARAM_RESOLUTION_SOURCE_UNSPECIFIED: No value resolved.\n - PARAM_RESOLUTION_SOURCE_WO_REF: From referenced / last-running WO (layer 1).\n - PARAM_RESOLUTION_SOURCE_PRODUCT_MACHINE: From product_machine_parameter (layer 2).\n - PARAM_RESOLUTION_SOURCE_PRODUCT: From cost_product_parameter (layer 3).\n - PARAM_RESOLUTION_SOURCE_DEFAULT: From mst_parameter.default_value (layer 4)."
     },
+    "v1PinMlrEntryResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1MlrEntry"
+        }
+      }
+    },
     "v1PlanCarryAction": {
       "type": "string",
       "enum": [
@@ -9677,6 +10164,37 @@
         }
       },
       "description": "PlanItem is one Layer-2 planning row."
+    },
+    "v1PlanItemProgress": {
+      "type": "object",
+      "properties": {
+        "planItemId": {
+          "type": "string",
+          "format": "int64"
+        },
+        "qtyTarget": {
+          "type": "string"
+        },
+        "qtyActual": {
+          "type": "string"
+        },
+        "qtyRemaining": {
+          "type": "string",
+          "title": "target - actual, clamped at zero"
+        },
+        "status": {
+          "type": "string",
+          "description": "NOT_STARTED / PARTIAL / FULFILLED (derived, not stored)."
+        },
+        "runningMachineNo": {
+          "type": "string",
+          "description": "Machine and lot of the latest running (status 5) MLR linked to the item;\nempty when none is running."
+        },
+        "runningLotNo": {
+          "type": "string"
+        }
+      },
+      "description": "PlanItemProgress is the actual-vs-target position of one plan item plus the\nMLR currently feeding it."
     },
     "v1PlanItemStatus": {
       "type": "string",
@@ -10624,6 +11142,34 @@
       ],
       "default": "THRESHOLD_UNIT_UNSPECIFIED",
       "description": "ThresholdUnit is the unit an over-production threshold is expressed in.\n\n - THRESHOLD_UNIT_UNSPECIFIED: Default / none.\n - THRESHOLD_UNIT_PCT: Percentage over target.\n - THRESHOLD_UNIT_DOFF: Absolute doff (kg) over target."
+    },
+    "v1UnallocatedActual": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "title": "NO_MLR / MLR_UNMATCHED / MLR_AMBIGUOUS / MLR_PENDING"
+        },
+        "rows": {
+          "type": "string",
+          "format": "int64"
+        },
+        "qtyBobbin": {
+          "type": "string"
+        }
+      },
+      "description": "UnallocatedActual counts MLR actuals that reached no plan item, per reason."
+    },
+    "v1UnpinMlrEntryResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "data": {
+          "$ref": "#/definitions/v1MlrEntry"
+        }
+      }
     },
     "v1UpdateChangeoverActualResponse": {
       "type": "object",

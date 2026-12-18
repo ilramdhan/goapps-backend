@@ -76,6 +76,7 @@ func (w *ProductionETLWorker) runOnce(ctx context.Context) {
 		Int("pulled", res.Pulled).
 		Int("upserted", res.Upserted).
 		Int("unmatched", res.Unmatched).
+		Int("mlr_recorded", res.MlrRecorded).
 		Bool("oracle_used", res.OracleUp).
 		Dur("elapsed", time.Since(start)).
 		Msg("production ETL completed")

@@ -51,6 +51,14 @@ func coverageSubquery(alias string, voidStart int) (covered, count string, args 
 	return covered, count, args
 }
 
+// mlrProducedSubquery sums the kg produced for the aliased plan item through the
+// legacy MLR (PL006, PLD-04): TXT/TWT bobbin kg plus SPG transferred kg (PL010,
+// PLD-05). Lots without kg (unknown lot weights) count as 0.
+func mlrProducedSubquery(alias string) string {
+	return `COALESCE((SELECT SUM(v.mpa_qty_bobbin) FROM v_mlr_actual_allocation v
+			WHERE v.plan_item_id = ` + alias + `), 0)`
+}
+
 // carriedAwaySubqueries report what the aliased row has already handed to
 // carried children, from both angles the domain needs.
 //
@@ -101,9 +109,10 @@ func (r *PlanItemRepository) ListCarryCandidates(
 	covered, count, voidArgs := coverageSubquery("ppi.ppi_id", 3+len(carryEligibleStatuses))
 	args = append(args, voidArgs...)
 	qtyAway, months := carriedAwaySubqueries("ppi.ppi_id")
+	mlrProduced := mlrProducedSubquery("ppi.ppi_id")
 
 	query := `SELECT ` + planItemColumnsQualified + `,
-			` + covered + `, ` + count + `, ` + qtyAway + `, ` + months + `,
+			` + covered + `, ` + count + `, ` + qtyAway + `, ` + months + `, ` + mlrProduced + `,
 			` + demandLabelOfPlanItem + `
 		FROM production_plan_item ppi
 		WHERE ppi.ppi_month = $1
@@ -124,9 +133,10 @@ func (r *PlanItemRepository) ListCarryCandidates(
 			woCount        int32
 			qtyCarriedAway float64
 			carriedMonths  pq.StringArray
+			qtyMlr         float64
 			demandLabel    string
 		)
-		dest := append(dto.dest(), &qtyCovered, &woCount, &qtyCarriedAway, &carriedMonths, &demandLabel)
+		dest := append(dto.dest(), &qtyCovered, &woCount, &qtyCarriedAway, &carriedMonths, &qtyMlr, &demandLabel)
 		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("failed to scan plan carry candidate: %w", err)
 		}
@@ -134,6 +144,7 @@ func (r *PlanItemRepository) ListCarryCandidates(
 			Item: dto.toEntity(),
 			Coverage: planitem.Coverage{
 				QtyCovered:      qtyCovered,
+				QtyProducedMlr:  qtyMlr,
 				WorkOrderCount:  woCount,
 				QtyCarriedAway:  qtyCarriedAway,
 				CarriedToMonths: carriedMonths,
@@ -163,12 +174,12 @@ func (r *PlanItemRepository) CarryCoverage(
 	args = append(args, voidArgs...)
 	qtyAway, months := carriedAwaySubqueries("$1")
 
-	query := `SELECT ` + covered + `, ` + count + `, ` + qtyAway + `, ` + months
+	query := `SELECT ` + covered + `, ` + count + `, ` + qtyAway + `, ` + months + `, ` + mlrProducedSubquery("$1")
 
 	var c planitem.Coverage
 	var carriedMonths pq.StringArray
 	err := r.db.QueryRowContext(ctx, query, args...).
-		Scan(&c.QtyCovered, &c.WorkOrderCount, &c.QtyCarriedAway, &carriedMonths)
+		Scan(&c.QtyCovered, &c.WorkOrderCount, &c.QtyCarriedAway, &carriedMonths, &c.QtyProducedMlr)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return c, planitem.ErrNotFound

@@ -47,6 +47,7 @@ func (s *Service) ProcessPlanCarryForward(ctx context.Context, cmd ProcessPlanCa
 	if !source.IsCarryCandidate() {
 		return nil, planitemdomain.ErrNotCarryCandidate
 	}
+	defer s.notifyChanged()
 	if cmd.Action == planitemdomain.CarryActionCancel {
 		return nil, s.carryCancel(ctx, source, cmd.ActedBy)
 	}

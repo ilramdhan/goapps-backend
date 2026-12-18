@@ -234,9 +234,12 @@ func insertDowntimeTx(ctx context.Context, tx *sql.Tx, shiftLogID int64, e *dail
 		INSERT INTO downtime_event (
 			de_machine_id, de_wo_id, de_shift_log_id, de_ce_id, de_date, de_shift,
 			de_position_no, de_reason_id, de_start_at, de_end_at, de_duration_min,
-			de_lost_kg, de_notes, de_input_by, de_input_at
+			de_lost_kg, de_notes, de_input_by, de_input_at, de_loss_type
 		) VALUES ($1, $2::BIGINT, $3, $4::BIGINT, $5, $6, $7, $8, $9::TIMESTAMPTZ, $10::TIMESTAMPTZ,
-			$11::INT, $12::DECIMAL, $13, $14, $15)
+			$11::INT, $12::DECIMAL, $13, $14, $15,
+			-- PRD 13 v1.2: loss kind follows the reason category.
+			(SELECT CASE WHEN drm_category = 'IDLE_POSITION' THEN 'POSITION' ELSE 'TIME' END
+			   FROM downtime_reason_master WHERE drm_id = $8))
 		RETURNING de_id`
 	var id int64
 	err := tx.QueryRowContext(ctx, query,
