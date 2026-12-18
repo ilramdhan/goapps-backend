@@ -115,7 +115,7 @@ type fixture struct {
 	reader *fakeReader
 	speed  *parameter.Parameter // MC_SPEED numeric child of MC_CODE
 	label  *parameter.Parameter // MC_LABEL text child of MC_CODE
-	rpm    *parameter.Parameter // MC_RPM numeric child of MC_CODE (cleared when absent)
+	rpm    *parameter.Parameter // MC_RPM numeric child of MC_CODE (kept when master has no value)
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -159,7 +159,7 @@ func changeByCode(it Item, code string) (ValueChange, bool) {
 
 // --- tests ---
 
-func TestPlanSync_Machine_SetNumericTextAndClear(t *testing.T) {
+func TestPlanSync_Machine_SetNumericTextAndKeepOnMissing(t *testing.T) {
 	f := newFixture(t)
 	f.res.results["MACHINE|M1|MC_CODE"] = FillResult{Numeric: map[string]float64{"MC_SPEED": 1200.5}, Text: map[string]string{"MC_LABEL": "Fast"}}
 	f.reader.rows = []TriggerRow{mcRow(1, "M1")}
@@ -171,7 +171,7 @@ func TestPlanSync_Machine_SetNumericTextAndClear(t *testing.T) {
 	require.Len(t, pl.Items, 1)
 	it := pl.Items[0]
 	assert.Empty(t, it.SkipReason)
-	require.Len(t, it.Changes, 3)
+	require.Len(t, it.Changes, 2) // MC_RPM: master has no value → stored 30 kept
 
 	c, _ := changeByCode(it, "MC_SPEED")
 	assert.Equal(t, ChangeSet, c.Kind)
@@ -184,14 +184,12 @@ func TestPlanSync_Machine_SetNumericTextAndClear(t *testing.T) {
 	assert.Equal(t, "Fast", c.NewValue)
 	require.NotNil(t, c.NewText)
 
-	c, _ = changeByCode(it, "MC_RPM")
-	assert.Equal(t, ChangeClear, c.Kind)
-	assert.Equal(t, "30", c.OldValue)
-	assert.Empty(t, c.NewValue)
+	_, found := changeByCode(it, "MC_RPM")
+	assert.False(t, found, "master without a value must keep the stored row, never CLEAR")
 
 	assert.Equal(t, 1, pl.Summary.TotalProducts)
 	assert.Equal(t, 1, pl.Summary.ProductsWithChanges)
-	assert.Equal(t, 3, pl.Summary.TotalValueChanges)
+	assert.Equal(t, 2, pl.Summary.TotalValueChanges)
 	assert.Len(t, pl.Summary.Fingerprint, 64)
 }
 

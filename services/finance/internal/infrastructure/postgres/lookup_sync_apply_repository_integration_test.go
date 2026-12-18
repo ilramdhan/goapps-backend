@@ -100,7 +100,7 @@ func TestLookupSyncApplyIntegration(t *testing.T) {
 	trig := param("LSA_MC", "TEXT", "MACHINE", "")
 	speed := param("LSA_SPEED", "NUMBER", "", "LSA_MC")
 	label := param("LSA_LABEL", "TEXT", "", "LSA_MC")
-	rpm := param("LSA_RPM", "NUMBER", "", "LSA_MC") // master returns nothing → CLEAR
+	rpm := param("LSA_RPM", "NUMBER", "", "LSA_MC") // master returns nothing → KEEP
 
 	p1 := product("LSA-1", false) // all children applicable
 	p2 := product("LSA-2", true)  // locked
@@ -120,10 +120,10 @@ func TestLookupSyncApplyIntegration(t *testing.T) {
 	planner := lookupsync.NewPlanner(staticResolver{}, postgres.NewParameterRepository(db), postgres.NewLookupSyncRepository(db))
 	applier := lookupsync.NewApplier(planner, postgres.NewLookupSyncApplyRepository(db))
 
-	t.Run("SET writes value with filled_by lookup_sync, CLEAR deletes row, CAPP kept", func(t *testing.T) {
+	t.Run("SET writes value with filled_by lookup_sync, missing master value keeps row", func(t *testing.T) {
 		res, err := applier.ApplyProduct(ctx, p1, lookupsync.Scope{}, "alice")
 		require.NoError(t, err)
-		assert.Equal(t, lookupsync.ProductApplyResult{ProductSysID: p1, ProductCode: "LSA-1", ValuesWritten: 2, ValuesCleared: 1}, res)
+		assert.Equal(t, lookupsync.ProductApplyResult{ProductSysID: p1, ProductCode: "LSA-1", ValuesWritten: 2}, res)
 
 		r, ok := get(p1, speed)
 		require.True(t, ok)
@@ -137,9 +137,10 @@ func TestLookupSyncApplyIntegration(t *testing.T) {
 		assert.Equal(t, lookupsync.FilledByLookupSync, r.filledBy.String)
 		assert.Equal(t, "alice", r.createdBy.String)
 
-		_, ok = get(p1, rpm)
-		assert.False(t, ok, "CLEAR must delete the cpp row")
-		assert.True(t, cappExists(p1, rpm), "CLEAR must keep CAPP")
+		r, ok = get(p1, rpm)
+		require.True(t, ok, "no master value must keep the cpp row")
+		assert.Equal(t, "30.000000", r.num.String)
+		assert.True(t, cappExists(p1, rpm))
 
 		r, ok = get(p1, trig)
 		require.True(t, ok)

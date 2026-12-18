@@ -14,12 +14,11 @@ import (
 
 // childChange mirrors computeLookupFillPatches (frontend lookup-fill.ts) for
 // one applicable child: a numeric fill SETs the numeric value, else a text
-// fill SETs the text, else the child is CLEARed. It reports a change only when
-// the stored value differs: numerics compare at NUMERIC(20,6) scale, and a
-// CLEAR is a change only when a stored row exists.
-//
-// An empty text fill is treated as CLEAR: the form never persists an empty
-// value, and cpp_one_value_chk forbids storing one as "set".
+// fill SETs the text. It reports a change only when the stored value differs
+// (numerics compare at NUMERIC(20,6) scale). When the master has no value
+// (absent or empty text) the stored product value is KEPT: no change. A NULL
+// master column (e.g. mbs_cost_rate_mkt) must never wipe an imported value.
+// ponytail: ChangeClear is no longer produced; kept for the API/apply contract.
 func childChange(child *parameter.Parameter, res FillResult, state ChildState) (ValueChange, bool) {
 	code := child.Code().String()
 	c := ValueChange{
@@ -44,11 +43,7 @@ func childChange(child *parameter.Parameter, res FillResult, state ChildState) (
 		c.Kind, c.NewText, c.NewValue = ChangeSet, &t, txt
 		return c, true
 	}
-	if state.Stored == nil {
-		return ValueChange{}, false
-	}
-	c.Kind = ChangeClear
-	return c, true
+	return ValueChange{}, false
 }
 
 // normalizeNumeric rounds to the cpp_value_numeric scale.

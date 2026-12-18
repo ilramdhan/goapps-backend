@@ -81,7 +81,7 @@ func applyFixture(t *testing.T) (*fixture, *fakeRunner, *Applier) {
 	return f, runner, NewApplier(NewPlanner(f.res, f.kids, &fakeReader{}), runner)
 }
 
-func TestApplyProduct_SetAndClear(t *testing.T) {
+func TestApplyProduct_SetAndKeepOnMissing(t *testing.T) {
 	f, runner, a := applyFixture(t)
 	f.applicable(1, f.speed, num("1000"))
 	f.applicable(1, f.label, nil)
@@ -90,11 +90,10 @@ func TestApplyProduct_SetAndClear(t *testing.T) {
 	res, err := a.ApplyProduct(context.Background(), 1, Scope{}, "alice")
 	require.NoError(t, err)
 	assert.True(t, runner.committed)
-	assert.Equal(t, ProductApplyResult{ProductSysID: 1, ProductCode: "P-1", ValuesWritten: 2, ValuesCleared: 1}, res)
+	assert.Equal(t, ProductApplyResult{ProductSysID: 1, ProductCode: "P-1", ValuesWritten: 2}, res)
 	assert.ElementsMatch(t, []write{
 		{"NUM", f.speed.ID(), "1200.5", FilledByLookupSync, "alice"},
 		{"TXT", f.label.ID(), "Fast", FilledByLookupSync, "alice"},
-		{op: "DEL", param: f.rpm.ID()},
 	}, runner.tx.writes)
 }
 
