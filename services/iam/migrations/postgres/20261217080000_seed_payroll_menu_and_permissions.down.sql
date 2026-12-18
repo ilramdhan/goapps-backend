@@ -12,7 +12,7 @@ DELETE FROM mst_permission WHERE permission_code LIKE 'payroll.%';
 -- Menu last: mst_permission.menu_id references it.
 DELETE FROM mst_menu WHERE menu_code = 'HR_PAYROLL';
 
--- Restore the 43-value whitelist (main 000094). Safe: no payroll rows remain.
+-- Restore the 44-value whitelist of 20261214020738 (000094 + revise). Safe: no payroll rows remain.
 ALTER TABLE mst_permission DROP CONSTRAINT IF EXISTS chk_permission_action;
 ALTER TABLE mst_permission ADD CONSTRAINT chk_permission_action
   CHECK (action_type IN (
@@ -20,5 +20,5 @@ ALTER TABLE mst_permission ADD CONSTRAINT chk_permission_action
     'recalculate','assign','resolve','reject','duplicate','remove','lock','unlock','unlockoverride',
     'reassign','send','read','trigger','cancel','schedule','verify','override','review','reopen','confirm',
     'validate','unapprove','revoke','preview','execute','sync','unrevoke','bulkunvalidate','bulksubmit','bulkvalidate',
-    'push','valuate','restore'
+    'push','valuate','restore','revise'
   ));

@@ -7,7 +7,8 @@
 --
 -- chk_permission_action WIDENED: 'commit' and 'close' are not in the live
 -- whitelist (43 values after main 000094); payroll needs payroll.run.salary.commit,
--- payroll.period.salary.close and payroll.thr.run.close. 43 -> 45 values.
+-- payroll.period.salary.close and payroll.thr.run.close. 44 -> 46 values (keeps 'revise'
+-- from 20261214020738 TQM sample; without it the ADD CONSTRAINT fails on TQM rows).
 --
 -- Menu: HR_PAYROLL is level 2 under HR (0001-...004), next free level-2 id is
 -- ...0028 (highest seeded is ...0027, PPC_MASTERS). Gated by payroll.module.root.view
@@ -23,7 +24,7 @@ ALTER TABLE mst_permission ADD CONSTRAINT chk_permission_action
     'recalculate','assign','resolve','reject','duplicate','remove','lock','unlock','unlockoverride',
     'reassign','send','read','trigger','cancel','schedule','verify','override','review','reopen','confirm',
     'validate','unapprove','revoke','preview','execute','sync','unrevoke','bulkunvalidate','bulksubmit','bulkvalidate',
-    'push','valuate','restore','commit','close'
+    'push','valuate','restore','revise','commit','close'
   ));
 
 -- =============================================================================
