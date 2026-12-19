@@ -202,6 +202,8 @@ func TestErpStdCostRepositoryIntegration(t *testing.T) {
 		_, err = f.raw.ExecContext(ctx, `UPDATE cst_product_cost SET cpc_total_rm_cost = 1.234567
 			WHERE cpc_cost_id = ANY($1::bigint[])`, fmt.Sprintf("{%d,%d}", okCost, verified))
 		require.NoError(t, err)
+		_, err = f.raw.ExecContext(ctx, `UPDATE cst_product_cost SET cpc_captive_cost = 2.123456 WHERE cpc_cost_id = $1`, okCost)
+		require.NoError(t, err)
 		_, err = f.raw.ExecContext(ctx, `INSERT INTO cost_erp_shade (ces_shade_code, ces_shade_name)
 			VALUES (' s1 ', 'Shade One'), ('S9', NULL)`)
 		require.NoError(t, err)
@@ -246,6 +248,8 @@ func TestErpStdCostRepositoryIntegration(t *testing.T) {
 			assert.Equal(t, "FG", a.ItemType)
 			require.NotNil(t, a.PrdPerDay)
 			assert.True(t, a.PrdPerDay.Equal(decimal.RequireFromString("77.12345")))
+			require.NotNil(t, a.CaptiveCost)
+			assert.True(t, a.CaptiveCost.Equal(decimal.RequireFromString("2.123456")))
 			other, err := s.LoadAxComponents(ctx, "202605", []int64{okCost})
 			require.NoError(t, err)
 			assert.Empty(t, other, "other period")

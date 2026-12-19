@@ -76,7 +76,7 @@ const erpAxComponentsSQL = `
 	       c.cpc_cost_per_unit::text, c.cpc_total_rm_cost::text,
 	       COALESCE(m.cpm_erp_fg_type, ''), COALESCE(m.cpm_erp_chp_item_code, ''),
 	       COALESCE(m.cpm_erp_ms_batch_item, ''), COALESCE(m.cpm_erp_item_type, ''),
-	       m.cpm_erp_prd_per_day::text
+	       m.cpm_erp_prd_per_day::text, c.cpc_captive_cost::text
 	  FROM cst_product_cost c
 	  JOIN cost_product_master m ON m.cpm_product_sys_id = c.cpc_product_sys_id
 	 WHERE c.cpc_cost_id = ANY($1::bigint[])
@@ -116,9 +116,10 @@ func scanAxComponents(s rowScanner) (erpintegration.AxComponents, error) {
 		a       erpintegration.AxComponents
 		cpu, rm string
 		prdDay  sql.NullString
+		capCost sql.NullString
 	)
 	if err := s.Scan(&a.CostID, &a.Version, &a.ProductSysID, &cpu, &rm,
-		&a.FgType, &a.ChpItemCode, &a.MsBatchItem, &a.ItemType, &prdDay); err != nil {
+		&a.FgType, &a.ChpItemCode, &a.MsBatchItem, &a.ItemType, &prdDay, &capCost); err != nil {
 		return erpintegration.AxComponents{}, fmt.Errorf("erp ax components scan: %w", err)
 	}
 	var err error
@@ -135,6 +136,14 @@ func scanAxComponents(s rowScanner) (erpintegration.AxComponents, error) {
 	if nd.Valid {
 		d := nd.Decimal
 		a.PrdPerDay = &d
+	}
+	capNd, err := parseNullDecimalText(capCost)
+	if err != nil {
+		return erpintegration.AxComponents{}, fmt.Errorf("erp ax captive_cost %d: %w", a.CostID, err)
+	}
+	if capNd.Valid {
+		d := capNd.Decimal
+		a.CaptiveCost = &d
 	}
 	return a, nil
 }
