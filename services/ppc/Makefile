@@ -1,7 +1,7 @@
 # PPC (Production Planning & Control) Service Makefile
 # Service-specific targets
 
-.PHONY: help run dev build test test-unit test-integration test-e2e test-coverage \
+.PHONY: help run dev build test test-unit test-integration test-e2e test-e2e-ci test-coverage \
         lint fmt vet tidy clean proto-copy-swagger \
         migrate-up migrate-down migrate-create seed \
         docker-up docker-down docker-build docker-push docker-logs \
@@ -37,6 +37,7 @@ help:
 	@echo "  make test-unit        - Run unit tests only"
 	@echo "  make test-integration - Run integration tests"
 	@echo "  make test-e2e         - Run E2E tests"
+	@echo "  make test-e2e-ci      - Run E2E tests against throwaway postgres (CI)"
 	@echo "  make test-coverage    - Run tests with coverage"
 	@echo "  make lint             - Run linter"
 	@echo ""
@@ -76,6 +77,9 @@ test-integration:
 
 test-e2e:
 	E2E_TEST=true go test -v ./tests/e2e/...
+
+test-e2e-ci:
+	./scripts/e2e.sh
 
 test-coverage:
 	@mkdir -p coverage
