@@ -28,19 +28,21 @@ const (
 type EventType int32
 
 const (
-	EventType_EVENT_TYPE_UNSPECIFIED     EventType = 0
-	EventType_EVENT_TYPE_LOGIN           EventType = 1
-	EventType_EVENT_TYPE_LOGOUT          EventType = 2
-	EventType_EVENT_TYPE_LOGIN_FAILED    EventType = 3
-	EventType_EVENT_TYPE_PASSWORD_RESET  EventType = 4
-	EventType_EVENT_TYPE_PASSWORD_CHANGE EventType = 5
-	EventType_EVENT_TYPE_2FA_ENABLED     EventType = 6
-	EventType_EVENT_TYPE_2FA_DISABLED    EventType = 7
-	EventType_EVENT_TYPE_CREATE          EventType = 8
-	EventType_EVENT_TYPE_UPDATE          EventType = 9
-	EventType_EVENT_TYPE_DELETE          EventType = 10
-	EventType_EVENT_TYPE_EXPORT          EventType = 11
-	EventType_EVENT_TYPE_IMPORT          EventType = 12
+	EventType_EVENT_TYPE_UNSPECIFIED             EventType = 0
+	EventType_EVENT_TYPE_LOGIN                   EventType = 1
+	EventType_EVENT_TYPE_LOGOUT                  EventType = 2
+	EventType_EVENT_TYPE_LOGIN_FAILED            EventType = 3
+	EventType_EVENT_TYPE_PASSWORD_RESET          EventType = 4
+	EventType_EVENT_TYPE_PASSWORD_CHANGE         EventType = 5
+	EventType_EVENT_TYPE_2FA_ENABLED             EventType = 6
+	EventType_EVENT_TYPE_2FA_DISABLED            EventType = 7
+	EventType_EVENT_TYPE_CREATE                  EventType = 8
+	EventType_EVENT_TYPE_UPDATE                  EventType = 9
+	EventType_EVENT_TYPE_DELETE                  EventType = 10
+	EventType_EVENT_TYPE_EXPORT                  EventType = 11
+	EventType_EVENT_TYPE_IMPORT                  EventType = 12
+	EventType_EVENT_TYPE_EMAIL_VERIFIED          EventType = 13
+	EventType_EVENT_TYPE_EMAIL_VERIFICATION_SENT EventType = 14
 )
 
 // Enum value maps for EventType.
@@ -59,21 +61,25 @@ var (
 		10: "EVENT_TYPE_DELETE",
 		11: "EVENT_TYPE_EXPORT",
 		12: "EVENT_TYPE_IMPORT",
+		13: "EVENT_TYPE_EMAIL_VERIFIED",
+		14: "EVENT_TYPE_EMAIL_VERIFICATION_SENT",
 	}
 	EventType_value = map[string]int32{
-		"EVENT_TYPE_UNSPECIFIED":     0,
-		"EVENT_TYPE_LOGIN":           1,
-		"EVENT_TYPE_LOGOUT":          2,
-		"EVENT_TYPE_LOGIN_FAILED":    3,
-		"EVENT_TYPE_PASSWORD_RESET":  4,
-		"EVENT_TYPE_PASSWORD_CHANGE": 5,
-		"EVENT_TYPE_2FA_ENABLED":     6,
-		"EVENT_TYPE_2FA_DISABLED":    7,
-		"EVENT_TYPE_CREATE":          8,
-		"EVENT_TYPE_UPDATE":          9,
-		"EVENT_TYPE_DELETE":          10,
-		"EVENT_TYPE_EXPORT":          11,
-		"EVENT_TYPE_IMPORT":          12,
+		"EVENT_TYPE_UNSPECIFIED":             0,
+		"EVENT_TYPE_LOGIN":                   1,
+		"EVENT_TYPE_LOGOUT":                  2,
+		"EVENT_TYPE_LOGIN_FAILED":            3,
+		"EVENT_TYPE_PASSWORD_RESET":          4,
+		"EVENT_TYPE_PASSWORD_CHANGE":         5,
+		"EVENT_TYPE_2FA_ENABLED":             6,
+		"EVENT_TYPE_2FA_DISABLED":            7,
+		"EVENT_TYPE_CREATE":                  8,
+		"EVENT_TYPE_UPDATE":                  9,
+		"EVENT_TYPE_DELETE":                  10,
+		"EVENT_TYPE_EXPORT":                  11,
+		"EVENT_TYPE_IMPORT":                  12,
+		"EVENT_TYPE_EMAIL_VERIFIED":          13,
+		"EVENT_TYPE_EMAIL_VERIFICATION_SENT": 14,
 	}
 )
 
@@ -1166,7 +1172,7 @@ const file_iam_v1_audit_proto_rawDesc = "" +
 	"eventCount\"7\n" +
 	"\vHourlyCount\x12\x12\n" +
 	"\x04hour\x18\x01 \x01(\x05R\x04hour\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x03R\x05count*\xdc\x02\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count*\xa3\x03\n" +
 	"\tEventType\x12\x1a\n" +
 	"\x16EVENT_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10EVENT_TYPE_LOGIN\x10\x01\x12\x15\n" +
@@ -1181,7 +1187,9 @@ const file_iam_v1_audit_proto_rawDesc = "" +
 	"\x11EVENT_TYPE_DELETE\x10\n" +
 	"\x12\x15\n" +
 	"\x11EVENT_TYPE_EXPORT\x10\v\x12\x15\n" +
-	"\x11EVENT_TYPE_IMPORT\x10\f2\xe4\x03\n" +
+	"\x11EVENT_TYPE_IMPORT\x10\f\x12\x1d\n" +
+	"\x19EVENT_TYPE_EMAIL_VERIFIED\x10\r\x12&\n" +
+	"\"EVENT_TYPE_EMAIL_VERIFICATION_SENT\x10\x0e2\xe4\x03\n" +
 	"\fAuditService\x12o\n" +
 	"\vGetAuditLog\x12\x1a.iam.v1.GetAuditLogRequest\x1a\x1b.iam.v1.GetAuditLogResponse\"'\x82\xd3\xe4\x93\x02!\x12\x1f/api/v1/iam/audit-logs/{log_id}\x12l\n" +
 	"\rListAuditLogs\x12\x1c.iam.v1.ListAuditLogsRequest\x1a\x1d.iam.v1.ListAuditLogsResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/api/v1/iam/audit-logs\x12y\n" +

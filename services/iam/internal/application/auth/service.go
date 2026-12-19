@@ -114,7 +114,7 @@ func (s *Service) Login(ctx context.Context, input domainAuth.LoginInput) (*doma
 	s.cacheSession(ctx, sess.ID(), u.ID())
 
 	fullName := s.getFullName(ctx, u)
-	s.logAudit(ctx, u.ID(), u.Username(), fullName, "LOGIN", input.IPAddress, input.UserAgent)
+	s.logAudit(ctx, u.ID(), u.Username(), fullName, audit.EventTypeLogin, input.IPAddress, input.UserAgent)
 
 	return &domainAuth.LoginResult{
 		AccessToken:  tokenPair.AccessToken,
@@ -261,7 +261,7 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 	if parseErr != nil {
 		log.Warn().Err(parseErr).Msg("failed to parse user ID on logout")
 	}
-	s.logAudit(ctx, userID, claims.Username, s.fullNameByID(ctx, userID, claims.Username), "LOGOUT", "", "")
+	s.logAudit(ctx, userID, claims.Username, s.fullNameByID(ctx, userID, claims.Username), audit.EventTypeLogout, "", "")
 
 	return nil
 }
@@ -399,7 +399,7 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) (expiresIn i
 		log.Warn().Str("otp", otp).Str("email", u.Email()).Msg("Email service not configured, OTP logged for development")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "FORGOT_PASSWORD", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventTypePasswordReset, "", "")
 
 	return int(s.securityCfg.OTPExpiry.Seconds()), nil
 }
@@ -461,7 +461,7 @@ func (s *Service) ResetPassword(ctx context.Context, resetToken, newPassword str
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "RESET_PASSWORD", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventTypePasswordReset, "", "")
 
 	return nil
 }
@@ -492,7 +492,7 @@ func (s *Service) UpdatePassword(ctx context.Context, userID uuid.UUID, currentP
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "CHANGE_PASSWORD", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventTypePasswordChange, "", "")
 
 	return nil
 }
@@ -612,7 +612,7 @@ func (s *Service) Verify2FA(ctx context.Context, userID uuid.UUID, totpCode stri
 		log.Warn().Err(err).Msg("failed to clean up 2FA setup from cache")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "ENABLE_2FA", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventType2FAEnabled, "", "")
 
 	return nil
 }
@@ -654,7 +654,7 @@ func (s *Service) Disable2FA(ctx context.Context, userID uuid.UUID, pwd, verific
 		log.Warn().Err(err).Msg("failed to delete recovery codes")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "DISABLE_2FA", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventType2FADisabled, "", "")
 
 	return nil
 }
@@ -708,7 +708,7 @@ func (s *Service) VerifyEmail(ctx context.Context, userID uuid.UUID, code string
 		return fmt.Errorf("failed to update user email verification: %w", err)
 	}
 
-	s.logAudit(ctx, userID, u.Username(), s.getFullName(ctx, u), "EMAIL_VERIFIED", "", "")
+	s.logAudit(ctx, userID, u.Username(), s.getFullName(ctx, u), audit.EventTypeEmailVerified, "", "")
 	return nil
 }
 
@@ -764,7 +764,7 @@ func (s *Service) sendVerificationCode(ctx context.Context, u *user.User) (*doma
 		log.Warn().Str("code", code).Str("email", u.Email()).Msg("Email service not configured, verification code logged for development")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "EMAIL_VERIFICATION_SENT", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventTypeEmailVerificationSent, "", "")
 
 	return &domainAuth.EmailVerificationResult{
 		Message:   fmt.Sprintf("Verification code sent to %s", maskedEmail),
@@ -837,10 +837,10 @@ func (s *Service) recordFailedLogin(ctx context.Context, username string) {
 	}
 }
 
-func (s *Service) logAudit(ctx context.Context, userID uuid.UUID, username, fullName, action, ipAddress, userAgent string) {
+func (s *Service) logAudit(ctx context.Context, userID uuid.UUID, username, fullName string, eventType audit.EventType, ipAddress, userAgent string) {
 	if s.auditRepo != nil {
 		entry := audit.NewLog(
-			audit.EventType(action),
+			eventType,
 			"mst_user",
 			&userID,
 			&userID,

@@ -194,6 +194,18 @@ func eventTypeToString(et iamv1.EventType) audit.EventType {
 		return audit.EventTypeExport
 	case iamv1.EventType_EVENT_TYPE_IMPORT:
 		return audit.EventTypeImport
+	case iamv1.EventType_EVENT_TYPE_PASSWORD_RESET:
+		return audit.EventTypePasswordReset
+	case iamv1.EventType_EVENT_TYPE_PASSWORD_CHANGE:
+		return audit.EventTypePasswordChange
+	case iamv1.EventType_EVENT_TYPE_2FA_ENABLED:
+		return audit.EventType2FAEnabled
+	case iamv1.EventType_EVENT_TYPE_2FA_DISABLED:
+		return audit.EventType2FADisabled
+	case iamv1.EventType_EVENT_TYPE_EMAIL_VERIFIED:
+		return audit.EventTypeEmailVerified
+	case iamv1.EventType_EVENT_TYPE_EMAIL_VERIFICATION_SENT:
+		return audit.EventTypeEmailVerificationSent
 	default:
 		return ""
 	}
@@ -256,6 +268,18 @@ func eventTypeToProto(et audit.EventType) iamv1.EventType {
 		return iamv1.EventType_EVENT_TYPE_EXPORT
 	case audit.EventTypeImport:
 		return iamv1.EventType_EVENT_TYPE_IMPORT
+	case audit.EventTypePasswordReset:
+		return iamv1.EventType_EVENT_TYPE_PASSWORD_RESET
+	case audit.EventTypePasswordChange:
+		return iamv1.EventType_EVENT_TYPE_PASSWORD_CHANGE
+	case audit.EventType2FAEnabled:
+		return iamv1.EventType_EVENT_TYPE_2FA_ENABLED
+	case audit.EventType2FADisabled:
+		return iamv1.EventType_EVENT_TYPE_2FA_DISABLED
+	case audit.EventTypeEmailVerified:
+		return iamv1.EventType_EVENT_TYPE_EMAIL_VERIFIED
+	case audit.EventTypeEmailVerificationSent:
+		return iamv1.EventType_EVENT_TYPE_EMAIL_VERIFICATION_SENT
 	default:
 		return iamv1.EventType_EVENT_TYPE_UNSPECIFIED
 	}

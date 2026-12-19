@@ -483,7 +483,7 @@ func TestUpdatePassword_AuditLogHasDetailFullName(t *testing.T) {
 
 	require.NoError(t, err)
 	require.NotNil(t, *logged)
-	assert.Equal(t, audit.EventType("CHANGE_PASSWORD"), (*logged).EventType())
+	assert.Equal(t, audit.EventTypePasswordChange, (*logged).EventType())
 	assert.Equal(t, "Audit Tee", (*logged).FullName())
 }
 
