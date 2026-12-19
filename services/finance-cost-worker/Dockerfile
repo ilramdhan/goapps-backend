@@ -26,7 +26,8 @@ FROM alpine:3.24
 
 WORKDIR /app
 
-RUN apk add --no-cache ca-certificates tzdata wget
+# apk upgrade pulls security fixes published after the base tag (Trivy: openssl, busybox, zlib).
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata wget
 
 RUN addgroup -g 1000 appgroup && \
     adduser -u 1000 -G appgroup -s /bin/sh -D appuser

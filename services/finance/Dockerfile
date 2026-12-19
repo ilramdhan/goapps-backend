@@ -108,7 +108,8 @@ FROM alpine:3.24
 WORKDIR /app
 
 # Install ca-certificates for HTTPS and tzdata for timezone
-RUN apk add --no-cache ca-certificates tzdata
+# apk upgrade pulls security fixes published after the base tag (Trivy: openssl, busybox, zlib).
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata
 
 # Create non-root user with specific UID/GID
 RUN addgroup -g 1000 appgroup && \

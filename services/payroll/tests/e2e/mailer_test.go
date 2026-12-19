@@ -467,7 +467,7 @@ func TestMailer_SlipPII(t *testing.T) {
 			t.Fatalf("%s: NPWP/rekening terbaca tanpa password", to)
 		}
 		var plain bytes.Buffer
-		if err := api.Decrypt(bytes.NewReader(enc), &plain, model.NewAESConfiguration(w[0], "", 256)); err != nil {
+		if err := api.Decrypt(context.Background(), bytes.NewReader(enc), &plain, model.NewAESConfiguration(w[0], "", 256)); err != nil {
 			t.Fatalf("%s: dekripsi: %v", to, err)
 		}
 		for _, s := range []string{w[1], w[2], "it-sintetis@example.test", "Teks perhatian sintetis satu", "Net Paid"} {
@@ -507,7 +507,7 @@ func TestMailer_SlipPII(t *testing.T) {
 	}
 	if !contains(func() []byte {
 		var o bytes.Buffer
-		_ = api.Decrypt(bytes.NewReader(attachment(t, fake.msgs[3])), &o, model.NewAESConfiguration("07031990", "", 256)) //nolint:errcheck // asserted below via content
+		_ = api.Decrypt(context.Background(), bytes.NewReader(attachment(t, fake.msgs[3])), &o, model.NewAESConfiguration("07031990", "", 256)) //nolint:errcheck // asserted below via content
 		return o.Bytes()
 	}(), "5550001111") {
 		t.Fatal("slip resend tanpa rekening")

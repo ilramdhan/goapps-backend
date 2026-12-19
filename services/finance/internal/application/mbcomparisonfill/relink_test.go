@@ -2,6 +2,7 @@ package mbcomparisonfill
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -212,4 +213,13 @@ func TestRelinkSpinMatches_RequiresActive(t *testing.T) {
 	assert.True(t, s.matches(c))
 	s.Active = false
 	assert.False(t, s.matches(c))
+}
+
+func TestEncodeRelinkImage_RoundTripsQuotes(t *testing.T) {
+	in := RelinkImage{Ptr: uA, Text: `MB "x", 50/50 \ <b>`}
+	enc := EncodeRelinkImage(in)
+	assert.Equal(t, `{"ptr":"`+uA+`","text":"MB \"x\", 50/50 \\ \u003cb\u003e"}`, enc)
+	var out RelinkImage
+	require.NoError(t, json.Unmarshal([]byte(enc), &out))
+	assert.Equal(t, in, out)
 }
