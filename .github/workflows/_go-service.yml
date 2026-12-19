@@ -1,0 +1,383 @@
+# Shared CI/CD pipeline for every Go service under services/.
+# Each service workflow (<svc>-service.yml, finance-cost-*.yml) only declares
+# triggers, path filters, concurrency and one job that calls this file.
+#
+# Flow (identical for every service):
+#   lint (PR/dispatch only) ─┐
+#   test ────────────────────┼─> build ─> docker (push main) ─> e2e (push main, if e2e_command)
+#   vuln (blocking) ─────────┘                                  notify-failure (push main)
+name: Go Service Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Directory name under services/ (e.g. finance)
+        required: true
+        type: string
+      image:
+        description: Image / binary / codecov flag name (e.g. finance-service)
+        required: true
+        type: string
+      go-version:
+        type: string
+        default: '1.26'
+      golangci-lint-version:
+        type: string
+        default: 'v2.15.0'
+      unit_command:
+        description: Unit test command (run in the service dir). Write coverage.out here or in coverage_command when codecov is true.
+        type: string
+        default: go test -v -race -short ./internal/...
+      integration:
+        description: "none | services (postgres[+redis] GH service containers + golang-migrate) | testcontainers"
+        type: string
+        default: none
+      integration_command:
+        description: Integration test command (run with INTEGRATION_TEST=true and TEST_DB_* set)
+        type: string
+        default: ''
+      integration_setup_command:
+        description: Optional command run after migrations, before integration_command (services mode)
+        type: string
+        default: ''
+      pg_user:
+        type: string
+        default: ''
+      pg_password:
+        type: string
+        default: ''
+      pg_db:
+        type: string
+        default: ''
+      pg_port:
+        description: Host port mapped to the postgres service container
+        type: string
+        default: '5432'
+      redis:
+        description: Start a redis:7-alpine service container on 6379 (services mode)
+        type: boolean
+        default: false
+      coverage_command:
+        description: Optional full-suite coverage run after integration tests
+        type: string
+        default: ''
+      codecov:
+        description: Upload coverage.out to Codecov
+        type: boolean
+        default: true
+      extra_binaries:
+        description: Space-separated extra ./cmd/<name> binaries built as bin/<service>-<name>
+        type: string
+        default: ''
+      e2e_command:
+        description: E2E command run in the service dir on push to main after docker (empty = no e2e job). golang-migrate is pre-installed.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    if: github.event_name != 'push'  # already gated in PR; keeps workflow_dispatch
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: false  # Disable built-in cache, use golangci cache instead
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ inputs.golangci-lint-version }}
+          working-directory: ./services/${{ inputs.service }}
+          args: --timeout=5m
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    # Runs in parallel with lint. An empty image skips the service container.
+    services:
+      postgres:
+        image: ${{ inputs.integration == 'services' && 'postgres:16-alpine' || '' }}
+        env:
+          POSTGRES_USER: ${{ inputs.pg_user }}
+          POSTGRES_PASSWORD: ${{ inputs.pg_password }}
+          POSTGRES_DB: ${{ inputs.pg_db }}
+        ports:
+          - ${{ inputs.pg_port }}:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: ${{ inputs.integration == 'services' && inputs.redis && 'redis:7-alpine' || '' }}
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: ./services/${{ inputs.service }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+          cache-dependency-path: '**/go.sum'
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Run unit tests
+        env:
+          UNIT_COMMAND: ${{ inputs.unit_command }}
+        run: bash -eo pipefail -c "$UNIT_COMMAND"
+
+      - name: Install golang-migrate
+        if: inputs.integration == 'services'
+        working-directory: .
+        run: |
+          # Install via `go install` (more reliable than the GitHub release
+          # tarball, which has hit transient redirect failures from CI runners).
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.1
+          migrate -version
+
+      - name: Run database migrations
+        if: inputs.integration == 'services'
+        env:
+          DB_URL: postgres://${{ inputs.pg_user }}:${{ inputs.pg_password }}@localhost:${{ inputs.pg_port }}/${{ inputs.pg_db }}?sslmode=disable
+        run: migrate -path migrations/postgres -database "$DB_URL" up
+
+      - name: Prepare integration data
+        if: inputs.integration == 'services' && inputs.integration_setup_command != ''
+        env:
+          SETUP_COMMAND: ${{ inputs.integration_setup_command }}
+        run: bash -eo pipefail -c "$SETUP_COMMAND"
+
+      - name: Run integration tests
+        if: inputs.integration != 'none' && inputs.integration_command != ''
+        env:
+          INTEGRATION_TEST: 'true'
+          # Ryuk (testcontainers reaper) only cleans up leaked containers; GitHub runners are
+          # ephemeral and pgcontainer terminates its containers in t.Cleanup. Its start-up
+          # timed out on main (run 47743611791, "wait for reaper ... deadline exceeded").
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
+          TEST_DB_HOST: localhost
+          TEST_DB_PORT: ${{ inputs.pg_port }}
+          TEST_DB_USER: ${{ inputs.pg_user }}
+          TEST_DB_PASSWORD: ${{ inputs.pg_password }}
+          TEST_DB_NAME: ${{ inputs.pg_db }}
+          INTEGRATION_COMMAND: ${{ inputs.integration_command }}
+        run: bash -eo pipefail -c "$INTEGRATION_COMMAND"
+
+      - name: Run tests with coverage
+        if: inputs.coverage_command != ''
+        env:
+          COVERAGE_COMMAND: ${{ inputs.coverage_command }}
+        run: bash -eo pipefail -c "$COVERAGE_COMMAND"
+
+      - name: Upload coverage to Codecov
+        if: inputs.codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ./services/${{ inputs.service }}/coverage.out
+          flags: ${{ inputs.image }}
+          fail_ci_if_error: false
+
+  vuln:
+    name: Vulnerability Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+          cache-dependency-path: '**/go.sum'
+
+      # Blocking: a reachable vulnerability fails the run (and the CI Gate).
+      - name: Run govulncheck
+        working-directory: ./services/${{ inputs.service }}
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [lint, test, vuln]  # lint skipped on push to main
+    if: ${{ !cancelled() && !failure() }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+          cache-dependency-path: '**/go.sum'
+
+      - name: Build binaries
+        working-directory: ./services/${{ inputs.service }}
+        env:
+          IMAGE: ${{ inputs.image }}
+          SERVICE: ${{ inputs.service }}
+          EXTRA: ${{ inputs.extra_binaries }}
+          SHA: ${{ github.sha }}
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+            -ldflags="-s -w -X main.Version=$SHA" \
+            -o "./bin/$IMAGE" \
+            ./cmd/server
+          for c in $EXTRA; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o "./bin/$SERVICE-$c" "./cmd/$c"
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.image }}-binary
+          path: ./services/${{ inputs.service }}/bin/
+          retention-days: 7
+
+  docker:
+    name: Docker Build & Push
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+      security-events: write  # upload Trivy SARIF
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The bare-SHA tag (`prefix=`) is load-bearing: ArgoCD Image Updater
+      # matches `allow-tags: regexp:^[a-f0-9]{7,40}$`, so any prefix silently
+      # breaks auto-deploy.
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}
+          tags: |
+            type=sha,prefix=
+            type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # context is the repo root: Dockerfiles copy gen/, pkg/ and services/shared/.
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./services/${{ inputs.service }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            VERSION=${{ github.sha }}
+            BUILD_TIME=${{ github.event.head_commit.timestamp }}
+
+      # Report-only: step-level continue-on-error keeps the publish result green.
+      - name: Scan image with Trivy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}@${{ steps.push.outputs.digest }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-results.sarif
+
+      - name: Upload Trivy results
+        if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-${{ inputs.image }}
+
+  e2e:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    needs: docker
+    if: inputs.e2e_command != '' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+          cache-dependency-path: '**/go.sum'
+
+      - name: Install golang-migrate
+        run: |
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.1
+          migrate -version
+
+      - name: Run E2E tests
+        working-directory: ./services/${{ inputs.service }}
+        env:
+          E2E_COMMAND: ${{ inputs.e2e_command }}
+        run: bash -eo pipefail -c "$E2E_COMMAND"
+
+  notify-failure:
+    name: Notify failure
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, vuln, build, docker, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WF: ${{ github.workflow }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          title="CI failing on main: $WF"
+          n=$(gh issue list -R "$REPO" --state open --label ci-failure --search "in:title \"$title\"" --json number -q '.[0].number')
+          body="Run: $URL (commit ${SHA:0:7})"
+          if [ -n "$n" ]; then gh issue comment "$n" -R "$REPO" --body "$body"; else gh issue create -R "$REPO" --title "$title" --label ci-failure --body "$body"; fi

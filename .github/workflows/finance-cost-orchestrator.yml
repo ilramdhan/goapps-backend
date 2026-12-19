@@ -7,12 +7,14 @@ on:
       - 'services/finance-cost-orchestrator/**'
       - 'pkg/costcalc/**'
       - '.github/workflows/finance-cost-orchestrator.yml'
+      - '.github/workflows/_go-service.yml'
   pull_request:
     branches: [main, develop]
     paths:
       - 'services/finance-cost-orchestrator/**'
       - 'pkg/costcalc/**'
       - '.github/workflows/finance-cost-orchestrator.yml'
+      - '.github/workflows/_go-service.yml'
   workflow_dispatch:
 
 permissions:
@@ -22,213 +24,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  GO_VERSION: '1.26'
-  GOLANGCI_LINT_VERSION: 'v2.15.0'
-  SERVICE_NAME: finance-cost-orchestrator
-  WORKING_DIR: ./services/finance-cost-orchestrator
-
 jobs:
-  lint:
-    if: github.event_name != 'push'  # already gated in PR; keeps workflow_dispatch
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false  # Disable built-in cache, use golangci cache instead
-
-      - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: ${{ env.GOLANGCI_LINT_VERSION }}
-          working-directory: ${{ env.WORKING_DIR }}
-          args: --timeout=5m
-
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: finance
-          POSTGRES_PASSWORD: finance123
-          POSTGRES_DB: finance_db_test
-        ports:
-          - 5434:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
-          cache-dependency-path: '**/go.sum'
-
-      - name: Download dependencies
-        working-directory: ${{ env.WORKING_DIR }}
-        run: go mod download
-
-      - name: Vet
-        working-directory: ${{ env.WORKING_DIR }}
-        run: go vet ./...
-
-      - name: Run tests
-        working-directory: ${{ env.WORKING_DIR }}
-        run: go test -v -race -count=1 ./...
-
-  vuln:
-    name: Vulnerability Check
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
-          cache-dependency-path: '**/go.sum'
-
-      - name: Run govulncheck
-        # Step-level so the job's check run stays green: CI Gate fails on any
-        # failed check run, and job-level continue-on-error still reports failure.
-        # Report-only until findings are triaged.
-        continue-on-error: true
-        working-directory: ${{ env.WORKING_DIR }}
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
-
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    needs: [lint, test]  # lint skipped on push to main
-    if: ${{ !cancelled() && !failure() }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
-          cache-dependency-path: '**/go.sum'
-
-      - name: Build binary
-        working-directory: ${{ env.WORKING_DIR }}
-        run: |
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-            -ldflags="-s -w -X main.Version=${{ github.sha }}" \
-            -o ./bin/${{ env.SERVICE_NAME }} \
-            ./cmd/server
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ env.SERVICE_NAME }}-binary
-          path: ${{ env.WORKING_DIR }}/bin/${{ env.SERVICE_NAME }}
-          retention-days: 7
-
-  docker:
-    name: Docker Build & Push
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  ci:
+    # Callers grant the union of what _go-service.yml jobs need (ceiling for the called workflow).
     permissions:
       contents: read
       packages: write
-      security-events: write  # upload Trivy SARIF
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ env.SERVICE_NAME }}
-          tags: |
-            type=sha,prefix=
-            type=ref,event=branch
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push
-        id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ${{ env.WORKING_DIR }}/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          build-args: |
-            VERSION=${{ github.sha }}
-            BUILD_TIME=${{ github.event.head_commit.timestamp }}
-
-      # Report-only: step-level continue-on-error keeps the publish result green.
-      - name: Scan image with Trivy
-        continue-on-error: true
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          image-ref: ghcr.io/${{ github.repository_owner }}/${{ env.SERVICE_NAME }}@${{ steps.push.outputs.digest }}
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          format: sarif
-          output: trivy-results.sarif
-
-      - name: Upload Trivy results
-        if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
-        continue-on-error: true
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: trivy-results.sarif
-          category: trivy-${{ env.SERVICE_NAME }}
-
-  notify-failure:
-    name: Notify failure
-    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, test, vuln, build, docker]
-    runs-on: ubuntu-latest
-    permissions:
+      security-events: write
       issues: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          WF: ${{ github.workflow }}
-          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SHA: ${{ github.sha }}
-        run: |
-          title="CI failing on main: $WF"
-          n=$(gh issue list -R "$REPO" --state open --label ci-failure --search "in:title \"$title\"" --json number -q '.[0].number')
-          body="Run: $URL (commit ${SHA:0:7})"
-          if [ -n "$n" ]; then gh issue comment "$n" -R "$REPO" --body "$body"; else gh issue create -R "$REPO" --title "$title" --label ci-failure --body "$body"; fi
+    uses: ./.github/workflows/_go-service.yml
+    secrets: inherit
+    with:
+      service: finance-cost-orchestrator
+      image: finance-cost-orchestrator
+      unit_command: go test -v -race -count=1 ./...
+      codecov: false
