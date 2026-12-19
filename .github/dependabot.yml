@@ -20,6 +20,7 @@ updates:
       - /services/finance-cost-orchestrator
       - /services/finance-cost-worker
       - /services/iam
+      - /services/payroll
       - /services/ppc
       - /services/shared
     schedule:
@@ -38,6 +39,7 @@ updates:
       - /services/finance-cost-orchestrator
       - /services/finance-cost-worker
       - /services/iam
+      - /services/payroll
       - /services/ppc
     schedule:
       interval: weekly
