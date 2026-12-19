@@ -5,19 +5,32 @@ on:
     branches: [main, develop]
     paths:
       - 'services/iam/**'
-      - 'gen/**'
+      - 'gen/common/**'
+      - 'gen/iam/**'
+      - 'services/shared/**'
+      - 'gen/go.mod'
+      - 'gen/go.sum'
       - '.github/workflows/iam-service.yml'
       - '.golangci.yml'
   pull_request:
     branches: [main, develop]
     paths:
       - 'services/iam/**'
-      - 'gen/**'
+      - 'gen/common/**'
+      - 'gen/iam/**'
+      - 'services/shared/**'
+      - 'gen/go.mod'
+      - 'gen/go.sum'
       - '.golangci.yml'
+      - '.github/workflows/iam-service.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   GO_VERSION: '1.26'
@@ -27,6 +40,7 @@ env:
 
 jobs:
   lint:
+    if: github.event_name != 'push'  # already gated in PR; keeps workflow_dispatch
     name: Lint
     runs-on: ubuntu-latest
     steps:
@@ -110,7 +124,8 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [lint, test]  # Wait for both lint and test to pass
+    needs: [lint, test]  # lint skipped on push to main
+    if: ${{ !cancelled() && !failure() }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -182,39 +197,3 @@ jobs:
           build-args: |
             VERSION=${{ github.sha }}
             BUILD_TIME=${{ github.event.head_commit.timestamp }}
-
-  deploy-staging:
-    name: Deploy to Staging
-    runs-on: ubuntu-latest  # echo-only; self-hosted kept free for kubectl jobs
-    needs: docker
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    environment:
-      name: staging
-      url: https://staging-goapps.mutugading.com
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Notify ArgoCD to sync
-        run: |
-          echo "Staging deployment triggered via ArgoCD auto-sync"
-          echo "Image: ghcr.io/mutugading/${{ env.SERVICE_NAME }}:${{ github.sha }}"
-          # ArgoCD will auto-sync when it detects new image
-
-  deploy-production:
-    name: Deploy to Production
-    runs-on: ubuntu-latest  # echo-only; self-hosted kept free for kubectl jobs
-    needs: deploy-staging
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    environment:
-      name: production
-      url: https://goapps.mutugading.com
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Trigger Production Deploy via ArgoCD
-        run: |
-          echo "Production deployment requires manual ArgoCD sync"
-          echo "Image: ghcr.io/mutugading/${{ env.SERVICE_NAME }}:${{ github.sha }}"
-          # Manual sync required in ArgoCD dashboard

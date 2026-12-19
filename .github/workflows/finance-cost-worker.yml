@@ -6,18 +6,29 @@ on:
     paths:
       - 'services/finance-cost-worker/**'
       - 'pkg/costcalc/**'
-      - 'gen/**'
+      - 'gen/common/**'
+      - 'gen/finance/**'
+      - 'gen/go.mod'
+      - 'gen/go.sum'
       - '.github/workflows/finance-cost-worker.yml'
   pull_request:
     branches: [main, develop]
     paths:
       - 'services/finance-cost-worker/**'
       - 'pkg/costcalc/**'
-      - 'gen/**'
+      - 'gen/common/**'
+      - 'gen/finance/**'
+      - 'gen/go.mod'
+      - 'gen/go.sum'
+      - '.github/workflows/finance-cost-worker.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   GO_VERSION: '1.26'

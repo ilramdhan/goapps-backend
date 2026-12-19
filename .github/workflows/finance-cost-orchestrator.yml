@@ -6,18 +6,21 @@ on:
     paths:
       - 'services/finance-cost-orchestrator/**'
       - 'pkg/costcalc/**'
-      - 'gen/**'
       - '.github/workflows/finance-cost-orchestrator.yml'
   pull_request:
     branches: [main, develop]
     paths:
       - 'services/finance-cost-orchestrator/**'
       - 'pkg/costcalc/**'
-      - 'gen/**'
+      - '.github/workflows/finance-cost-orchestrator.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   GO_VERSION: '1.26'
