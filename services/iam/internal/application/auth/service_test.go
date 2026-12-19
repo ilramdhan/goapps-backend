@@ -395,3 +395,31 @@ func TestLogin_WrongPassword_ReturnsInvalidCredentials(t *testing.T) {
 
 	assert.ErrorIs(t, err, shared.ErrInvalidCredentials)
 }
+
+// TestLogin_AuditLogHasUsername guards the audit trail: LOGIN entries must carry
+// the username (it was previously always written as "").
+func TestLogin_AuditLogHasUsername(t *testing.T) {
+	ctx := context.Background()
+	u := activeUser(t, "auditee", "auditee@example.com", "Password123")
+
+	userRepo := new(MockUserRepo)
+	sessionRepo := new(MockSessionRepo)
+	auditRepo := new(MockAuditRepo)
+
+	userRepo.On("GetByUsername", ctx, "auditee").Return(u, nil)
+	userRepo.On("Update", ctx, mock.Anything).Return(nil)
+	userRepo.On("GetDetailByUserID", ctx, u.ID()).Return(nil, nil)
+	userRepo.On("GetRolesAndPermissions", ctx, u.ID()).Return([]user.RoleRef{}, []user.PermissionRef{}, nil)
+	sessionRepo.On("Create", ctx, mock.AnythingOfType("*session.Session")).Return(nil)
+	var logged *audit.Log
+	auditRepo.On("Create", ctx, mock.Anything).Run(func(a mock.Arguments) { logged = a.Get(1).(*audit.Log) }).Return(nil)
+
+	_, err := newTestService(t, userRepo, sessionRepo, auditRepo).Login(ctx, domainAuth.LoginInput{
+		Username: "auditee", Password: "Password123", DeviceInfo: "unit-test",
+	})
+
+	require.NoError(t, err)
+	require.NotNil(t, logged)
+	assert.Equal(t, "auditee", logged.Username())
+	assert.Equal(t, audit.EventType("LOGIN"), logged.EventType())
+}

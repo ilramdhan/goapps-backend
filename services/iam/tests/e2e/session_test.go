@@ -102,11 +102,12 @@ func TestSession_RevokeSession(t *testing.T) {
 	conn := grpcConn(t)
 	sessionClient := iamv1.NewSessionServiceClient(conn)
 
-	// Login to create a session that we will revoke.
+	// Single-device policy: each login revokes the user's previous sessions, so the
+	// only session we can meaningfully revoke is the one just created. The access
+	// token stays valid after revocation (JWT, not session-bound) so we reuse it.
 	accessToken, _ := loginAsAdmin(t, conn)
 	ctx := authCtx(accessToken)
 
-	// Get the current session to find its ID.
 	currentResp, err := sessionClient.GetCurrentSession(ctx, &iamv1.GetCurrentSessionRequest{})
 	if err != nil {
 		t.Fatalf("GetCurrentSession RPC failed: %v", err)
@@ -114,41 +115,34 @@ func TestSession_RevokeSession(t *testing.T) {
 	if currentResp.GetBase() == nil || !currentResp.GetBase().GetIsSuccess() {
 		t.Fatalf("Expected successful GetCurrentSession, got: %v", currentResp.GetBase().GetMessage())
 	}
-
 	sessionID := currentResp.GetData().GetSessionId()
-	if sessionID == "" {
-		t.Fatal("Expected non-empty session ID from GetCurrentSession")
-	}
+	userID := currentResp.GetData().GetUserId()
 
-	// Login again so we have a valid token to call RevokeSession with
-	// (revoking the first session should not invalidate the second token).
-	accessToken2, _ := loginAsAdmin(t, conn)
-	ctx2 := authCtx(accessToken2)
-
-	// Revoke the first session.
-	revokeResp, err := sessionClient.RevokeSession(ctx2, &iamv1.RevokeSessionRequest{
-		SessionId: sessionID,
-	})
+	revokeResp, err := sessionClient.RevokeSession(ctx, &iamv1.RevokeSessionRequest{SessionId: sessionID})
 	if err != nil {
 		t.Fatalf("RevokeSession RPC failed: %v", err)
 	}
-
 	if revokeResp.GetBase() == nil || !revokeResp.GetBase().GetIsSuccess() {
 		t.Fatalf("Expected successful revocation, got: %v", revokeResp.GetBase().GetMessage())
 	}
 
-	// List active sessions and verify the revoked session is no longer present.
-	listResp, err := sessionClient.ListActiveSessions(ctx2, &iamv1.ListActiveSessionsRequest{
+	listResp, err := sessionClient.ListActiveSessions(ctx, &iamv1.ListActiveSessionsRequest{
 		Page:     1,
 		PageSize: 100,
+		UserId:   &userID,
 	})
 	if err != nil {
 		t.Fatalf("ListActiveSessions RPC failed after revocation: %v", err)
 	}
-
 	for _, s := range listResp.GetData() {
-		if s.GetSessionId() == sessionID && s.GetRevokedAt() == "" {
-			t.Errorf("Revoked session %q still appears as active (no revoked_at)", sessionID)
+		if s.GetSessionId() == sessionID {
+			t.Errorf("Revoked session %q still listed as active", sessionID)
 		}
+	}
+
+	// With no active session left, GetCurrentSession must not succeed.
+	afterResp, err := sessionClient.GetCurrentSession(ctx, &iamv1.GetCurrentSessionRequest{})
+	if err == nil && afterResp.GetBase().GetIsSuccess() {
+		t.Error("Expected GetCurrentSession to fail after revoking the only session")
 	}
 }
