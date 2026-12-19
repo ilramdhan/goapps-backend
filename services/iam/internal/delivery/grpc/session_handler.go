@@ -35,13 +35,15 @@ func (h *SessionHandler) GetCurrentSession(ctx context.Context, req *iamv1.GetCu
 		return &iamv1.GetCurrentSessionResponse{Base: baseResp}, nil
 	}
 
-	// Extract session ID from context (set by auth interceptor)
-	sessionID, err := getSessionIDFromContext(ctx)
+	// The auth interceptor only carries the user ID (access tokens hold no session ID).
+	// Single-device policy: sessionRepo.Create revokes all prior sessions, so the
+	// user's one active session is the current one.
+	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
 		return &iamv1.GetCurrentSessionResponse{Base: UnauthorizedResponse("not authenticated")}, nil //nolint:nilerr // error returned in response body
 	}
 
-	s, err := h.sessionRepo.GetByID(ctx, sessionID)
+	s, err := h.sessionRepo.GetActiveByUserID(ctx, userID)
 	if err != nil {
 		if errors.Is(err, shared.ErrNotFound) {
 			return &iamv1.GetCurrentSessionResponse{Base: NotFoundResponse("session not found")}, nil //nolint:nilerr // error returned in response body
@@ -49,9 +51,11 @@ func (h *SessionHandler) GetCurrentSession(ctx context.Context, req *iamv1.GetCu
 		return &iamv1.GetCurrentSessionResponse{Base: domainErrorToBaseResponse(err)}, nil //nolint:nilerr // error returned in response body
 	}
 
+	data := sessionToProto(s)
+	data.Username = GetUsernameFromCtx(ctx) // session row has no username; caller owns this session
 	return &iamv1.GetCurrentSessionResponse{
 		Base: SuccessResponse("Session retrieved successfully"),
-		Data: sessionToProto(s),
+		Data: data,
 	}, nil
 }
 
@@ -176,20 +180,4 @@ func sessionInfoToProto(s *session.Info) *iamv1.Session {
 	}
 
 	return proto
-}
-
-func getSessionIDFromContext(ctx context.Context) (uuid.UUID, error) {
-	sessionIDVal := ctx.Value("session_id")
-	if sessionIDVal == nil {
-		return uuid.Nil, shared.ErrUnauthorized
-	}
-
-	switch v := sessionIDVal.(type) {
-	case string:
-		return uuid.Parse(v)
-	case uuid.UUID:
-		return v, nil
-	default:
-		return uuid.Nil, shared.ErrUnauthorized
-	}
 }
