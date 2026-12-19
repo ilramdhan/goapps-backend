@@ -114,7 +114,7 @@ func (s *Service) Login(ctx context.Context, input domainAuth.LoginInput) (*doma
 	s.cacheSession(ctx, sess.ID(), u.ID())
 
 	fullName := s.getFullName(ctx, u)
-	s.logAudit(ctx, u.ID(), "LOGIN", "User logged in", input.IPAddress, input.UserAgent)
+	s.logAudit(ctx, u.ID(), u.Username(), "LOGIN", "User logged in", input.IPAddress, input.UserAgent)
 
 	return &domainAuth.LoginResult{
 		AccessToken:  tokenPair.AccessToken,
@@ -256,7 +256,7 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 	if parseErr != nil {
 		log.Warn().Err(parseErr).Msg("failed to parse user ID on logout")
 	}
-	s.logAudit(ctx, userID, "LOGOUT", "User logged out", "", "")
+	s.logAudit(ctx, userID, claims.Username, "LOGOUT", "User logged out", "", "")
 
 	return nil
 }
@@ -394,7 +394,7 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) (expiresIn i
 		log.Warn().Str("otp", otp).Str("email", u.Email()).Msg("Email service not configured, OTP logged for development")
 	}
 
-	s.logAudit(ctx, u.ID(), "FORGOT_PASSWORD", "Password reset requested", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), "FORGOT_PASSWORD", "Password reset requested", "", "")
 
 	return int(s.securityCfg.OTPExpiry.Seconds()), nil
 }
@@ -456,7 +456,7 @@ func (s *Service) ResetPassword(ctx context.Context, resetToken, newPassword str
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 
-	s.logAudit(ctx, u.ID(), "RESET_PASSWORD", "Password reset completed", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), "RESET_PASSWORD", "Password reset completed", "", "")
 
 	return nil
 }
@@ -487,7 +487,7 @@ func (s *Service) UpdatePassword(ctx context.Context, userID uuid.UUID, currentP
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 
-	s.logAudit(ctx, u.ID(), "CHANGE_PASSWORD", "Password changed", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), "CHANGE_PASSWORD", "Password changed", "", "")
 
 	return nil
 }
@@ -607,7 +607,7 @@ func (s *Service) Verify2FA(ctx context.Context, userID uuid.UUID, totpCode stri
 		log.Warn().Err(err).Msg("failed to clean up 2FA setup from cache")
 	}
 
-	s.logAudit(ctx, u.ID(), "ENABLE_2FA", "Two-factor authentication enabled", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), "ENABLE_2FA", "Two-factor authentication enabled", "", "")
 
 	return nil
 }
@@ -649,7 +649,7 @@ func (s *Service) Disable2FA(ctx context.Context, userID uuid.UUID, pwd, verific
 		log.Warn().Err(err).Msg("failed to delete recovery codes")
 	}
 
-	s.logAudit(ctx, u.ID(), "DISABLE_2FA", "Two-factor authentication disabled", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), "DISABLE_2FA", "Two-factor authentication disabled", "", "")
 
 	return nil
 }
@@ -703,7 +703,7 @@ func (s *Service) VerifyEmail(ctx context.Context, userID uuid.UUID, code string
 		return fmt.Errorf("failed to update user email verification: %w", err)
 	}
 
-	s.logAudit(ctx, userID, "EMAIL_VERIFIED", "User verified email address", "", "")
+	s.logAudit(ctx, userID, u.Username(), "EMAIL_VERIFIED", "User verified email address", "", "")
 	return nil
 }
 
@@ -759,7 +759,7 @@ func (s *Service) sendVerificationCode(ctx context.Context, u *user.User) (*doma
 		log.Warn().Str("code", code).Str("email", u.Email()).Msg("Email service not configured, verification code logged for development")
 	}
 
-	s.logAudit(ctx, u.ID(), "EMAIL_VERIFICATION_SENT", "Email verification code sent", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), "EMAIL_VERIFICATION_SENT", "Email verification code sent", "", "")
 
 	return &domainAuth.EmailVerificationResult{
 		Message:   fmt.Sprintf("Verification code sent to %s", maskedEmail),
@@ -832,14 +832,14 @@ func (s *Service) recordFailedLogin(ctx context.Context, username string) {
 	}
 }
 
-func (s *Service) logAudit(ctx context.Context, userID uuid.UUID, action, description, ipAddress, userAgent string) {
+func (s *Service) logAudit(ctx context.Context, userID uuid.UUID, username, action, description, ipAddress, userAgent string) {
 	if s.auditRepo != nil {
 		entry := audit.NewLog(
 			audit.EventType(action),
 			"mst_user",
 			&userID,
 			&userID,
-			"", // username - will be populated if needed
+			username,
 			description,
 			ipAddress,
 			userAgent,
