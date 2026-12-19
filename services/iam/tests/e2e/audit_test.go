@@ -1,6 +1,9 @@
 package e2e_test
 
 import (
+	"context"
+	"fmt"
+	"math/rand/v2"
 	"testing"
 
 	iamv1 "github.com/mutugading/goapps-backend/gen/iam/v1"
@@ -151,5 +154,52 @@ func TestAudit_GetSummary(t *testing.T) {
 	}
 	if summary.GetLoginCount() <= 0 {
 		t.Errorf("Expected login_count > 0 after logging in, got %d", summary.GetLoginCount())
+	}
+}
+
+// TestAudit_ChangePasswordRecorded guards chk_event_type: the PASSWORD_CHANGE audit
+// insert used to fail (raw "CHANGE_PASSWORD") and was only logged as a warning.
+func TestAudit_ChangePasswordRecorded(t *testing.T) {
+	skipIfNoE2E(t)
+	conn := grpcConn(t)
+	adminToken, _ := loginAsAdmin(t, conn)
+	adminCtx := authCtx(adminToken)
+
+	// Throwaway user, so the shared admin password stays unchanged.
+	suffix := fmt.Sprintf("%06d", rand.IntN(999999))
+	username := "e2epwd_" + suffix
+	created, err := iamv1.NewUserServiceClient(conn).CreateUser(adminCtx, &iamv1.CreateUserRequest{
+		Username: username, Email: username + "@test.local", Password: "TestPass123!",
+		EmployeeCode: "PWD" + suffix, FullName: "E2E Pwd " + suffix, FirstName: "E2E", LastName: "Pwd" + suffix,
+	})
+	if err != nil || !created.GetBase().GetIsSuccess() {
+		t.Fatalf("CreateUser failed: %v %v", err, created.GetBase().GetMessage())
+	}
+	userID := created.GetData().GetUser().GetUserId()
+
+	authClient := iamv1.NewAuthServiceClient(conn)
+	login, err := authClient.Login(context.Background(), &iamv1.LoginRequest{Username: username, Password: "TestPass123!", DeviceInfo: "e2e-test"})
+	if err != nil || !login.GetBase().GetIsSuccess() {
+		t.Fatalf("Login as new user failed: %v %v", err, login.GetBase().GetMessage())
+	}
+	upd, err := authClient.UpdatePassword(authCtx(login.GetData().GetAccessToken()), &iamv1.UpdatePasswordRequest{
+		CurrentPassword: "TestPass123!", NewPassword: "NewPass456!", ConfirmPassword: "NewPass456!",
+	})
+	if err != nil || !upd.GetBase().GetIsSuccess() {
+		t.Fatalf("UpdatePassword failed: %v %v", err, upd.GetBase().GetMessage())
+	}
+
+	// The audit write is synchronous within UpdatePassword, so the row exists now.
+	logs, err := iamv1.NewAuditServiceClient(conn).ListAuditLogs(adminCtx, &iamv1.ListAuditLogsRequest{
+		Page: 1, PageSize: 10, EventType: iamv1.EventType_EVENT_TYPE_PASSWORD_CHANGE, UserId: &userID,
+	})
+	if err != nil || !logs.GetBase().GetIsSuccess() {
+		t.Fatalf("ListAuditLogs failed: %v %v", err, logs.GetBase().GetMessage())
+	}
+	if len(logs.GetData()) != 1 {
+		t.Fatalf("Expected 1 PASSWORD_CHANGE audit row for %s, got %d", username, len(logs.GetData()))
+	}
+	if got := logs.GetData()[0].GetEventType(); got != iamv1.EventType_EVENT_TYPE_PASSWORD_CHANGE {
+		t.Errorf("Expected event type PASSWORD_CHANGE, got %v", got)
 	}
 }
