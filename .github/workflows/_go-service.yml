@@ -265,7 +265,9 @@ jobs:
     name: Docker Build & Push
     runs-on: ubuntu-latest
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Explicit status check: the implicit success() also looks at build's own
+    # needs, and lint is SKIPPED on push, so without this docker never runs.
+    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
       packages: write
@@ -339,7 +341,7 @@ jobs:
     name: E2E Tests
     runs-on: ubuntu-latest
     needs: docker
-    if: inputs.e2e_command != '' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && !failure() && needs.docker.result == 'success' && inputs.e2e_command != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
