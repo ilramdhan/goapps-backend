@@ -133,8 +133,9 @@ type AxComponents struct {
 	CostID       int64
 	Version      int32
 	ProductSysID int64
-	CostPerUnit  decimal.Decimal // cpc_cost_per_unit (USD/kg)
-	TotalRMCost  decimal.Decimal // cpc_total_rm_cost
+	CostPerUnit  decimal.Decimal  // cpc_cost_per_unit (USD/kg)
+	TotalRMCost  decimal.Decimal  // cpc_total_rm_cost
+	CaptiveCost  *decimal.Decimal // cpc_captive_cost; nil when not calculated
 	FgType       string
 	ChpItemCode  string
 	MsBatchItem  string
@@ -308,16 +309,27 @@ func (r *StdRow) copyAx(ax *AxComponents) {
 // axParts are the AX-derived components shared by every source.
 type axParts struct {
 	chpKg   decimal.Decimal // chp_cost × chp_con_kg
-	axConv  decimal.Decimal // R5(CostPerUnit − TotalRMCost)
+	axConv  decimal.Decimal // R5(axBaseCost − TotalRMCost)
 	axCost  decimal.Decimal // R5(chp×kg + R5(ax_conv))
 	chpCost decimal.Decimal
 	conKg   decimal.Decimal
 }
 
-func computeAxParts(ax *AxComponents) axParts {
+// axBaseCost is the AX cost per kg the std is built on. POY uses the captive
+// cost (legacy std POY = captive: POY is the captive RM of PTY, no delivery
+// packing or forwarding); every other item, or a POY without a captive cost,
+// uses cpc_cost_per_unit.
+func axBaseCost(itemCode string, ax *AxComponents) decimal.Decimal {
+	if itemPrefix(itemCode) == string(erprule.ProdTypePOY) && ax.CaptiveCost != nil {
+		return *ax.CaptiveCost
+	}
+	return ax.CostPerUnit
+}
+
+func computeAxParts(itemCode string, ax *AxComponents) axParts {
 	chp := Round5(ax.TotalRMCost)
 	kg := decimal.NewFromInt(1) // C-7: legacy RM_NORM literal 1
-	axConv := Round5(ax.CostPerUnit.Sub(ax.TotalRMCost))
+	axConv := Round5(axBaseCost(itemCode, ax).Sub(ax.TotalRMCost))
 	chpKg := chp.Mul(kg)
 	return axParts{
 		chpKg:   chpKg,
@@ -339,7 +351,7 @@ func (r *StdRow) setAxParts(p axParts) {
 // value loss, no selling price, conv = R5(ax_conv), tiers = conv (T-4).
 // Yarn AX: std = R5(chp×kg + conv), pvl = R5(std − ax_cost) (= 0).
 func (r *StdRow) valueAsBase(ax *AxComponents) {
-	p := computeAxParts(ax)
+	p := computeAxParts(r.Key.ItemCode, ax)
 	r.setAxParts(p)
 	r.Status = DeriveOK
 	r.GradeGroup = erprule.GradeGroupAX
@@ -363,7 +375,7 @@ func (r *StdRow) valueAsBase(ax *AxComponents) {
 
 // valueDerived values a non-AX yarn grade through the rule set.
 func (r *StdRow) valueDerived(ax *AxComponents, rs *erprule.RuleSet) {
-	p := computeAxParts(ax)
+	p := computeAxParts(r.Key.ItemCode, ax)
 	r.setAxParts(p)
 	b := resolveBasis(r.Key.ItemCode, r.Key.GradeCode, ax.FgType, rs)
 	r.ProdType = b.prodType

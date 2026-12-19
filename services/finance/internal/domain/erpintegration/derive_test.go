@@ -443,3 +443,36 @@ func TestErpKey_PushSafe(t *testing.T) {
 	assert.Equal(t, "POY1/AX/NL", key("POY1", "AX", "NL").String())
 	assert.Equal(t, "GOAPPS_AX", SourceAX.String())
 }
+
+// POY builds its AX on the captive cost (legacy std POY = captive); every
+// other prefix, and a POY without a captive cost, keeps cpc_cost_per_unit.
+func TestDeriveRow_POYUsesCaptiveCost(t *testing.T) {
+	t.Parallel()
+	rs := testRuleSet(t)
+	withCap := func() *AxComponents {
+		ax := baseAx()
+		c := d("2.0000004") // conv R5(2.0000004 - 1.1234565) = 0.87654
+		ax.CaptiveCost = &c
+		return ax
+	}
+	cases := []struct {
+		name, item, grade string
+		ax                *AxComponents
+		axConv, std       string
+	}{
+		{"POY AX uses captive", "POY0001", "AX", withCap(), "0.87654", "2.0"},
+		{"POY derived uses captive AX", "POY0001", "AE", withCap(), "0.87654", "2.0"},
+		{"POY without captive keeps cost per unit", "POY0001", "AX", baseAx(), "1.22222", "2.34568"},
+		{"PTY ignores captive", "PTY0001", "AX", withCap(), "1.22222", "2.34568"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := DeriveRow(DeriveInput{Key: key(tc.item, tc.grade, "NL"), Ax: tc.ax}, rs)
+			require.Equal(t, DeriveOK, r.Status)
+			assert.True(t, r.AxConvCost.Decimal.Equal(d(tc.axConv)), "ax_conv %s", r.AxConvCost.Decimal)
+			assert.True(t, r.StdCost.Decimal.Equal(d(tc.std)), "std %s", r.StdCost.Decimal)
+			assert.True(t, r.AxCost.Decimal.Equal(d(tc.std)), "ax_cost %s", r.AxCost.Decimal)
+		})
+	}
+}
