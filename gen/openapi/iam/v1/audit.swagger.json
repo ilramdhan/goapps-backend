@@ -75,7 +75,9 @@
               "EVENT_TYPE_UPDATE",
               "EVENT_TYPE_DELETE",
               "EVENT_TYPE_EXPORT",
-              "EVENT_TYPE_IMPORT"
+              "EVENT_TYPE_IMPORT",
+              "EVENT_TYPE_EMAIL_VERIFIED",
+              "EVENT_TYPE_EMAIL_VERIFICATION_SENT"
             ],
             "default": "EVENT_TYPE_UNSPECIFIED"
           },
@@ -169,7 +171,9 @@
               "EVENT_TYPE_UPDATE",
               "EVENT_TYPE_DELETE",
               "EVENT_TYPE_EXPORT",
-              "EVENT_TYPE_IMPORT"
+              "EVENT_TYPE_IMPORT",
+              "EVENT_TYPE_EMAIL_VERIFIED",
+              "EVENT_TYPE_EMAIL_VERIFICATION_SENT"
             ],
             "default": "EVENT_TYPE_UNSPECIFIED"
           },
@@ -476,7 +480,9 @@
         "EVENT_TYPE_UPDATE",
         "EVENT_TYPE_DELETE",
         "EVENT_TYPE_EXPORT",
-        "EVENT_TYPE_IMPORT"
+        "EVENT_TYPE_IMPORT",
+        "EVENT_TYPE_EMAIL_VERIFIED",
+        "EVENT_TYPE_EMAIL_VERIFICATION_SENT"
       ],
       "default": "EVENT_TYPE_UNSPECIFIED",
       "description": "EventType represents the type of audit event."

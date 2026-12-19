@@ -25,6 +25,9 @@ const (
 	EventTypeDelete         EventType = "DELETE"
 	EventTypeExport         EventType = "EXPORT"
 	EventTypeImport         EventType = "IMPORT"
+
+	EventTypeEmailVerified         EventType = "EMAIL_VERIFIED"
+	EventTypeEmailVerificationSent EventType = "EMAIL_VERIFICATION_SENT"
 )
 
 // Log represents an audit log entry.
