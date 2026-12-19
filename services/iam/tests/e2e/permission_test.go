@@ -228,17 +228,26 @@ func TestPermission_Delete(t *testing.T) {
 		t.Fatalf("Expected successful delete, got: %v", deleteResp.GetBase().GetMessage())
 	}
 
-	// Verify the permission is no longer found.
+	// Permission delete is a soft deactivation by design (mst_permission has no
+	// deleted_at; PermissionRepository.Delete sets is_active=false so role grants and
+	// history keep resolving). Get still returns it, but inactive.
 	getResp, err := client.GetPermission(ctx, &iamv1.GetPermissionRequest{
 		PermissionId: permID,
 	})
 	if err != nil {
-		// A gRPC NotFound error is acceptable.
-		t.Logf("GetPermission after delete returned expected error: %v", err)
-		return
+		t.Fatalf("GetPermission after delete RPC failed: %v", err)
 	}
-	if getResp.GetBase() != nil && getResp.GetBase().GetIsSuccess() {
-		t.Error("Expected GetPermission to fail after deletion, but it succeeded")
+	if getResp.GetBase() == nil || !getResp.GetBase().GetIsSuccess() {
+		t.Fatalf("Expected GetPermission to return the deactivated permission, got: %v", getResp.GetBase().GetMessage())
+	}
+	if getResp.GetData().GetIsActive() {
+		t.Error("Expected permission to be inactive after delete")
+	}
+
+	// A second delete must report not found (only active rows are deactivated).
+	againResp, err := client.DeletePermission(ctx, &iamv1.DeletePermissionRequest{PermissionId: permID})
+	if err == nil && againResp.GetBase().GetIsSuccess() {
+		t.Error("Expected second DeletePermission to fail, but it succeeded")
 	}
 }
 

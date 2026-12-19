@@ -2,14 +2,22 @@ package e2e_test
 
 import (
 	"fmt"
-	"math/rand/v2"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	iamv1 "github.com/mutugading/goapps-backend/gen/iam/v1"
 )
 
+var suffixSeq atomic.Int64
+
+func init() { suffixSeq.Store(time.Now().UnixNano() % 1_000_000) }
+
+// randomSuffix returns a 6-digit suffix unique within a run (monotonic counter seeded
+// from the clock), so codes never collide with each other or, practically, with rows
+// left over from a previous run against the same DB.
 func randomSuffix() string {
-	return fmt.Sprintf("%06d", rand.IntN(999999))
+	return fmt.Sprintf("%06d", suffixSeq.Add(1)%1_000_000)
 }
 
 func TestRole_CreateAndGet(t *testing.T) {
