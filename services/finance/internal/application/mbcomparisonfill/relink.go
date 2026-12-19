@@ -621,15 +621,11 @@ func ReadRelinkResultCSVs(paths []string) ([]RelinkResult, error) {
 	return out, nil
 }
 
-// EncodeRelinkImage renders a before/after image.
+// EncodeRelinkImage renders a before/after image as JSON ({"ptr":...,"text":...}).
 func EncodeRelinkImage(i RelinkImage) string {
-	return fmt.Sprintf(`{"ptr":%s,"text":%s}`, quoteJSON(i.Ptr), quoteJSON(i.Text))
-}
-
-func quoteJSON(s string) string {
-	b, err := json.Marshal(s)
-	if err != nil { // a string cannot fail; keep the image valid JSON regardless
-		return `""`
+	b, err := json.Marshal(i)
+	if err != nil { // two strings cannot fail; keep the image valid JSON regardless
+		return `{"ptr":"","text":""}`
 	}
 	return string(b)
 }
