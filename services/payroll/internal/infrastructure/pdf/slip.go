@@ -5,6 +5,7 @@ package pdf
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -495,7 +496,7 @@ func Encrypt(plain []byte, userPW string) ([]byte, error) {
 	conf := model.NewAESConfiguration(userPW, hex.EncodeToString(ob), 256)
 	conf.Permissions = model.PermissionsPrint
 	var out bytes.Buffer
-	if err := api.Encrypt(bytes.NewReader(plain), &out, conf); err != nil {
+	if err := api.Encrypt(context.Background(), bytes.NewReader(plain), &out, conf); err != nil {
 		return nil, fmt.Errorf("encrypt slip: %w", err)
 	}
 	return out.Bytes(), nil
@@ -504,5 +505,5 @@ func Encrypt(plain []byte, userPW string) ([]byte, error) {
 // Validate reports whether the encrypted PDF opens with pw (false for a wrong password).
 func Validate(enc []byte, pw string) error {
 	conf := model.NewAESConfiguration(pw, "", 256)
-	return api.Validate(bytes.NewReader(enc), conf)
+	return api.Validate(context.Background(), bytes.NewReader(enc), conf, nil)
 }
