@@ -114,7 +114,7 @@ func (s *Service) Login(ctx context.Context, input domainAuth.LoginInput) (*doma
 	s.cacheSession(ctx, sess.ID(), u.ID())
 
 	fullName := s.getFullName(ctx, u)
-	s.logAudit(ctx, u.ID(), u.Username(), "LOGIN", "User logged in", input.IPAddress, input.UserAgent)
+	s.logAudit(ctx, u.ID(), u.Username(), fullName, "LOGIN", input.IPAddress, input.UserAgent)
 
 	return &domainAuth.LoginResult{
 		AccessToken:  tokenPair.AccessToken,
@@ -228,14 +228,19 @@ func (s *Service) cacheSession(ctx context.Context, sessID, userID uuid.UUID) {
 }
 
 func (s *Service) getFullName(ctx context.Context, u *user.User) string {
-	detail, err := s.userRepo.GetDetailByUserID(ctx, u.ID())
+	return s.fullNameByID(ctx, u.ID(), u.Username())
+}
+
+// fullNameByID returns the user's detail full name, falling back to username.
+func (s *Service) fullNameByID(ctx context.Context, userID uuid.UUID, username string) string {
+	detail, err := s.userRepo.GetDetailByUserID(ctx, userID)
 	if err != nil {
-		log.Warn().Err(err).Msg("failed to get user detail for login")
+		log.Warn().Err(err).Msg("failed to get user detail")
 	}
-	if detail != nil {
+	if detail != nil && detail.FullName() != "" {
 		return detail.FullName()
 	}
-	return u.Username()
+	return username
 }
 
 // Logout invalidates a user session.
@@ -256,7 +261,7 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 	if parseErr != nil {
 		log.Warn().Err(parseErr).Msg("failed to parse user ID on logout")
 	}
-	s.logAudit(ctx, userID, claims.Username, "LOGOUT", "User logged out", "", "")
+	s.logAudit(ctx, userID, claims.Username, s.fullNameByID(ctx, userID, claims.Username), "LOGOUT", "", "")
 
 	return nil
 }
@@ -394,7 +399,7 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) (expiresIn i
 		log.Warn().Str("otp", otp).Str("email", u.Email()).Msg("Email service not configured, OTP logged for development")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), "FORGOT_PASSWORD", "Password reset requested", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "FORGOT_PASSWORD", "", "")
 
 	return int(s.securityCfg.OTPExpiry.Seconds()), nil
 }
@@ -456,7 +461,7 @@ func (s *Service) ResetPassword(ctx context.Context, resetToken, newPassword str
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), "RESET_PASSWORD", "Password reset completed", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "RESET_PASSWORD", "", "")
 
 	return nil
 }
@@ -487,7 +492,7 @@ func (s *Service) UpdatePassword(ctx context.Context, userID uuid.UUID, currentP
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), "CHANGE_PASSWORD", "Password changed", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "CHANGE_PASSWORD", "", "")
 
 	return nil
 }
@@ -607,7 +612,7 @@ func (s *Service) Verify2FA(ctx context.Context, userID uuid.UUID, totpCode stri
 		log.Warn().Err(err).Msg("failed to clean up 2FA setup from cache")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), "ENABLE_2FA", "Two-factor authentication enabled", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "ENABLE_2FA", "", "")
 
 	return nil
 }
@@ -649,7 +654,7 @@ func (s *Service) Disable2FA(ctx context.Context, userID uuid.UUID, pwd, verific
 		log.Warn().Err(err).Msg("failed to delete recovery codes")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), "DISABLE_2FA", "Two-factor authentication disabled", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "DISABLE_2FA", "", "")
 
 	return nil
 }
@@ -703,7 +708,7 @@ func (s *Service) VerifyEmail(ctx context.Context, userID uuid.UUID, code string
 		return fmt.Errorf("failed to update user email verification: %w", err)
 	}
 
-	s.logAudit(ctx, userID, u.Username(), "EMAIL_VERIFIED", "User verified email address", "", "")
+	s.logAudit(ctx, userID, u.Username(), s.getFullName(ctx, u), "EMAIL_VERIFIED", "", "")
 	return nil
 }
 
@@ -759,7 +764,7 @@ func (s *Service) sendVerificationCode(ctx context.Context, u *user.User) (*doma
 		log.Warn().Str("code", code).Str("email", u.Email()).Msg("Email service not configured, verification code logged for development")
 	}
 
-	s.logAudit(ctx, u.ID(), u.Username(), "EMAIL_VERIFICATION_SENT", "Email verification code sent", "", "")
+	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), "EMAIL_VERIFICATION_SENT", "", "")
 
 	return &domainAuth.EmailVerificationResult{
 		Message:   fmt.Sprintf("Verification code sent to %s", maskedEmail),
@@ -832,7 +837,7 @@ func (s *Service) recordFailedLogin(ctx context.Context, username string) {
 	}
 }
 
-func (s *Service) logAudit(ctx context.Context, userID uuid.UUID, username, action, description, ipAddress, userAgent string) {
+func (s *Service) logAudit(ctx context.Context, userID uuid.UUID, username, fullName, action, ipAddress, userAgent string) {
 	if s.auditRepo != nil {
 		entry := audit.NewLog(
 			audit.EventType(action),
@@ -840,7 +845,7 @@ func (s *Service) logAudit(ctx context.Context, userID uuid.UUID, username, acti
 			&userID,
 			&userID,
 			username,
-			description,
+			fullName,
 			ipAddress,
 			userAgent,
 			"iam",

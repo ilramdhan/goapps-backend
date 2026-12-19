@@ -421,5 +421,104 @@ func TestLogin_AuditLogHasUsername(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, logged)
 	assert.Equal(t, "auditee", logged.Username())
+	assert.Equal(t, "auditee", logged.FullName(), "no detail row → full name falls back to username")
 	assert.Equal(t, audit.EventType("LOGIN"), logged.EventType())
+}
+
+// testDetail builds a user detail with the given full name.
+func testDetail(t *testing.T, userID uuid.UUID, fullName string) *user.Detail {
+	t.Helper()
+	d, err := user.NewDetail(userID, nil, "EMP001", fullName, "", "", "", "", "", "test")
+	require.NoError(t, err)
+	return d
+}
+
+// captureAudit records the audit entry passed to auditRepo.Create.
+func captureAudit(ctx context.Context, auditRepo *MockAuditRepo) **audit.Log {
+	var logged *audit.Log
+	auditRepo.On("Create", ctx, mock.Anything).Run(func(a mock.Arguments) { logged = a.Get(1).(*audit.Log) }).Return(nil)
+	return &logged
+}
+
+// TestLogin_AuditLogHasDetailFullName guards against the description text
+// ("User logged in") being stored as full_name.
+func TestLogin_AuditLogHasDetailFullName(t *testing.T) {
+	ctx := context.Background()
+	u := activeUser(t, "auditee", "auditee@example.com", "Password123")
+
+	userRepo := new(MockUserRepo)
+	sessionRepo := new(MockSessionRepo)
+	auditRepo := new(MockAuditRepo)
+
+	userRepo.On("GetByUsername", ctx, "auditee").Return(u, nil)
+	userRepo.On("Update", ctx, mock.Anything).Return(nil)
+	userRepo.On("GetDetailByUserID", ctx, u.ID()).Return(testDetail(t, u.ID(), "Audit Tee"), nil).Once()
+	userRepo.On("GetRolesAndPermissions", ctx, u.ID()).Return([]user.RoleRef{}, []user.PermissionRef{}, nil)
+	sessionRepo.On("Create", ctx, mock.AnythingOfType("*session.Session")).Return(nil)
+	logged := captureAudit(ctx, auditRepo)
+
+	_, err := newTestService(t, userRepo, sessionRepo, auditRepo).Login(ctx, domainAuth.LoginInput{
+		Username: "auditee", Password: "Password123", DeviceInfo: "unit-test",
+	})
+
+	require.NoError(t, err)
+	require.NotNil(t, *logged)
+	assert.Equal(t, "Audit Tee", (*logged).FullName())
+	userRepo.AssertNumberOfCalls(t, "GetDetailByUserID", 1) // full name reused, no second lookup
+}
+
+// TestUpdatePassword_AuditLogHasDetailFullName covers a user-based audit path.
+func TestUpdatePassword_AuditLogHasDetailFullName(t *testing.T) {
+	ctx := context.Background()
+	u := activeUser(t, "auditee", "auditee@example.com", "Password123")
+
+	userRepo := new(MockUserRepo)
+	auditRepo := new(MockAuditRepo)
+	userRepo.On("GetByID", ctx, u.ID()).Return(u, nil)
+	userRepo.On("Update", ctx, mock.Anything).Return(nil)
+	userRepo.On("GetDetailByUserID", ctx, u.ID()).Return(testDetail(t, u.ID(), "Audit Tee"), nil)
+	logged := captureAudit(ctx, auditRepo)
+
+	err := newTestService(t, userRepo, new(MockSessionRepo), auditRepo).UpdatePassword(ctx, u.ID(), "Password123", "NewPassword456")
+
+	require.NoError(t, err)
+	require.NotNil(t, *logged)
+	assert.Equal(t, audit.EventType("CHANGE_PASSWORD"), (*logged).EventType())
+	assert.Equal(t, "Audit Tee", (*logged).FullName())
+}
+
+// TestLogout_AuditLogFullName covers LOGOUT, which only has the token claims.
+func TestLogout_AuditLogFullName(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		detail bool
+		want   string
+	}{
+		{"with detail", true, "Audit Tee"},
+		{"no detail falls back to username", false, "auditee"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			userID := uuid.New()
+			pair, err := testJWTService().GenerateTokenPair(userID, "auditee", "auditee@example.com", nil, nil, nil)
+			require.NoError(t, err)
+
+			userRepo := new(MockUserRepo)
+			sessionRepo := new(MockSessionRepo)
+			auditRepo := new(MockAuditRepo)
+			var d *user.Detail
+			if tc.detail {
+				d = testDetail(t, userID, "Audit Tee")
+			}
+			userRepo.On("GetDetailByUserID", ctx, userID).Return(d, nil)
+			sessionRepo.On("RevokeByTokenID", ctx, mock.Anything).Return(nil)
+			logged := captureAudit(ctx, auditRepo)
+
+			require.NoError(t, newTestService(t, userRepo, sessionRepo, auditRepo).Logout(ctx, pair.RefreshToken))
+			require.NotNil(t, *logged)
+			assert.Equal(t, audit.EventType("LOGOUT"), (*logged).EventType())
+			assert.Equal(t, "auditee", (*logged).Username())
+			assert.Equal(t, tc.want, (*logged).FullName())
+		})
+	}
 }
