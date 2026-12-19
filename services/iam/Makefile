@@ -35,6 +35,7 @@ help:
 	@echo "  make test-unit        - Run unit tests only"
 	@echo "  make test-integration - Run integration tests"
 	@echo "  make test-e2e         - Run E2E tests"
+	@echo "  make test-e2e-ci      - Run E2E tests against throwaway pg+redis (CI)"
 	@echo "  make test-coverage    - Run tests with coverage"
 	@echo "  make lint             - Run linter"
 	@echo ""
@@ -101,6 +102,10 @@ test-ci-local:
 
 test-e2e:
 	E2E_TEST=true go test -v ./tests/e2e/...
+
+# Self-contained E2E (throwaway pg+redis → migrate → seed → server → tests → teardown). Used by CI.
+test-e2e-ci:
+	./scripts/e2e.sh
 
 test-coverage:
 	@mkdir -p coverage
