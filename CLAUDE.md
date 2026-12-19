@@ -53,6 +53,19 @@ Go gRPC microservice monorepo using **Clean Architecture / DDD**. Each directory
 
 Each service needs its own `.github/workflows/<service>.yml`, or no image is ever built for it. Note `release-please-config.json` and `.release-please-manifest.json` also list a `services/hr` component with a `build-hr` job in `release-please.yml`, but **no `services/hr/` directory exists on disk** — phantom entry, unresolved.
 
+### CI pipeline (shared by every service)
+
+All service workflows call **`.github/workflows/_go-service.yml`** (`workflow_call`), so every service runs the same flow:
+`lint` (PR/dispatch only) + `test` (vet, unit, optional integration + coverage, Codecov) + `vuln` (govulncheck, **blocking**) → `build` → `docker` (push to `main`, Trivy report-only) → `e2e` (push to `main`, only if `e2e_command` is set) → `notify-failure`.
+The only required check is **CI Gate** (`ci-gate.yml`), which waits for every check run (reusable job names look like `ci / Test`).
+
+To add a service `foo`:
+1. Copy `ppc-service.yml` to `foo-service.yml`; change `name:`, the `paths:` (keep `.github/workflows/_go-service.yml` and the workflow file itself), and the `with:` block.
+2. Required inputs: `service: foo` (dir under `services/`), `image: foo-service` (GHCR image, binary and Codecov flag). Keep the caller job's `permissions:` block as is (it is the ceiling for the called jobs).
+3. Optional inputs: `unit_command` (default `go test -v -race -short ./internal/...`), `integration: none|services|testcontainers` + `integration_command` (`services` adds postgres:16 on `pg_port` with `pg_user/pg_password/pg_db`, `redis: true`, migrations, optional `integration_setup_command`; TEST_DB_* and `INTEGRATION_TEST=true` are exported), `coverage_command`, `codecov` (default true, needs `coverage.out`), `extra_binaries` (`./cmd/<name>`), `e2e_command` (run in the service dir, golang-migrate preinstalled), `go-version`, `golangci-lint-version`.
+4. `services/foo/Dockerfile` must build from the repo root context and the server must live in `./cmd/server`.
+5. Add the component to `release-please-config.json` / `.release-please-manifest.json` if it is released.
+
 | | |
 |---|---|
 | Language | Go 1.26 |
