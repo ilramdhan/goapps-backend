@@ -1187,3 +1187,39 @@ func TestComputeProduct_VBLoss_MBUnknownAndNilComputeAsBefore(t *testing.T) {
 		})
 	}
 }
+
+// TestResolveRMUnitCost_GroupUseCostVal covers MB costing (GroupRMUseCostVal,
+// spec 000452): ACTUAL uses CostVal and keeps 0, FORECAST/SELLING fall back to
+// CR->SR->PR when CostVal is 0, and yarn (flag off) still runs CR->SR->PR.
+func TestResolveRMUnitCost_GroupUseCostVal(t *testing.T) {
+	rm := &costroute.Rm{RmType: costroute.RmTypeGroup, RmGroupCode: "GRP001"}
+	tests := []struct {
+		name     string
+		flag     bool
+		calcType costcalcdom.CalculationType
+		rates    RMCostRates
+		want     float64
+	}{
+		{"MB ACTUAL uses cost_val over cr", true, costcalcdom.CalcTypeActual, RMCostRates{CrRate: 1.36559, CostVal: 1.39371819}, 1.39371819},
+		{"MB ACTUAL cost_val 0 stays 0", true, costcalcdom.CalcTypeActual, RMCostRates{CrRate: 1.36559}, 0},
+		{"MB FORECAST cost_val 0 falls back to cascade", true, costcalcdom.CalcTypeForecast, RMCostRates{SrRate: 2, PrRate: 3}, 2},
+		{"MB SELLING cost_val 0 falls back to cascade", true, costcalcdom.CalcTypeSelling, RMCostRates{PrRate: 3}, 3},
+		{"MB FORECAST uses cost_val when set", true, costcalcdom.CalcTypeForecast, RMCostRates{CrRate: 1, CostVal: 4}, 4},
+		{"yarn still CR first", false, costcalcdom.CalcTypeActual, RMCostRates{CrRate: 1, SrRate: 2, PrRate: 3, CostVal: 4}, 1},
+		{"yarn still SR then PR", false, costcalcdom.CalcTypeActual, RMCostRates{PrRate: 3, CostVal: 4}, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolveRMUnitCost(ComputeInput{
+				CalcType:          tt.calcType,
+				RMCosts:           map[string]RMCostRates{"GRP001|": tt.rates},
+				GroupRMUseCostVal: tt.flag,
+			}, rm)
+			require.NoError(t, err)
+			assert.InDelta(t, tt.want, got, 1e-9)
+		})
+	}
+
+	_, err := resolveRMUnitCost(ComputeInput{GroupRMUseCostVal: true, RMCosts: map[string]RMCostRates{}}, rm)
+	require.ErrorIs(t, err, costcalcdom.ErrMissingRMCost)
+}

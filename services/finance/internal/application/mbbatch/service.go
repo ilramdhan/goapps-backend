@@ -263,6 +263,8 @@ func (s *Service) computeAndPersist(ctx context.Context, tx *sql.Tx, c MBHeadCan
 			RMCosts:       rmCosts,
 			UpstreamCosts: upstream,
 			EvalCache:     s.evalCache,
+			// MB costs group RMs from cst_rm_cost cost_val (spec 000452).
+			GroupRMUseCostVal: true,
 		})
 		if err != nil {
 			return nil, nil, fmt.Errorf("compute %s: %w", calcType, err)
