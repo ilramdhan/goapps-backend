@@ -1,0 +1,1598 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "finance/v1/kyp.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "KypService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/api/v1/finance/kyps": {
+      "get": {
+        "summary": "ListKyps lists KYPs with search, filters, and pagination.",
+        "operationId": "KypService_ListKyps",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKypsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number (\u003e= 1).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "description": "Page size (1-100).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "search",
+            "description": "Search by KYP name or product description (max 100 chars).",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "classificationCode",
+            "description": "Filter by classification code of the newest revision. Empty = all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "description": "Filter by status of the newest revision. UNSPECIFIED = all.\n\n - KYP_REVISION_STATUS_UNSPECIFIED: Default. In list filters it means \"any status\".\n - KYP_REVISION_STATUS_DRAFT: Editable working copy. At most one per KYP.\n - KYP_REVISION_STATUS_RELEASED: Released and immutable. The newest RELEASED revision is the current one.\n - KYP_REVISION_STATUS_SUPERSEDED: Replaced by a newer RELEASED revision. Immutable.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "KYP_REVISION_STATUS_UNSPECIFIED",
+              "KYP_REVISION_STATUS_DRAFT",
+              "KYP_REVISION_STATUS_RELEASED",
+              "KYP_REVISION_STATUS_SUPERSEDED"
+            ],
+            "default": "KYP_REVISION_STATUS_UNSPECIFIED"
+          },
+          {
+            "name": "customer",
+            "description": "Filter by customer code or (partial) customer name of the newest revision. Empty = all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sortBy",
+            "description": "Sort field.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sortOrder",
+            "description": "Sort direction.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      },
+      "post": {
+        "summary": "CreateKyp creates a KYP with an empty DRAFT revision 0.",
+        "operationId": "KypService_CreateKyp",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateKypRequest creates a KYP with an empty DRAFT revision 0.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyps/{kypId}": {
+      "get": {
+        "summary": "GetKyp retrieves a KYP with its revision history.",
+        "operationId": "KypService_GetKyp",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetKypResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kypId",
+            "description": "Numeric primary key of the KYP.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyps/{kypId}/duplicate": {
+      "post": {
+        "summary": "DuplicateKyp copies a revision into a brand-new KYP.",
+        "operationId": "KypService_DuplicateKyp",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DuplicateKypResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kypId",
+            "description": "Numeric primary key of the source KYP.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KypServiceDuplicateKypBody"
+            }
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyps/{kypId}/revisions": {
+      "post": {
+        "summary": "CreateRevision copies the newest RELEASED revision into a new DRAFT.",
+        "operationId": "KypService_CreateRevision",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateRevisionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kypId",
+            "description": "Numeric primary key of the KYP.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KypServiceCreateRevisionBody"
+            }
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyps/{kypId}/revisions/{revNo}": {
+      "get": {
+        "summary": "GetRevision retrieves the full content of one revision.",
+        "operationId": "KypService_GetRevision",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetRevisionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kypId",
+            "description": "Numeric primary key of the KYP.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "revNo",
+            "description": "Revision number (\u003e= 0).",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteDraftRevision deletes a DRAFT revision.",
+        "operationId": "KypService_DeleteDraftRevision",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteDraftRevisionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kypId",
+            "description": "Numeric primary key of the KYP.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "revNo",
+            "description": "Revision number (\u003e= 0). Must be the DRAFT revision.",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      },
+      "put": {
+        "summary": "SaveRevision replaces the whole content of a DRAFT revision.",
+        "operationId": "KypService_SaveRevision",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SaveRevisionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kypId",
+            "description": "Numeric primary key of the KYP.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "revNo",
+            "description": "Revision number (\u003e= 0). Must be the DRAFT revision.",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KypServiceSaveRevisionBody"
+            }
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyps/{kypId}/revisions/{revNo}/release": {
+      "post": {
+        "summary": "ReleaseRevision releases the DRAFT revision (previous RELEASED becomes SUPERSEDED).",
+        "operationId": "KypService_ReleaseRevision",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReleaseRevisionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kypId",
+            "description": "Numeric primary key of the KYP.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "revNo",
+            "description": "Revision number (\u003e= 0). Must be the DRAFT revision.",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KypServiceReleaseRevisionBody"
+            }
+          }
+        ],
+        "tags": [
+          "KypService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "KypServiceCreateRevisionBody": {
+      "type": "object",
+      "description": "CreateRevisionRequest copies the newest RELEASED revision into a new DRAFT\nrevision (PRD F2.3). Fails when the KYP already has a DRAFT."
+    },
+    "KypServiceDuplicateKypBody": {
+      "type": "object",
+      "properties": {
+        "sourceRevNo": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Revision to copy (\u003e= 0; rev_no starts at 0). Unset = the newest RELEASED revision,\nfalling back to the newest revision."
+        },
+        "newName": {
+          "type": "string",
+          "description": "Name of the new KYP (1-100 chars, must be unique)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note about the origin (max 500 chars)."
+        }
+      },
+      "description": "DuplicateKypRequest copies a revision into a brand-new KYP (PRD F2.4)."
+    },
+    "KypServiceReleaseRevisionBody": {
+      "type": "object",
+      "description": "ReleaseRevisionRequest releases the DRAFT revision; the previous RELEASED\nrevision becomes SUPERSEDED in the same transaction (KD-03)."
+    },
+    "KypServiceSaveRevisionBody": {
+      "type": "object",
+      "properties": {
+        "header": {
+          "$ref": "#/definitions/v1KypHeaderData",
+          "description": "Header block."
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypMaterialData"
+          },
+          "description": "Materials (max 100)."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStepData"
+          },
+          "description": "Process steps (max 100)."
+        },
+        "packing": {
+          "$ref": "#/definitions/v1KypPackingData",
+          "description": "Final/packing node."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes of the revision (max 2000 chars)."
+        }
+      },
+      "description": "SaveRevisionRequest replaces the whole content of a DRAFT revision in one\ntransaction (KD-03). Fails when the revision is not DRAFT or the graph is invalid\n(cycle, unknown reference, duplicate label/ref_key, not exactly one final step)."
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1AuditInfo": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the record was created (ISO 8601)."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "User who created the record."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the record was last updated (ISO 8601)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "User who last updated the record."
+        }
+      },
+      "description": "AuditInfo contains audit trail information."
+    },
+    "v1BaseResponse": {
+      "type": "object",
+      "properties": {
+        "validationErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ValidationError"
+          },
+          "description": "List of validation errors if any."
+        },
+        "statusCode": {
+          "type": "string",
+          "description": "HTTP-like status code (e.g., \"200\", \"400\", \"404\", \"500\")."
+        },
+        "isSuccess": {
+          "type": "boolean",
+          "description": "Indicates if the operation was successful."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable message describing the result."
+        }
+      },
+      "description": "BaseResponse is the standard response wrapper for all API responses."
+    },
+    "v1CreateKypRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Unique KYP name (1-100 chars, e.g. HELIOS-2)."
+        },
+        "header": {
+          "$ref": "#/definitions/v1KypHeaderData",
+          "description": "Header of the initial DRAFT revision."
+        }
+      },
+      "description": "CreateKypRequest creates a KYP with an empty DRAFT revision 0."
+    },
+    "v1CreateKypResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1Kyp",
+          "description": "The created KYP."
+        },
+        "revision": {
+          "$ref": "#/definitions/v1KypRevision",
+          "description": "The initial DRAFT revision (rev_no 0)."
+        }
+      },
+      "description": "CreateKypResponse is the response for creating a KYP."
+    },
+    "v1CreateRevisionResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypRevision",
+          "description": "The new DRAFT revision."
+        }
+      },
+      "description": "CreateRevisionResponse is the response for creating a revision."
+    },
+    "v1DeleteDraftRevisionResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "kypDeleted": {
+          "type": "boolean",
+          "description": "True when the KYP head was removed as well (the DRAFT was its only revision)."
+        }
+      },
+      "description": "DeleteDraftRevisionResponse is the response for deleting a DRAFT revision."
+    },
+    "v1DuplicateKypResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1Kyp",
+          "description": "The new KYP."
+        },
+        "revision": {
+          "$ref": "#/definitions/v1KypRevision",
+          "description": "Its DRAFT revision (rev_no 0)."
+        }
+      },
+      "description": "DuplicateKypResponse is the response for duplicating a KYP."
+    },
+    "v1GetKypResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1Kyp",
+          "description": "The KYP head."
+        },
+        "revisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypRevisionSummary"
+          },
+          "description": "Revision history, newest first."
+        }
+      },
+      "description": "GetKypResponse is the response for fetching a KYP."
+    },
+    "v1GetRevisionResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypRevision",
+          "description": "The revision with its full graph."
+        }
+      },
+      "description": "GetRevisionResponse is the response for fetching a revision."
+    },
+    "v1Kyp": {
+      "type": "object",
+      "properties": {
+        "kypId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key of the KYP."
+        },
+        "name": {
+          "type": "string",
+          "description": "Unique KYP name (e.g. HELIOS-2). Distinct names are distinct KYPs (PRD K3)."
+        },
+        "latestRevNo": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of the newest revision."
+        },
+        "latestStatus": {
+          "$ref": "#/definitions/v1KypRevisionStatus",
+          "description": "Status of the newest revision."
+        },
+        "hasDraft": {
+          "type": "boolean",
+          "description": "True when the KYP has a DRAFT revision."
+        },
+        "revisionCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of revisions."
+        },
+        "classificationCode": {
+          "type": "string",
+          "description": "Classification code of the newest revision."
+        },
+        "classificationName": {
+          "type": "string",
+          "description": "Classification name of the newest revision (read-time join)."
+        },
+        "customerCode": {
+          "type": "string",
+          "description": "Customer code of the newest revision. Empty = free-text customer or none."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer name of the newest revision (snapshot or typed)."
+        },
+        "productDescription": {
+          "type": "string",
+          "description": "Product description of the newest revision."
+        },
+        "developmentDate": {
+          "type": "string",
+          "description": "Development date of the newest revision (YYYY-MM-DD, may be empty)."
+        },
+        "duplicatedFromKypId": {
+          "type": "string",
+          "format": "int64",
+          "description": "KYP this one was duplicated from. 0 = none."
+        },
+        "duplicatedFromName": {
+          "type": "string",
+          "description": "Name of the source KYP (read-time join, empty = none)."
+        },
+        "duplicateNote": {
+          "type": "string",
+          "description": "Free-text note about the origin of a duplicate."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata of the KYP head."
+        }
+      },
+      "description": "Kyp is the KYP head plus a summary of its latest revision (list and detail)."
+    },
+    "v1KypHeader": {
+      "type": "object",
+      "properties": {
+        "classificationCode": {
+          "type": "string",
+          "description": "Classification code from KypMasterService. Empty = none."
+        },
+        "classificationName": {
+          "type": "string",
+          "description": "Classification name (read-time join)."
+        },
+        "developmentDate": {
+          "type": "string",
+          "description": "Development date (YYYY-MM-DD). Empty = none."
+        },
+        "productDescription": {
+          "type": "string",
+          "description": "Product description (e.g. TTM 5400 HELIOS-2)."
+        },
+        "productDescDisplay": {
+          "type": "string",
+          "description": "Product description display, optional free text printed in the same place (PRD K7)."
+        },
+        "srNo": {
+          "type": "string",
+          "description": "SR.No, optional free text printed in the same place (PRD K7)."
+        },
+        "customerCode": {
+          "type": "string",
+          "description": "Customer code from the finance customer master. Empty = free text or none (KD-08)."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer name: snapshot of the master name when customer_code is set, else typed text."
+        }
+      },
+      "description": "KypHeader is the header block of a revision (PRD section 4)."
+    },
+    "v1KypHeaderData": {
+      "type": "object",
+      "properties": {
+        "classificationCode": {
+          "type": "string",
+          "description": "Classification code from KypMasterService. Empty = none."
+        },
+        "developmentDate": {
+          "type": "string",
+          "description": "Development date (YYYY-MM-DD). Empty = none."
+        },
+        "productDescription": {
+          "type": "string",
+          "description": "Product description (max 200 chars)."
+        },
+        "productDescDisplay": {
+          "type": "string",
+          "description": "Product description display, free text (max 200 chars, PRD K7)."
+        },
+        "srNo": {
+          "type": "string",
+          "description": "SR.No, free text (max 100 chars, PRD K7)."
+        },
+        "customerCode": {
+          "type": "string",
+          "description": "Customer code from the finance customer master. Empty = free text or none."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Typed customer name, used only when customer_code is empty. When customer_code\nis set the server snapshots the master name (KD-08)."
+        }
+      },
+      "description": "KypHeaderData is the writable header block."
+    },
+    "v1KypInputPosition": {
+      "type": "string",
+      "enum": [
+        "KYP_INPUT_POSITION_UNSPECIFIED",
+        "KYP_INPUT_POSITION_TOP",
+        "KYP_INPUT_POSITION_BOTTOM"
+      ],
+      "default": "KYP_INPUT_POSITION_UNSPECIFIED",
+      "description": "KypInputPosition is the TOP/BOTTOM position of an input (cabling).\n\n - KYP_INPUT_POSITION_UNSPECIFIED: No position (shown as \"-\").\n - KYP_INPUT_POSITION_TOP: Top input.\n - KYP_INPUT_POSITION_BOTTOM: Bottom input."
+    },
+    "v1KypMaterial": {
+      "type": "object",
+      "properties": {
+        "materialId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "refKey": {
+          "type": "string",
+          "description": "Key unique within the revision; step inputs refer to it."
+        },
+        "groupNo": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Raw material group number (RAW MATERIAL-1, -2, ...)."
+        },
+        "materialTypeCode": {
+          "type": "string",
+          "description": "Material type code from KypMasterService (BASE POY, DTY, ATY, ...)."
+        },
+        "materialTypeName": {
+          "type": "string",
+          "description": "Material type name (read-time join)."
+        },
+        "suitableLine": {
+          "type": "string",
+          "description": "Suitable line (BASE POY)."
+        },
+        "denier": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Denier. 0 = not set."
+        },
+        "filament": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Filament count. 0 = not set."
+        },
+        "luster": {
+          "type": "string",
+          "description": "Luster / type of tex."
+        },
+        "shadeName": {
+          "type": "string",
+          "description": "Shade name."
+        },
+        "crossSection": {
+          "type": "string",
+          "description": "Cross section."
+        },
+        "trialCode": {
+          "type": "string",
+          "description": "Trial code (e.g. SR 326)."
+        },
+        "itemCode": {
+          "type": "string",
+          "description": "Item code (e.g. RMT000044)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the revision."
+        },
+        "materialDisplayName": {
+          "type": "string",
+          "description": "Generated name \"{type} {denier}/{filament} {luster} {shade}\" (KD-04).\nResponse-only: computed by the server, never stored, ignored on save."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypMaterialSource"
+          },
+          "description": "Materials this material is made from (KD-11, e.g. POY -\u003e ATY). Empty for a raw material."
+        },
+        "positionX": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node X position."
+        },
+        "positionY": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node Y position."
+        }
+      },
+      "description": "KypMaterial is one raw material of a revision."
+    },
+    "v1KypMaterialData": {
+      "type": "object",
+      "properties": {
+        "refKey": {
+          "type": "string",
+          "description": "Key unique within the revision (letters, digits, \"_\" and \"-\")."
+        },
+        "groupNo": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Raw material group number (1-50)."
+        },
+        "materialTypeCode": {
+          "type": "string",
+          "description": "Material type code from KypMasterService."
+        },
+        "suitableLine": {
+          "type": "string",
+          "description": "Suitable line (max 100 chars)."
+        },
+        "denier": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Denier (0 = not set)."
+        },
+        "filament": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Filament count (0 = not set)."
+        },
+        "luster": {
+          "type": "string",
+          "description": "Luster / type of tex (max 100 chars)."
+        },
+        "shadeName": {
+          "type": "string",
+          "description": "Shade name (max 100 chars)."
+        },
+        "crossSection": {
+          "type": "string",
+          "description": "Cross section (max 100 chars)."
+        },
+        "trialCode": {
+          "type": "string",
+          "description": "Trial code (max 50 chars)."
+        },
+        "itemCode": {
+          "type": "string",
+          "description": "Item code (max 50 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the revision."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypMaterialSourceData"
+          },
+          "description": "Source materials (KD-11, max 20). Each must be another material of the same revision,\nand the material graph must have no cycle."
+        },
+        "positionX": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node X position."
+        },
+        "positionY": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node Y position."
+        }
+      },
+      "description": "KypMaterialData is one writable material."
+    },
+    "v1KypMaterialSource": {
+      "type": "object",
+      "properties": {
+        "sourceRef": {
+          "type": "string",
+          "description": "ref_key of the source material (same revision)."
+        },
+        "ends": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of ends taken from the source (the \"X3\" of the flow chart). At least 1."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the material."
+        }
+      },
+      "description": "KypMaterialSource is one source material of a material (KD-11 kyp_material_source)."
+    },
+    "v1KypMaterialSourceData": {
+      "type": "object",
+      "properties": {
+        "sourceRef": {
+          "type": "string",
+          "description": "ref_key of the source material (same revision, not the material itself)."
+        },
+        "ends": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of ends taken from the source (1-999)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the material."
+        }
+      },
+      "description": "KypMaterialSourceData is one writable source material of a material (KD-11)."
+    },
+    "v1KypPacking": {
+      "type": "object",
+      "properties": {
+        "finalDescription": {
+          "type": "string",
+          "description": "Final description (e.g. FINAL: TTS 1500 LIZA)."
+        },
+        "packingWeightKg": {
+          "type": "string",
+          "description": "Packing weight in kg as a decimal string. Empty = none."
+        },
+        "positionX": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node X position."
+        },
+        "positionY": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node Y position."
+        }
+      },
+      "description": "KypPacking is the final/packing node of a revision."
+    },
+    "v1KypPackingData": {
+      "type": "object",
+      "properties": {
+        "finalDescription": {
+          "type": "string",
+          "description": "Final description (max 200 chars)."
+        },
+        "packingWeightKg": {
+          "type": "string",
+          "description": "Packing weight in kg as a decimal string (empty = none)."
+        },
+        "positionX": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node X position."
+        },
+        "positionY": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node Y position."
+        }
+      },
+      "description": "KypPackingData is the writable final/packing node."
+    },
+    "v1KypRevision": {
+      "type": "object",
+      "properties": {
+        "revisionId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key of the revision."
+        },
+        "kypId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key of the KYP."
+        },
+        "kypName": {
+          "type": "string",
+          "description": "KYP name (read-time join)."
+        },
+        "revNo": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Revision number, starts at 0."
+        },
+        "status": {
+          "$ref": "#/definitions/v1KypRevisionStatus",
+          "description": "Lifecycle state."
+        },
+        "header": {
+          "$ref": "#/definitions/v1KypHeader",
+          "description": "Header block."
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypMaterial"
+          },
+          "description": "Materials."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStep"
+          },
+          "description": "Process steps."
+        },
+        "packing": {
+          "$ref": "#/definitions/v1KypPacking",
+          "description": "Final/packing node."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes of the revision."
+        },
+        "releasedAt": {
+          "type": "string",
+          "description": "Release timestamp (ISO 8601). Empty while DRAFT."
+        },
+        "releasedBy": {
+          "type": "string",
+          "description": "User who released the revision. Empty while DRAFT."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata of the revision."
+        }
+      },
+      "description": "KypRevision is the full content of one revision."
+    },
+    "v1KypRevisionStatus": {
+      "type": "string",
+      "enum": [
+        "KYP_REVISION_STATUS_UNSPECIFIED",
+        "KYP_REVISION_STATUS_DRAFT",
+        "KYP_REVISION_STATUS_RELEASED",
+        "KYP_REVISION_STATUS_SUPERSEDED"
+      ],
+      "default": "KYP_REVISION_STATUS_UNSPECIFIED",
+      "description": "KypRevisionStatus is the lifecycle state of a revision (KD-03).\n\n - KYP_REVISION_STATUS_UNSPECIFIED: Default. In list filters it means \"any status\".\n - KYP_REVISION_STATUS_DRAFT: Editable working copy. At most one per KYP.\n - KYP_REVISION_STATUS_RELEASED: Released and immutable. The newest RELEASED revision is the current one.\n - KYP_REVISION_STATUS_SUPERSEDED: Replaced by a newer RELEASED revision. Immutable."
+    },
+    "v1KypRevisionSummary": {
+      "type": "object",
+      "properties": {
+        "revisionId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key of the revision."
+        },
+        "revNo": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Revision number, starts at 0."
+        },
+        "status": {
+          "$ref": "#/definitions/v1KypRevisionStatus",
+          "description": "Lifecycle state."
+        },
+        "releasedAt": {
+          "type": "string",
+          "description": "Release timestamp (ISO 8601). Empty while DRAFT."
+        },
+        "releasedBy": {
+          "type": "string",
+          "description": "User who released the revision. Empty while DRAFT."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Revision note."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata of the revision."
+        }
+      },
+      "description": "KypRevisionSummary is one row of the revision history of a KYP."
+    },
+    "v1KypSourceType": {
+      "type": "string",
+      "enum": [
+        "KYP_SOURCE_TYPE_UNSPECIFIED",
+        "KYP_SOURCE_TYPE_MATERIAL",
+        "KYP_SOURCE_TYPE_STEP"
+      ],
+      "default": "KYP_SOURCE_TYPE_UNSPECIFIED",
+      "description": "KypSourceType says what a step input points at.\n\n - KYP_SOURCE_TYPE_UNSPECIFIED: Default. Invalid in write requests.\n - KYP_SOURCE_TYPE_MATERIAL: The input is a material of the same revision; source_ref is its ref_key.\n - KYP_SOURCE_TYPE_STEP: The input is the output of another step of the same revision; source_ref is its label."
+    },
+    "v1KypStep": {
+      "type": "object",
+      "properties": {
+        "stepId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "label": {
+          "type": "string",
+          "description": "Label unique within the revision (A, B, B1, ...). Other steps refer to it."
+        },
+        "processTypeCode": {
+          "type": "string",
+          "description": "Process type code from KypMasterService."
+        },
+        "processTypeName": {
+          "type": "string",
+          "description": "Process type name (read-time join)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the revision (not necessarily alphabetical)."
+        },
+        "outputText": {
+          "type": "string",
+          "description": "Output specification text (e.g. TCY 3600/864-210 TPM \"S\")."
+        },
+        "tpm": {
+          "type": "string",
+          "description": "Twist per metre as a decimal string. Empty = none."
+        },
+        "twistDirection": {
+          "$ref": "#/definitions/v1KypTwistDirection",
+          "description": "Twist direction."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text note."
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStepSource"
+          },
+          "description": "Inputs (materials and/or other steps)."
+        },
+        "machines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStepMachine"
+          },
+          "description": "Machines used (optional)."
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStepParam"
+          },
+          "description": "Parameters (template rows plus extra rows)."
+        },
+        "positionX": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node X position."
+        },
+        "positionY": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node Y position."
+        }
+      },
+      "description": "KypStep is one process step of a revision."
+    },
+    "v1KypStepData": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Label unique within the revision (A, B, B1, ...; upper-case, max 10 chars)."
+        },
+        "processTypeCode": {
+          "type": "string",
+          "description": "Process type code from KypMasterService."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the revision."
+        },
+        "outputText": {
+          "type": "string",
+          "description": "Output specification text (max 500 chars)."
+        },
+        "tpm": {
+          "type": "string",
+          "description": "Twist per metre as a decimal string (empty = none)."
+        },
+        "twistDirection": {
+          "$ref": "#/definitions/v1KypTwistDirection",
+          "description": "Twist direction."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text note (max 1000 chars)."
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStepSourceData"
+          },
+          "description": "Inputs (max 20)."
+        },
+        "machines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStepMachineData"
+          },
+          "description": "Machines used (max 10)."
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypStepParamData"
+          },
+          "description": "Parameters (max 50)."
+        },
+        "positionX": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node X position."
+        },
+        "positionY": {
+          "type": "number",
+          "format": "double",
+          "description": "Flow chart node Y position."
+        }
+      },
+      "description": "KypStepData is one writable process step."
+    },
+    "v1KypStepMachine": {
+      "type": "object",
+      "properties": {
+        "machineId": {
+          "type": "string",
+          "description": "Machine UUID (mst_machine.mc_id)."
+        },
+        "machineCode": {
+          "type": "string",
+          "description": "Machine code (read-time join)."
+        },
+        "machineName": {
+          "type": "string",
+          "description": "Machine name (read-time join)."
+        }
+      },
+      "description": "KypStepMachine is a machine used by a step."
+    },
+    "v1KypStepMachineData": {
+      "type": "object",
+      "properties": {
+        "machineId": {
+          "type": "string",
+          "description": "Machine UUID (mst_machine.mc_id)."
+        }
+      },
+      "description": "KypStepMachineData is one machine used by a step."
+    },
+    "v1KypStepParam": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Parameter label (e.g. PRIMARY TEMP)."
+        },
+        "value": {
+          "type": "string",
+          "description": "Value as text."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the step."
+        }
+      },
+      "description": "KypStepParam is one parameter row of a step (KD-02 kyp_step_param)."
+    },
+    "v1KypStepParamData": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Parameter label (1-100 chars)."
+        },
+        "value": {
+          "type": "string",
+          "description": "Value as text (max 200 chars)."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit (max 30 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the step."
+        }
+      },
+      "description": "KypStepParamData is one writable parameter row."
+    },
+    "v1KypStepSource": {
+      "type": "object",
+      "properties": {
+        "sourceType": {
+          "$ref": "#/definitions/v1KypSourceType",
+          "description": "What the input points at."
+        },
+        "sourceRef": {
+          "type": "string",
+          "description": "ref_key of the material or label of the step, depending on source_type."
+        },
+        "position": {
+          "$ref": "#/definitions/v1KypInputPosition",
+          "description": "TOP/BOTTOM position (cabling)."
+        },
+        "ends": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of ends per creel (the \"X3\" of the flow chart, PRD K4). At least 1."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the step."
+        }
+      },
+      "description": "KypStepSource is one input of a step (KD-02 kyp_step_input)."
+    },
+    "v1KypStepSourceData": {
+      "type": "object",
+      "properties": {
+        "sourceType": {
+          "$ref": "#/definitions/v1KypSourceType",
+          "description": "What the input points at. Required (not UNSPECIFIED)."
+        },
+        "sourceRef": {
+          "type": "string",
+          "description": "ref_key of the material or label of the step, depending on source_type."
+        },
+        "position": {
+          "$ref": "#/definitions/v1KypInputPosition",
+          "description": "TOP/BOTTOM position (UNSPECIFIED = none)."
+        },
+        "ends": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of ends per creel (1-999)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order within the step."
+        }
+      },
+      "description": "KypStepSourceData is one writable step input."
+    },
+    "v1KypTwistDirection": {
+      "type": "string",
+      "enum": [
+        "KYP_TWIST_DIRECTION_UNSPECIFIED",
+        "KYP_TWIST_DIRECTION_S",
+        "KYP_TWIST_DIRECTION_Z"
+      ],
+      "default": "KYP_TWIST_DIRECTION_UNSPECIFIED",
+      "description": "KypTwistDirection is the twist direction of a step output (TPM \"S\" / \"Z\").\n\n - KYP_TWIST_DIRECTION_UNSPECIFIED: Not specified.\n - KYP_TWIST_DIRECTION_S: S twist.\n - KYP_TWIST_DIRECTION_Z: Z twist."
+    },
+    "v1ListKypsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Kyp"
+          },
+          "description": "Matching KYPs."
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse",
+          "description": "Pagination metadata."
+        }
+      },
+      "description": "ListKypsResponse is the response for listing KYPs."
+    },
+    "v1PaginationResponse": {
+      "type": "object",
+      "properties": {
+        "currentPage": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Current page number."
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of items per page."
+        },
+        "totalItems": {
+          "type": "string",
+          "format": "int64",
+          "description": "Total number of items across all pages."
+        },
+        "totalPages": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of pages."
+        }
+      },
+      "description": "PaginationResponse contains pagination metadata for list responses."
+    },
+    "v1ReleaseRevisionResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypRevision",
+          "description": "The released revision."
+        }
+      },
+      "description": "ReleaseRevisionResponse is the response for releasing a revision."
+    },
+    "v1SaveRevisionResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypRevision",
+          "description": "The saved revision, including response-only fields."
+        }
+      },
+      "description": "SaveRevisionResponse is the response for saving a revision."
+    },
+    "v1ValidationError": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The field name that failed validation."
+        },
+        "message": {
+          "type": "string",
+          "description": "The validation error message."
+        }
+      },
+      "description": "ValidationError represents a single field validation error."
+    }
+  }
+}

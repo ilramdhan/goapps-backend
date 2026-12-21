@@ -1,0 +1,1282 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "finance/v1/kyp_master.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "KypMasterService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/api/v1/finance/kyp-classifications": {
+      "get": {
+        "summary": "ListKypClassifications lists records with search, filter, and pagination.",
+        "operationId": "KypMasterService_ListKypClassifications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKypClassificationsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number (\u003e= 1).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "description": "Page size (1-100).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "search",
+            "description": "Search by code or name (max 100 chars).",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "activeFilter",
+            "description": "Filter by active status. UNSPECIFIED = all.\n\n - ACTIVE_FILTER_UNSPECIFIED: Show all records regardless of active status (default).\n - ACTIVE_FILTER_ACTIVE: Show only active records.\n - ACTIVE_FILTER_INACTIVE: Show only inactive records.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "ACTIVE_FILTER_UNSPECIFIED",
+              "ACTIVE_FILTER_ACTIVE",
+              "ACTIVE_FILTER_INACTIVE"
+            ],
+            "default": "ACTIVE_FILTER_UNSPECIFIED"
+          },
+          {
+            "name": "sortBy",
+            "description": "Sort field.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sortOrder",
+            "description": "Sort direction.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "post": {
+        "summary": "CreateKypClassification creates a record.",
+        "operationId": "KypMasterService_CreateKypClassification",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypClassificationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateKypClassificationRequest creates a KYP classification.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypClassificationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyp-classifications/{classificationId}": {
+      "get": {
+        "summary": "GetKypClassification retrieves a record by ID.",
+        "operationId": "KypMasterService_GetKypClassification",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetKypClassificationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "classificationId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteKypClassification soft-deletes a record.",
+        "operationId": "KypMasterService_DeleteKypClassification",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteKypClassificationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "classificationId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "put": {
+        "summary": "UpdateKypClassification updates a record.",
+        "operationId": "KypMasterService_UpdateKypClassification",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateKypClassificationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "classificationId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KypMasterServiceUpdateKypClassificationBody"
+            }
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyp-material-types": {
+      "get": {
+        "summary": "ListKypMaterialTypes lists records with search, filter, and pagination.",
+        "operationId": "KypMasterService_ListKypMaterialTypes",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKypMaterialTypesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number (\u003e= 1).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "description": "Page size (1-100).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "search",
+            "description": "Search by code or name (max 100 chars).",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "activeFilter",
+            "description": "Filter by active status. UNSPECIFIED = all.\n\n - ACTIVE_FILTER_UNSPECIFIED: Show all records regardless of active status (default).\n - ACTIVE_FILTER_ACTIVE: Show only active records.\n - ACTIVE_FILTER_INACTIVE: Show only inactive records.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "ACTIVE_FILTER_UNSPECIFIED",
+              "ACTIVE_FILTER_ACTIVE",
+              "ACTIVE_FILTER_INACTIVE"
+            ],
+            "default": "ACTIVE_FILTER_UNSPECIFIED"
+          },
+          {
+            "name": "sortBy",
+            "description": "Sort field.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sortOrder",
+            "description": "Sort direction.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "post": {
+        "summary": "CreateKypMaterialType creates a record.",
+        "operationId": "KypMasterService_CreateKypMaterialType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypMaterialTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateKypMaterialTypeRequest creates a material type (jenis material).",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypMaterialTypeRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyp-material-types/{materialTypeId}": {
+      "get": {
+        "summary": "GetKypMaterialType retrieves a record by ID.",
+        "operationId": "KypMasterService_GetKypMaterialType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetKypMaterialTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "materialTypeId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteKypMaterialType soft-deletes a record.",
+        "operationId": "KypMasterService_DeleteKypMaterialType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteKypMaterialTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "materialTypeId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "put": {
+        "summary": "UpdateKypMaterialType updates a record.",
+        "operationId": "KypMasterService_UpdateKypMaterialType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateKypMaterialTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "materialTypeId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KypMasterServiceUpdateKypMaterialTypeBody"
+            }
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyp-process-types": {
+      "get": {
+        "summary": "ListKypProcessTypes lists records with search, filter, and pagination.",
+        "operationId": "KypMasterService_ListKypProcessTypes",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListKypProcessTypesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number (\u003e= 1).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageSize",
+            "description": "Page size (1-100).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "search",
+            "description": "Search by code or name (max 100 chars).",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "activeFilter",
+            "description": "Filter by active status. UNSPECIFIED = all.\n\n - ACTIVE_FILTER_UNSPECIFIED: Show all records regardless of active status (default).\n - ACTIVE_FILTER_ACTIVE: Show only active records.\n - ACTIVE_FILTER_INACTIVE: Show only inactive records.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "ACTIVE_FILTER_UNSPECIFIED",
+              "ACTIVE_FILTER_ACTIVE",
+              "ACTIVE_FILTER_INACTIVE"
+            ],
+            "default": "ACTIVE_FILTER_UNSPECIFIED"
+          },
+          {
+            "name": "sortBy",
+            "description": "Sort field.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sortOrder",
+            "description": "Sort direction.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "post": {
+        "summary": "CreateKypProcessType creates a record.",
+        "operationId": "KypMasterService_CreateKypProcessType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypProcessTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateKypProcessTypeRequest creates a process type (jenis proses).",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateKypProcessTypeRequest"
+            }
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      }
+    },
+    "/api/v1/finance/kyp-process-types/{processTypeId}": {
+      "get": {
+        "summary": "GetKypProcessType retrieves a record by ID.",
+        "operationId": "KypMasterService_GetKypProcessType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetKypProcessTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "processTypeId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteKypProcessType soft-deletes a record.",
+        "operationId": "KypMasterService_DeleteKypProcessType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteKypProcessTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "processTypeId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      },
+      "put": {
+        "summary": "UpdateKypProcessType updates a record.",
+        "operationId": "KypMasterService_UpdateKypProcessType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateKypProcessTypeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "processTypeId",
+            "description": "Numeric primary key.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KypMasterServiceUpdateKypProcessTypeBody"
+            }
+          }
+        ],
+        "tags": [
+          "KypMasterService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "KypMasterServiceUpdateKypClassificationBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Updated display name (max 100 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Updated display order."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Updated active flag."
+        }
+      },
+      "description": "UpdateKypClassificationRequest updates a KYP classification. Code is immutable."
+    },
+    "KypMasterServiceUpdateKypMaterialTypeBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Updated display name (max 100 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Updated display order."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Updated active flag."
+        },
+        "replaceRelevantFields": {
+          "type": "boolean",
+          "description": "When true, relevant_fields replaces the current list (empty = clear it).\nWhen false, relevant_fields is ignored."
+        },
+        "relevantFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "New relevant attribute fields, used only when replace_relevant_fields is true."
+        }
+      },
+      "description": "UpdateKypMaterialTypeRequest updates a material type (jenis material). Code is immutable."
+    },
+    "KypMasterServiceUpdateKypProcessTypeBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Updated display name (max 100 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Updated display order."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Updated active flag."
+        },
+        "replaceParams": {
+          "type": "boolean",
+          "description": "When true, params replaces the whole template (empty params = clear it).\nWhen false, params is ignored and the template is unchanged."
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypParamTemplate"
+          },
+          "description": "New template rows (max 50), used only when replace_params is true."
+        }
+      },
+      "description": "UpdateKypProcessTypeRequest updates a process type (jenis proses). Code is immutable."
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1ActiveFilter": {
+      "type": "string",
+      "enum": [
+        "ACTIVE_FILTER_UNSPECIFIED",
+        "ACTIVE_FILTER_ACTIVE",
+        "ACTIVE_FILTER_INACTIVE"
+      ],
+      "default": "ACTIVE_FILTER_UNSPECIFIED",
+      "description": "ActiveFilter represents filter options for is_active field.\n\n - ACTIVE_FILTER_UNSPECIFIED: Show all records regardless of active status (default).\n - ACTIVE_FILTER_ACTIVE: Show only active records.\n - ACTIVE_FILTER_INACTIVE: Show only inactive records."
+    },
+    "v1AuditInfo": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the record was created (ISO 8601)."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "User who created the record."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the record was last updated (ISO 8601)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "User who last updated the record."
+        }
+      },
+      "description": "AuditInfo contains audit trail information."
+    },
+    "v1BaseResponse": {
+      "type": "object",
+      "properties": {
+        "validationErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ValidationError"
+          },
+          "description": "List of validation errors if any."
+        },
+        "statusCode": {
+          "type": "string",
+          "description": "HTTP-like status code (e.g., \"200\", \"400\", \"404\", \"500\")."
+        },
+        "isSuccess": {
+          "type": "boolean",
+          "description": "Indicates if the operation was successful."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable message describing the result."
+        }
+      },
+      "description": "BaseResponse is the standard response wrapper for all API responses."
+    },
+    "v1CreateKypClassificationRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Unique code (upper-case, max 30 chars)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name (max 100 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order (ascending)."
+        }
+      },
+      "description": "CreateKypClassificationRequest creates a KYP classification."
+    },
+    "v1CreateKypClassificationResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypClassification",
+          "description": "The created record."
+        }
+      },
+      "description": "CreateKypClassificationResponse is the response for creating a KYP classification."
+    },
+    "v1CreateKypMaterialTypeRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Unique code (upper-case, max 30 chars)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name (max 100 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order (ascending)."
+        },
+        "relevantFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Relevant attribute fields (max 8, each one of the allowed values)."
+        }
+      },
+      "description": "CreateKypMaterialTypeRequest creates a material type (jenis material)."
+    },
+    "v1CreateKypMaterialTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypMaterialType",
+          "description": "The created record."
+        }
+      },
+      "description": "CreateKypMaterialTypeResponse is the response for creating a material type (jenis material)."
+    },
+    "v1CreateKypProcessTypeRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Unique code (upper-case, max 30 chars)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name (max 100 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order (ascending)."
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypParamTemplate"
+          },
+          "description": "Parameter template rows (max 50)."
+        }
+      },
+      "description": "CreateKypProcessTypeRequest creates a process type (jenis proses)."
+    },
+    "v1CreateKypProcessTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypProcessType",
+          "description": "The created record."
+        }
+      },
+      "description": "CreateKypProcessTypeResponse is the response for creating a process type (jenis proses)."
+    },
+    "v1DeleteKypClassificationResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        }
+      },
+      "description": "DeleteKypClassificationResponse is the response for deleting a KYP classification."
+    },
+    "v1DeleteKypMaterialTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        }
+      },
+      "description": "DeleteKypMaterialTypeResponse is the response for deleting a material type (jenis material)."
+    },
+    "v1DeleteKypProcessTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        }
+      },
+      "description": "DeleteKypProcessTypeResponse is the response for deleting a process type (jenis proses)."
+    },
+    "v1GetKypClassificationResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypClassification",
+          "description": "The record."
+        }
+      },
+      "description": "GetKypClassificationResponse is the response for fetching a KYP classification."
+    },
+    "v1GetKypMaterialTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypMaterialType",
+          "description": "The record."
+        }
+      },
+      "description": "GetKypMaterialTypeResponse is the response for fetching a material type (jenis material)."
+    },
+    "v1GetKypProcessTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypProcessType",
+          "description": "The record."
+        }
+      },
+      "description": "GetKypProcessTypeResponse is the response for fetching a process type (jenis proses)."
+    },
+    "v1KypClassification": {
+      "type": "object",
+      "properties": {
+        "classificationId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "code": {
+          "type": "string",
+          "description": "Unique upper-case code. Immutable after creation."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order (ascending)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the classification can be picked for new data."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata."
+        }
+      },
+      "description": "KypClassification is a KYP classification (DOPEDYED, SPACE DYED, ...)."
+    },
+    "v1KypMaterialType": {
+      "type": "object",
+      "properties": {
+        "materialTypeId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "code": {
+          "type": "string",
+          "description": "Unique upper-case code. Immutable after creation."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name; also the first part of the generated material name (KD-04)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order (ascending)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the type can be picked for new data."
+        },
+        "relevantFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Relevant attribute fields. Allowed values: SUITABLE_LINE, DENIER, FILAMENT,\nLUSTER, CROSS_SECTION, SHADE_NAME, TRIAL_CODE, ITEM_CODE."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata."
+        }
+      },
+      "description": "KypMaterialType is a material kind (BASE POY, DTY, ATY, CATIONIC DTY, ...).\nrelevant_fields lists which KypMaterial attribute fields the editor shows."
+    },
+    "v1KypParamTemplate": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Parameter label (e.g. \"PRIMARY TEMP\")."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit (e.g. \"C\", \"m/min\"). Empty = no unit."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order (ascending)."
+        }
+      },
+      "description": "KypParamTemplate is one parameter row of a process type template\n(label + unit). It pre-fills the parameter rows of a KYP step."
+    },
+    "v1KypProcessType": {
+      "type": "object",
+      "properties": {
+        "processTypeId": {
+          "type": "string",
+          "format": "int64",
+          "description": "Numeric primary key."
+        },
+        "code": {
+          "type": "string",
+          "description": "Unique upper-case code. Immutable after creation."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Display order (ascending)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the type can be picked for new data."
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypParamTemplate"
+          },
+          "description": "Parameter template (ordered by sort_order). Empty = no template."
+        },
+        "audit": {
+          "$ref": "#/definitions/v1AuditInfo",
+          "description": "Audit metadata."
+        }
+      },
+      "description": "KypProcessType is a process kind (PLY, TFO, CABLING, AUTOCLAVE, ...)."
+    },
+    "v1ListKypClassificationsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypClassification"
+          },
+          "description": "Matching records."
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse",
+          "description": "Pagination metadata."
+        }
+      },
+      "description": "ListKypClassificationsResponse is the response for listing KYP classification records."
+    },
+    "v1ListKypMaterialTypesResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypMaterialType"
+          },
+          "description": "Matching records."
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse",
+          "description": "Pagination metadata."
+        }
+      },
+      "description": "ListKypMaterialTypesResponse is the response for listing material type (jenis material) records."
+    },
+    "v1ListKypProcessTypesResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KypProcessType"
+          },
+          "description": "Matching records."
+        },
+        "pagination": {
+          "$ref": "#/definitions/v1PaginationResponse",
+          "description": "Pagination metadata."
+        }
+      },
+      "description": "ListKypProcessTypesResponse is the response for listing process type (jenis proses) records."
+    },
+    "v1PaginationResponse": {
+      "type": "object",
+      "properties": {
+        "currentPage": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Current page number."
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of items per page."
+        },
+        "totalItems": {
+          "type": "string",
+          "format": "int64",
+          "description": "Total number of items across all pages."
+        },
+        "totalPages": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of pages."
+        }
+      },
+      "description": "PaginationResponse contains pagination metadata for list responses."
+    },
+    "v1UpdateKypClassificationResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypClassification",
+          "description": "The updated record."
+        }
+      },
+      "description": "UpdateKypClassificationResponse is the response for updating a KYP classification."
+    },
+    "v1UpdateKypMaterialTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypMaterialType",
+          "description": "The updated record."
+        }
+      },
+      "description": "UpdateKypMaterialTypeResponse is the response for updating a material type (jenis material)."
+    },
+    "v1UpdateKypProcessTypeResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse",
+          "description": "Standard response metadata."
+        },
+        "data": {
+          "$ref": "#/definitions/v1KypProcessType",
+          "description": "The updated record."
+        }
+      },
+      "description": "UpdateKypProcessTypeResponse is the response for updating a process type (jenis proses)."
+    },
+    "v1ValidationError": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The field name that failed validation."
+        },
+        "message": {
+          "type": "string",
+          "description": "The validation error message."
+        }
+      },
+      "description": "ValidationError represents a single field validation error."
+    }
+  }
+}

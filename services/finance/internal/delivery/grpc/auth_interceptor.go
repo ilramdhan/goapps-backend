@@ -826,6 +826,37 @@ func getRequiredPermission(fullMethod string) string {
 		"/finance.v1.TqmSampleAttachmentService/GetTqmSampleAttachmentDownloadURL": "finance.tqmsample.attachment.view",
 		"/finance.v1.TqmSampleAttachmentService/DeleteTqmSampleAttachment":         "finance.tqmsample.attachment.delete",
 
+		// KypMasterService (KYP module, K003, KD-09) — permissions seeded by iam migration
+		// 20261220102516. Delete is a soft delete and maps to .delete.
+		"/finance.v1.KypMasterService/CreateKypProcessType":    "finance.kyp.master.create",
+		"/finance.v1.KypMasterService/GetKypProcessType":       "finance.kyp.master.view",
+		"/finance.v1.KypMasterService/ListKypProcessTypes":     "finance.kyp.master.view",
+		"/finance.v1.KypMasterService/UpdateKypProcessType":    "finance.kyp.master.update",
+		"/finance.v1.KypMasterService/DeleteKypProcessType":    "finance.kyp.master.delete",
+		"/finance.v1.KypMasterService/CreateKypClassification": "finance.kyp.master.create",
+		"/finance.v1.KypMasterService/GetKypClassification":    "finance.kyp.master.view",
+		"/finance.v1.KypMasterService/ListKypClassifications":  "finance.kyp.master.view",
+		"/finance.v1.KypMasterService/UpdateKypClassification": "finance.kyp.master.update",
+		"/finance.v1.KypMasterService/DeleteKypClassification": "finance.kyp.master.delete",
+		"/finance.v1.KypMasterService/CreateKypMaterialType":   "finance.kyp.master.create",
+		"/finance.v1.KypMasterService/GetKypMaterialType":      "finance.kyp.master.view",
+		"/finance.v1.KypMasterService/ListKypMaterialTypes":    "finance.kyp.master.view",
+		"/finance.v1.KypMasterService/UpdateKypMaterialType":   "finance.kyp.master.update",
+		"/finance.v1.KypMasterService/DeleteKypMaterialType":   "finance.kyp.master.delete",
+
+		// KypService (KYP documents, K004/K005, KD-03, KD-09) — permissions seeded by iam migration
+		// 20261220102516. Release and create-revision change a document, so they map to .update
+		// (no release action in the permission convention, KD-03). Duplicate creates a KYP.
+		"/finance.v1.KypService/ListKyps":            "finance.kyp.document.view",
+		"/finance.v1.KypService/GetKyp":              "finance.kyp.document.view",
+		"/finance.v1.KypService/GetRevision":         "finance.kyp.document.view",
+		"/finance.v1.KypService/CreateKyp":           "finance.kyp.document.create",
+		"/finance.v1.KypService/SaveRevision":        "finance.kyp.document.update",
+		"/finance.v1.KypService/ReleaseRevision":     "finance.kyp.document.update",
+		"/finance.v1.KypService/CreateRevision":      "finance.kyp.document.update",
+		"/finance.v1.KypService/DuplicateKyp":        "finance.kyp.document.create",
+		"/finance.v1.KypService/DeleteDraftRevision": "finance.kyp.document.delete",
+
 		// SuperbaCostSpService (topic superba-mb-cost-sp) — permissions seeded by
 		// iam migration 000095.
 		"/finance.v1.SuperbaCostSpService/CreateSuperbaCostSp": "finance.master.superbacostsp.create",
