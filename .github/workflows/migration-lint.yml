@@ -70,3 +70,17 @@ jobs:
             BASE=
           fi
           ./scripts/migration-lint.sh ${BASE:+--base "$BASE"}
+
+  # Every service with migrations must be in goapps-infra services/registry.yaml, or the
+  # production release workflow silently never migrates it. Public raw file, no token.
+  registry-check:
+    name: Infra registry check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/check-infra-registry.sh
