@@ -417,6 +417,10 @@ if err == nil {
 
 ## 7. Database Conventions
 
+### Expand/contract (migrations run as a PreSync hook before rollout)
+
+Old pods keep serving while the migration runs, so a migration must be compatible with old AND new code. Destructive changes (DROP COLUMN/TABLE, RENAME, SET NOT NULL, narrowing ALTER TYPE, DROP enum value) ship in a later release; lint rule R9 warns, override with `-- lint:contract-ok <reason>`. No automatic `down` in prod: fix forward. A new service with migrations needs an entry in goapps-infra `services/registry.yaml` (CI "Infra registry check"). Details: `CONTRIBUTING.md` "Database per Service".
+
 ### Table Naming
 
 | Prefix | Type | Example |
