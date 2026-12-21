@@ -84,6 +84,10 @@ func (h *EditInputsHandler) Handle(ctx context.Context, cmd EditInputsCommand) (
 	proj := ComputeMarketingProjections(tot, hv2)
 	costSim := ComputeSimulation(hv2.SimulationRate, hv2)
 	costMkt := SelectMarketing(proj, hv2.MarketingFlag)
+	// A group priced by INIT keeps its init price: editing inputs must not
+	// overwrite it with the V2 projection (the batch run would restore it).
+	costMkt = keepInitValue(cost.FlagMarketingUsed(), cost.CostMarketing(), costMkt)
+	costSim = keepInitValue(cost.FlagSimulationUsed(), cost.CostSimulation(), costSim)
 
 	v2Rates := buildV2Rates(tot, proj)
 

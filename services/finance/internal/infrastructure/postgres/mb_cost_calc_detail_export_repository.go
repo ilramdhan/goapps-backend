@@ -553,19 +553,24 @@ func scanCostCalcDetailRow(rows *sql.Rows) (appmbhead.CostCalcDetailRow, error) 
 // ENG-RM-01/P3. Anything outside this set is a V1 (or unknown) label and is treated as
 // unusable, falling through to the re-derive/cascade below.
 //
+// INIT is the one V1 label the V2 engine also writes: a group with flag_valuation INIT
+// costs at init_val_valuation (rmcost.applyInitFlag), so INIT is a real, engine-applied
+// tier and is passed through as-is. The other V1 labels stay excluded.
+//
 // ⛔ Do not widen this set to "whatever the CHECK constraint allows" — the whole point is
 // that it is narrower than the constraint.
 var v2ValuationLabels = map[string]struct{}{
 	"CR": {}, "SR": {}, "PR": {},
 	"CL": {}, "SL": {}, "FL": {},
 	rmcostdomain.FlagNone: {},
+	"INIT":                {},
 }
 
 // resolveRMRateTier resolves the Selection Flags V2 valuation tier for one RM line, in
 // this precedence:
 //
 //  1. cst_rm_cost.flag_valuation_used, when non-empty AND in the V2 vocabulary
-//     (CR/SR/PR/CL/SL/FL/NONE) — used DIRECTLY. This is the flag the RM cost engine
+//     (CR/SR/PR/CL/SL/FL/INIT/NONE) — used DIRECTLY. This is the flag the RM cost engine
 //     actually applied when it computed the persisted cost_val, so it is the truth.
 //  2. else valuation_flag_v2, when non-empty — RE-DERIVED through the same cascade the
 //     V2 engine uses (rmcostdomain.SelectValuationWithFlag), so an explicit configured

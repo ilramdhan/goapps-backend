@@ -111,6 +111,9 @@ func (h *CalculateHandlerV2) HandleOneGroup(
 	costSim := ComputeSimulation(simRate, hv2)
 	costVal, valUsed := SelectValuationWithFlag(totals, hv2.ValuationFlag)
 	costMkt, mktUsed := SelectMarketingWithFlag(proj, hv2.MarketingFlag)
+	costVal, valUsed = applyInitFlag(head.FlagValuation(), head.InitValValuation(), costVal, valUsed)
+	costMkt, mktUsed = applyInitFlag(head.FlagMarketing(), head.InitValMarketing(), costMkt, mktUsed)
+	costSim, _ = applyInitFlag(head.FlagSimulation(), head.InitValSimulation(), costSim, "")
 
 	uomCode := h.resolveGroupUOM(ctx, period, details, itemCodes)
 
@@ -568,4 +571,25 @@ func derefOrZero(p *float64) float64 {
 		return 0
 	}
 	return *p
+}
+
+// applyInitFlag mirrors V1 SelectRate: a V1 flag of INIT with a non-nil init
+// value wins over the V2 cascade result, so a group priced by hand (no
+// receipts) does not cost 0. The init value is used as-is (no LandedCost
+// wrap), matching legacy CMCI_RM_VAL. A nil init value (data the domain
+// invariant should prevent) keeps the V2 result rather than failing the run.
+func applyInitFlag(flag rmgroup.Flag, initVal *float64, v float64, used string) (float64, string) {
+	if flag != rmgroup.FlagInit || initVal == nil {
+		return v, used
+	}
+	return *initVal, string(rmgroup.FlagInit)
+}
+
+// keepInitValue returns the stored value when the row was priced by INIT
+// (used flag INIT and a stored value), else the freshly computed one.
+func keepInitValue(used rmcost.Stage, stored *float64, computed float64) float64 {
+	if used.IsInit() && stored != nil {
+		return *stored
+	}
+	return computed
 }

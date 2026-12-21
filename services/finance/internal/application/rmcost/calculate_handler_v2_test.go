@@ -79,3 +79,60 @@ func TestHeaderInputsV2FromHead_MDVOverride(t *testing.T) {
 	got = headerInputsV2FromHead(head, 0, 99.0)
 	floatNear(t, "override wins over head default", got.MarketingDefaultValue, 99.0, 1e-9)
 }
+
+func TestApplyInitFlag_ValuationInit_ReturnsInitVal(t *testing.T) {
+	init := 42.0
+	v, used := applyInitFlag(rmgroupdomain.FlagInit, &init, 0, "NONE")
+	if v != 42 || used != "INIT" {
+		t.Errorf("got (%v, %q), want (42, INIT)", v, used)
+	}
+}
+
+func TestApplyInitFlag_NonInitFlag_KeepsV2Result(t *testing.T) {
+	init := 42.0
+	v, used := applyInitFlag(rmgroupdomain.Flag("CONS"), &init, 1.5, "CL")
+	if v != 1.5 || used != "CL" {
+		t.Errorf("got (%v, %q), want (1.5, CL)", v, used)
+	}
+}
+
+// INIT with init value 0 behaves like V1 SelectRate: cost 0, label INIT.
+func TestApplyInitFlag_InitZero_ReturnsZeroLikeV1(t *testing.T) {
+	init := 0.0
+	v, used := applyInitFlag(rmgroupdomain.FlagInit, &init, 3.2, "CL")
+	wantV, wantS := rmcostdomain.SelectRate(rmcostdomain.StageRates{}, rmcostdomain.StageInit, &init)
+	if v != wantV || used != string(wantS) {
+		t.Errorf("got (%v, %q), want V1 (%v, %q)", v, used, wantV, wantS)
+	}
+}
+
+func TestApplyInitFlag_InitWithNilValue_KeepsV2Result(t *testing.T) {
+	v, used := applyInitFlag(rmgroupdomain.FlagInit, nil, 2.5, "SL")
+	if v != 2.5 || used != "SL" {
+		t.Errorf("got (%v, %q), want (2.5, SL)", v, used)
+	}
+}
+
+func TestKeepInitValue_InitRowKeepsStoredValue(t *testing.T) {
+	t.Parallel()
+	stored := 42.0
+	cases := []struct {
+		name   string
+		used   rmcostdomain.Stage
+		stored *float64
+		want   float64
+	}{
+		{"INIT row keeps stored init price", rmcostdomain.StageInit, &stored, 42},
+		{"INIT row without stored value uses computed", rmcostdomain.StageInit, nil, 7},
+		{"non-INIT row uses computed", rmcostdomain.StageCons, &stored, 7},
+		{"empty used flag uses computed", rmcostdomain.Stage(""), &stored, 7},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := keepInitValue(tc.used, tc.stored, 7); got != tc.want {
+				t.Fatalf("keepInitValue = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

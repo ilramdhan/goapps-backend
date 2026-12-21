@@ -108,7 +108,7 @@ func (h *EditFixRateHandler) Handle(ctx context.Context, cmd EditFixRateCommand)
 	var newCostVal *float64
 	tot := totalsFromCost(cost)
 	tot.FL = flMax
-	if flag == flagAuto || flag == "FL" {
+	if (flag == flagAuto || flag == "FL") && !cost.FlagValuationUsed().IsInit() {
 		v := SelectValuation(tot, flag)
 		newCostVal = &v
 	} else {

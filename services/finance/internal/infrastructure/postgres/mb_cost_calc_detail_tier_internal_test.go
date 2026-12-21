@@ -212,6 +212,11 @@ func TestResolveRMRateTier(t *testing.T) {
 			want: "SR",
 		},
 		{
+			name: "INIT in flag_valuation_used is used directly (V2 engine honours INIT)",
+			dto:  costCalcDetailDTO{HasRMCost: true, ValuationFlagV2: nsNull(), FlagValuationUsed: ns("INIT"), FLRate: nf(1.9125)},
+			want: "INIT",
+		},
+		{
 			name: "NONE in flag_valuation_used renders blank, never the literal NONE",
 			dto:  costCalcDetailDTO{HasRMCost: true, FlagValuationUsed: ns("NONE")},
 			want: "",
@@ -288,13 +293,6 @@ func TestResolveRMRateTier(t *testing.T) {
 			want: "PR",
 		},
 		{
-			name: "legacy V1 INIT falls through to the cascade",
-			dto: costCalcDetailDTO{
-				HasRMCost: true, FlagValuationUsed: ns("INIT"), FLRate: nf(1.9125),
-			},
-			want: "FL",
-		},
-		{
 			name: "an unknown/garbage label is treated exactly like a V1 label",
 			dto: costCalcDetailDTO{
 				HasRMCost: true, FlagValuationUsed: ns("XX"), CLRate: nf(14.77461060),
@@ -368,19 +366,19 @@ func TestResolveRMRateTier(t *testing.T) {
 // flag_valuation_used may be trusted. Widening it to the V1 labels would re-introduce the
 // mislabeling the re-derive was originally written to prevent.
 func TestV2ValuationLabels_ExcludesLegacyV1(t *testing.T) {
-	for _, want := range []string{"CR", "SR", "PR", "CL", "SL", "FL", "NONE"} {
+	for _, want := range []string{"CR", "SR", "PR", "CL", "SL", "FL", "INIT", "NONE"} {
 		if _, ok := v2ValuationLabels[want]; !ok {
 			t.Errorf("v2ValuationLabels must contain the V2 label %q", want)
 		}
 	}
-	for _, legacy := range []string{"CONS", "STORES", "DEPT", "PO_1", "PO_2", "PO_3", "INIT", "AUTO", ""} {
+	for _, legacy := range []string{"CONS", "STORES", "DEPT", "PO_1", "PO_2", "PO_3", "AUTO", ""} {
 		if _, ok := v2ValuationLabels[legacy]; ok {
 			t.Errorf("v2ValuationLabels must NOT contain %q — a non-V2 label must fall "+
 				"through to the re-derive/cascade, not be echoed as a tier", legacy)
 		}
 	}
-	if len(v2ValuationLabels) != 7 {
-		t.Errorf("v2ValuationLabels has %d entries, want exactly 7 (CR/SR/PR/CL/SL/FL/NONE)",
+	if len(v2ValuationLabels) != 8 {
+		t.Errorf("v2ValuationLabels has %d entries, want exactly 8 (CR/SR/PR/CL/SL/FL/INIT/NONE)",
 			len(v2ValuationLabels))
 	}
 }
