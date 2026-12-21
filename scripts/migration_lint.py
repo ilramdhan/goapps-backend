@@ -15,6 +15,11 @@ Rules (per violation: `path:line: [rule-id] message`):
                           than every migration of that service on REF; golang-migrate
                           silently skips versions below the applied one. A service with
                           no migrations on REF yet (brand-new service) is exempt.
+  R9 expand-contract      (only with --base REF, WARNING) a *.up.sql added since REF has contract-type
+                          DDL (DROP COLUMN/TABLE, RENAME, SET NOT NULL, ALTER TYPE, DROP enum value).
+                          Old pods still run during rollout: ship the contract in a later release
+                          (CONTRIBUTING.md "Expand/contract"). Override with a comment marker on the
+                          statement line or the line above: `-- lint:contract-ok <reason>`.
 Comments, '...' literals are stripped before matching; dollar-quoted bodies are
 real SQL and are linted (only their '...' literals are removed).
 Allow-list: scripts/migration-lint.allow, `<rule> <path>[:<line>]  # reason`.
@@ -192,6 +197,27 @@ def load_allow():
     return entries, errs
 
 
+CONTRACT = [  # (regex on stripped text, what)
+    (re.compile(r"\bdrop\s+(?:column|table)\b", I), "DROP COLUMN/TABLE"),
+    (re.compile(r"\brename\b", I), "RENAME"),
+    (re.compile(r"\bset\s+not\s+null\b", I), "SET NOT NULL"),
+    (re.compile(r"\balter\s+column\s+\S+\s+(?:set\s+data\s+)?type\b", I), "ALTER COLUMN TYPE (check it is not narrowing)"),
+    (re.compile(r"\bdrop\s+type\b", I), "DROP TYPE (enum)"),
+]
+OK_MARK = re.compile(r"--\s*lint:contract-ok\s+\S")
+
+def contract_warnings(text):
+    """[(line, msg)] contract-type DDL without a `-- lint:contract-ok <reason>` marker."""
+    raw, clean, res = text.splitlines(), strip_sql(text), []
+    for rx, what in CONTRACT:
+        for m in rx.finditer(clean):
+            ln = lineno(clean, m.start())
+            if any(OK_MARK.search(raw[i]) for i in (ln - 2, ln - 1) if 0 <= i < len(raw)):
+                continue
+            res.append((ln, "contract change (%s): old pods still run during rollout; ship it in a later release "
+                            "(expand/contract, CONTRIBUTING.md) or mark `-- lint:contract-ok <reason>`" % what))
+    return sorted(set(res))
+
 TS_VER = re.compile(r"^\d{14}$")
 
 def check_order(added, base_max):
@@ -248,6 +274,11 @@ def run(base=None):
     if base:
         for rel, msg in order_violations(base):
             violations.append((rel, 1, "R8", "ERROR", msg))
+    if base:
+        for path in git("diff", "--name-only", "--diff-filter=AR", base + "...HEAD", "--", "services").splitlines():
+            if re.match(r"services/[^/]+/migrations/postgres/[^/]+\.up\.sql$", path) and os.path.isfile(os.path.join(ROOT, path)):
+                for ln, msg in contract_warnings(open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read()):
+                    violations.append((path, ln, "R9", "WARN", msg))
     entries, allow_errs = load_allow()
     kept = []
     for v in violations:
@@ -330,6 +361,14 @@ def self_test():
                      {"iam": 20260601000000, "ppc": 20270101000000})
     if [r for r, _ in r8] != ["a", "b", "c"]:
         print("SELF-TEST FAIL: R8 got %r" % r8); fails += 1
+    for sql in ["ALTER TABLE t DROP COLUMN c;", "DROP TABLE t;", "ALTER TABLE t RENAME COLUMN a TO b;",
+                "ALTER TABLE t ALTER COLUMN a SET NOT NULL;", "ALTER TABLE t ALTER COLUMN a TYPE int;", "DROP TYPE e;"]:
+        if not contract_warnings(sql):
+            print("SELF-TEST FAIL: R9 missed %r" % sql); fails += 1
+    for sql in ["ALTER TABLE t ADD COLUMN c int;", "-- DROP TABLE x\nSELECT 1;", "-- lint:contract-ok old col unused since v3\nDROP TABLE t;",
+                "DROP TABLE t; -- lint:contract-ok drained"]:
+        if contract_warnings(sql):
+            print("SELF-TEST FAIL: R9 false positive %r" % sql); fails += 1
     # line numbers survive stripping
     if lint_text("-- a\n/* b\nc */\nGRANT x;")[0][0] != 4:
         print("SELF-TEST FAIL: line numbering"); fails += 1
