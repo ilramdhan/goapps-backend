@@ -44,15 +44,14 @@ jobs:
       packages: write
       security-events: write
       issues: write
+      id-token: write  # Codecov OIDC upload
     uses: ./.github/workflows/_go-service.yml
     secrets: inherit
     with:
       service: ppc
       image: ppc-service
       # PPC has no `//go:build` tags, so `-short` is the only unit/integration separator.
-      unit_command: |
-        go test -v -race -short -coverprofile=coverage.out -covermode=atomic ./internal/...
-        go tool cover -func=coverage.out | tail -1
+      unit_command: go test -v -race -short -coverprofile=coverage.out -covermode=atomic ./internal/...
       # PPC uses neither Redis nor RabbitMQ: postgres only. TEST_DB_NAME must be explicit
       # (in-code default is ppc_db); port 5432 is the mapped CI port, not local-dev 5436.
       integration: services
@@ -60,6 +59,6 @@ jobs:
       pg_password: ppc123
       pg_db: ppc_db_test
       pg_port: '5432'
-      integration_command: go test -v -race ./internal/infrastructure/postgres/...
+      integration_command: go test -v -race -coverprofile=coverage-integration.out -covermode=atomic ./internal/infrastructure/postgres/...
       # Self-contained: throwaway pg, migrate, seed, start server (self-signed JWT), test, teardown.
       e2e_command: make test-e2e-ci

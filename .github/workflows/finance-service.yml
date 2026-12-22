@@ -46,6 +46,7 @@ jobs:
       packages: write
       security-events: write
       issues: write
+      id-token: write  # Codecov OIDC upload
     uses: ./.github/workflows/_go-service.yml
     secrets: inherit
     with:
@@ -60,10 +61,8 @@ jobs:
       # Cover all of internal/..., not just internal/infrastructure/... — restricting to
       # infrastructure/ previously let broken integration tests go unexecuted by CI.
       # -timeout: internal/infrastructure/postgres alone took 582s of the default 10m.
-      integration_command: go test -v -race -timeout 25m ./internal/...
-      coverage_command: |
-        go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
-        go tool cover -func=coverage.out | tail -1
+      # ./... also runs migrations/, cmd/, pkg/ and tools/ tests; tests/e2e skips without E2E_TEST.
+      integration_command: go test -v -race -timeout 25m -coverprofile=coverage.out -covermode=atomic ./...
       e2e_command: |
         compose="docker compose -f deployments/docker-compose.yaml"
         trap '$compose down' EXIT

@@ -40,6 +40,7 @@ jobs:
       packages: write
       security-events: write
       issues: write
+      id-token: write  # Codecov OIDC upload
     uses: ./.github/workflows/_go-service.yml
     secrets: inherit
     with:
@@ -47,10 +48,9 @@ jobs:
       image: payroll-service
       # `-short` skips the testcontainers suites; tests/** run as integration (PostgreSQL 18 via
       # testcontainers, reads services/payroll/deploy/bootstrap.sql — mirror of goapps/deploy/payroll).
-      unit_command: |
-        go test -v -race -short -coverprofile=coverage.out -covermode=atomic ./internal/... ./cmd/...
-        go tool cover -func=coverage.out | tail -1
+      unit_command: go test -v -race -short -coverprofile=coverage.out -covermode=atomic ./internal/... ./cmd/...
       integration: testcontainers
-      integration_command: go test -race -timeout 15m ./tests/...
+      # -coverpkg: the tests live outside the packages they exercise.
+      integration_command: go test -race -timeout 15m -coverpkg=./internal/... -coverprofile=coverage-integration.out -covermode=atomic ./tests/...
       # Operator CLIs the image also ships (D-62 (3)).
       extra_binaries: sync report mailer recon
