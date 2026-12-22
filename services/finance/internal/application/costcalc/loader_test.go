@@ -473,6 +473,30 @@ func (s *LoaderSuite) TestLoader_LoadRMCosts_CrSrPrRates() {
 	require.InDelta(s.T(), 9.99, rates.PrRate, 0.01)
 }
 
+// TestLoader_LoadRMCosts_CostMark proves CostMark is cost_mark for every calc
+// type while CostVal stays the calc-type-selected column (no SQL fallback: MB
+// costing relies on a 0 cost_sim staying 0).
+func (s *LoaderSuite) TestLoader_LoadRMCosts_CostMark() {
+	rmCode := s.codePrefix + "-GRP-MARK"
+	_, err := s.db.ExecContext(s.ctx, `
+		INSERT INTO cst_rm_cost (
+			period, rm_code, rm_type, cost_val, cost_mark, cost_sim,
+			flag_valuation, flag_marketing, flag_simulation,
+			flag_valuation_used, flag_marketing_used, flag_simulation_used,
+			created_by
+		) VALUES ($1, $2, 'GROUP', 55.00, 6.00, 0,
+			'CONS','CONS','CONS','CONS','CONS','CONS', $3)`,
+		s.period, rmCode, s.actor)
+	require.NoError(s.T(), err)
+
+	for calcType, want := range map[string]float64{"ACTUAL": 55, "FORECAST": 6, "SELLING": 0} {
+		got, err := s.loader.LoadRMCosts(s.ctx, []string{rmCode}, s.period, calcType)
+		require.NoError(s.T(), err)
+		require.InDelta(s.T(), want, got[rmCode+"|"].CostVal, 0.01, calcType)
+		require.InDelta(s.T(), 6, got[rmCode+"|"].CostMark, 0.01, calcType)
+	}
+}
+
 // TestLoader_LoadRMRateOrder_ReadsMigratedExpression exercises LoadRMRateOrder
 // against the real F_YARN_RM_RATE row seeded by 000408 and repurposed by
 // migration 000518 -- proving the query, not just the pure ParseRMRateOrder

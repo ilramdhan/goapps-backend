@@ -1207,6 +1207,13 @@ func TestResolveRMUnitCost_GroupUseCostVal(t *testing.T) {
 		{"MB FORECAST uses cost_val when set", true, costcalcdom.CalcTypeForecast, RMCostRates{CrRate: 1, CostVal: 4}, 4},
 		{"yarn still CR first", false, costcalcdom.CalcTypeActual, RMCostRates{CrRate: 1, SrRate: 2, PrRate: 3, CostVal: 4}, 1},
 		{"yarn still SR then PR", false, costcalcdom.CalcTypeActual, RMCostRates{PrRate: 3, CostVal: 4}, 3},
+		{"yarn SELLING no rates, cost_sim 0 uses cost_mark", false, costcalcdom.CalcTypeSelling, RMCostRates{CostMark: 6}, 6},
+		{"yarn SELLING no rates, cost_sim wins", false, costcalcdom.CalcTypeSelling, RMCostRates{CostVal: 4, CostMark: 6}, 4},
+		{"yarn SELLING cascade wins over cost_mark", false, costcalcdom.CalcTypeSelling, RMCostRates{PrRate: 3, CostMark: 6}, 3},
+		{"yarn ACTUAL ignores cost_mark", false, costcalcdom.CalcTypeActual, RMCostRates{CostMark: 6}, 0},
+		{"yarn FORECAST ignores cost_mark field", false, costcalcdom.CalcTypeForecast, RMCostRates{CostMark: 6}, 0},
+		{"MB SELLING ignores cost_mark", true, costcalcdom.CalcTypeSelling, RMCostRates{PrRate: 3, CostMark: 6}, 3},
+		{"MB SELLING nothing but cost_mark stays 0", true, costcalcdom.CalcTypeSelling, RMCostRates{CostMark: 6}, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

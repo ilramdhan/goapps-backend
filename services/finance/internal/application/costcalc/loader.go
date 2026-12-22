@@ -1263,15 +1263,18 @@ func topoSortFormulas(fs []Formula) ([]Formula, error) { //nolint:gocognit,gocyc
 // resolveRMLandedCost).
 type RMCostRates struct {
 	CostVal float64
-	CrRate  float64
-	SrRate  float64
-	PrRate  float64
-	ClRate  float64
-	SlRate  float64
-	FlRate  float64
-	SpRate  float64
-	PpRate  float64
-	FpRate  float64
+	// CostMark is the Forecast price (cost_mark) whatever the calc type; see
+	// yarnCostVal.
+	CostMark float64
+	CrRate   float64
+	SrRate   float64
+	PrRate   float64
+	ClRate   float64
+	SlRate   float64
+	FlRate   float64
+	SpRate   float64
+	PpRate   float64
+	FpRate   float64
 }
 
 // LoadRMCosts returns the landed cost per RM identity. The returned map key is
@@ -1295,6 +1298,7 @@ func (l *productLoader) LoadRMCosts(ctx context.Context, itemCodes []string, per
 		           WHEN 'SELLING'  THEN COALESCE(cost_sim,  0)
 		           ELSE COALESCE(cost_val, 0)
 		       END,
+		       COALESCE(cost_mark, 0),
 		       COALESCE(cr_rate, 0), COALESCE(sr_rate, 0), COALESCE(pr_rate, 0),
 		       COALESCE(cl_rate, 0), COALESCE(sl_rate, 0), COALESCE(fl_rate, 0),
 		       COALESCE(sp_rate, 0), COALESCE(pp_rate, 0), COALESCE(fp_rate, 0)
@@ -1316,7 +1320,7 @@ func (l *productLoader) LoadRMCosts(ctx context.Context, itemCodes []string, per
 			itemCode string
 			rates    RMCostRates
 		)
-		if err := rows.Scan(&rmCode, &itemCode, &rates.CostVal,
+		if err := rows.Scan(&rmCode, &itemCode, &rates.CostVal, &rates.CostMark,
 			&rates.CrRate, &rates.SrRate, &rates.PrRate,
 			&rates.ClRate, &rates.SlRate, &rates.FlRate,
 			&rates.SpRate, &rates.PpRate, &rates.FpRate); err != nil {

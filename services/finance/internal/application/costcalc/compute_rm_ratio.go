@@ -94,14 +94,15 @@ func ratioSourceData(in ComputeInput) costroute.RatioSourceData {
 
 // resolveDenierGroupCost is the unit cost of a GROUP denier line: the
 // calc-type-selected cost_val/cost_mark (honoring the head's valuation /
-// marketing flag), used for both RM_RATE and RM_LANDED_COST. A missing
+// marketing flag; SELLING per yarnCostVal), used for both RM_RATE and
+// RM_LANDED_COST. A missing
 // cst_rm_cost row keeps the ErrMissingRMCost block.
 func resolveDenierGroupCost(in ComputeInput, rm *costroute.Rm) (float64, error) {
 	rates, ok := in.RMCosts[rm.RmGroupCode+"|"]
 	if !ok {
 		return 0, fmt.Errorf("%w: group %s", costcalcdom.ErrMissingRMCost, rm.RmGroupCode)
 	}
-	return rates.CostVal, nil
+	return yarnCostVal(in.CalcType, rates), nil
 }
 
 // lineUnitAndRatio resolves one RM line's unit cost, ratio and detail

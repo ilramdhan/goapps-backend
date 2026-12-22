@@ -224,6 +224,35 @@ func TestComputeProduct_DenierRatio_MissingGroupCostRowBlocks(t *testing.T) {
 	assert.ErrorIs(t, err, costcalcdom.ErrMissingRMCost)
 }
 
+// A DENIER GROUP line in SELLING takes cost_mark only when cost_sim is 0;
+// ACTUAL and FORECAST keep their own price, 0 included.
+func TestComputeProduct_DenierRatio_SellingForecastFallback(t *testing.T) {
+	tests := []struct {
+		name     string
+		calcType costcalcdom.CalculationType
+		costVal  float64
+		want     float64
+	}{
+		{"SELLING cost_sim 0 uses cost_mark", costcalcdom.CalcTypeSelling, 0, 6},
+		{"SELLING cost_sim wins", costcalcdom.CalcTypeSelling, 4, 4},
+		{"ACTUAL 0 stays 0", costcalcdom.CalcTypeActual, 0, 0},
+		{"FORECAST 0 stays 0", costcalcdom.CalcTypeForecast, 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := denierInput(RMRatioModeDenier, denierRoute(denierGroupLine(1, spandexGrp, 1)))
+			in.CalcType = tt.calcType
+			in.RMCosts[spandexGrp+"|"] = RMCostRates{CostVal: tt.costVal, CostMark: 6, CrRate: 7}
+			out, err := ComputeProduct(context.Background(), in)
+			require.NoError(t, err)
+			ratio := out.RMCostDetail[0].Ratio
+			require.Positive(t, ratio)
+			assert.InDelta(t, tt.want*ratio, out.TotalRMCost, 1e-9)
+			assert.InDelta(t, tt.want*ratio, landedTotal(t, in), 1e-9)
+		})
+	}
+}
+
 // TestComputeProduct_InputModeUnchanged is the regression guard: the same ACY
 // route under "" / INPUT mode is the legacy Σ(unit × route ratio) with the GROUP
 // cascades, no notes and RMCostDetail JSON without the new keys.
