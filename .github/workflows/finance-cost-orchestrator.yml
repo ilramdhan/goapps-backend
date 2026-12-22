@@ -32,6 +32,7 @@ jobs:
       packages: write
       security-events: write
       issues: write
+      id-token: write  # Codecov OIDC upload
     uses: ./.github/workflows/_go-service.yml
     secrets: inherit
     with:

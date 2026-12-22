@@ -42,6 +42,7 @@ jobs:
       packages: write
       security-events: write
       issues: write
+      id-token: write  # Codecov OIDC upload
     uses: ./.github/workflows/_go-service.yml
     secrets: inherit
     with:
@@ -60,9 +61,6 @@ jobs:
         DATABASE_PASSWORD=iam123 DATABASE_NAME=iam_db_test go run seeds/main.go
       integration_command: >-
         IAM_DATABASE_URL="postgres://iam:iam123@localhost:5435/iam_db_test?sslmode=disable"
-        go test -v -race -timeout 25m ./internal/...
-      coverage_command: |
-        go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
-        go tool cover -func=coverage.out | tail -1
+        go test -v -race -timeout 25m -coverprofile=coverage.out -covermode=atomic ./...
       # Self-contained: throwaway pg+redis, migrate, seed, start server, test, teardown.
       e2e_command: make test-e2e-ci

@@ -26,7 +26,7 @@ on:
         type: string
         default: 'v2.15.0'
       unit_command:
-        description: Unit test command (run in the service dir). Write coverage.out here or in coverage_command when codecov is true.
+        description: Unit test command (run in the service dir). When codecov is true, write coverage.out here or in integration_command.
         type: string
         default: go test -v -race -short ./internal/...
       integration:
@@ -34,7 +34,7 @@ on:
         type: string
         default: none
       integration_command:
-        description: Integration test command (run with INTEGRATION_TEST=true and TEST_DB_* set)
+        description: Integration test command (run with INTEGRATION_TEST=true and TEST_DB_* set). If unit_command already wrote coverage.out, write coverage-integration.out.
         type: string
         default: ''
       integration_setup_command:
@@ -58,12 +58,8 @@ on:
         description: Start a redis:7-alpine service container on 6379 (services mode)
         type: boolean
         default: false
-      coverage_command:
-        description: Optional full-suite coverage run after integration tests
-        type: string
-        default: ''
       codecov:
-        description: Upload coverage.out to Codecov
+        description: "Upload coverage to Codecov (merges coverage.out + optional coverage-integration.out)"
         type: boolean
         default: true
       extra_binaries:
@@ -103,6 +99,9 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # Codecov OIDC upload
     # Runs in parallel with lint. An empty image skips the service container.
     services:
       postgres:
@@ -189,16 +188,40 @@ jobs:
           INTEGRATION_COMMAND: ${{ inputs.integration_command }}
         run: bash -eo pipefail -c "$INTEGRATION_COMMAND"
 
-      - name: Run tests with coverage
-        if: inputs.coverage_command != ''
+      # Layer targets: CLAUDE.md section 8. A block counts as covered if any run hit it.
+      - name: Coverage summary
+        if: inputs.codecov
         env:
-          COVERAGE_COMMAND: ${{ inputs.coverage_command }}
-        run: bash -eo pipefail -c "$COVERAGE_COMMAND"
+          IMAGE: ${{ inputs.image }}
+        run: |
+          if [ -f coverage-integration.out ]; then tail -n +2 coverage-integration.out >> coverage.out; fi
+          awk -v image="$IMAGE" '
+            NR > 1 { n[$1] = $2; if ($3 > 0) hit[$1] = 1 }
+            END {
+              for (k in n) {
+                layer = "other"
+                if (match(k, /\/internal\/(domain|application|infrastructure|delivery)\//)) {
+                  layer = substr(k, RSTART + 10, RLENGTH - 11)
+                }
+                all[layer] += n[k]; all["total"] += n[k]
+                if (k in hit) { cov[layer] += n[k]; cov["total"] += n[k] }
+              }
+              print "### Coverage: " image "\n\n| Layer | Covered | Statements |\n|---|---|---|"
+              c = split("domain application infrastructure delivery other total", order, " ")
+              for (i = 1; i <= c; i++) if (all[order[i]]) {
+                printf "| %s | %.1f%% | %d |\n", order[i], 100 * cov[order[i]] / all[order[i]], all[order[i]]
+              }
+            }' coverage.out | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # continue-on-error: fail_ci_if_error does not cover the OIDC request itself, which
+      # fails on Dependabot PRs (no id-token). Fork PRs fall back to tokenless upload.
       - name: Upload coverage to Codecov
         if: inputs.codecov
+        continue-on-error: true
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
+          use_oidc: true
+          disable_search: true
           files: ./services/${{ inputs.service }}/coverage.out
           flags: ${{ inputs.image }}
           fail_ci_if_error: false
