@@ -388,9 +388,10 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) (expiresIn i
 		return 0, fmt.Errorf("failed to get user: %w", err)
 	}
 
-	// Reject if email not verified (prevent reset on unverified accounts).
+	// No reset on unverified accounts; the response is the same as for an unknown email.
 	if !u.IsEmailVerified() {
-		return 0, shared.ErrEmailNotVerified
+		log.Info().Str("userID", u.ID().String()).Msg("password reset skipped: email not verified")
+		return int(s.securityCfg.OTPExpiry.Seconds()), nil
 	}
 
 	// One code per cooldown. The response stays the same, so it does not reveal that the account exists.
@@ -432,7 +433,11 @@ func (s *Service) VerifyResetOTP(ctx context.Context, email, otpCode string) (re
 
 	u, err := s.userRepo.GetByEmail(ctx, email)
 	if err != nil {
-		return "", shared.ErrInvalidCredentials
+		// Same error as a wrong code (prevent email enumeration).
+		if errors.Is(err, shared.ErrNotFound) {
+			return "", shared.ErrInvalidOTP
+		}
+		return "", fmt.Errorf("failed to get user: %w", err)
 	}
 
 	// Verify OTP — this MUST always be checked

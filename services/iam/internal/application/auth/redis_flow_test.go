@@ -289,11 +289,19 @@ func TestForgotPassword_UnknownEmailLooksLikeSuccess(t *testing.T) {
 	assert.Empty(t, e.email.otp)
 }
 
-func TestForgotPassword_UnverifiedEmailRejected(t *testing.T) {
+func TestForgotPassword_UnverifiedEmailLooksLikeSuccess(t *testing.T) {
 	e := newFlowEnv(t)
-	_, err := e.svc.ForgotPassword(context.Background(), e.user.Email())
-	require.ErrorIs(t, err, shared.ErrEmailNotVerified)
-	assert.Empty(t, e.email.otp)
+	expires, err := e.svc.ForgotPassword(context.Background(), e.user.Email())
+	require.NoError(t, err)
+	assert.Equal(t, 60, expires)
+	assert.Empty(t, e.email.otp, "no code for an unverified email")
+}
+
+func TestVerifyResetOTP_UnknownEmailLooksLikeWrongCode(t *testing.T) {
+	e := newFlowEnv(t)
+	e.users.On("GetByEmail", mock.Anything, "ghost@example.com").Return(nil, shared.ErrNotFound)
+	_, err := e.svc.VerifyResetOTP(context.Background(), "ghost@example.com", "123456")
+	require.ErrorIs(t, err, shared.ErrInvalidOTP)
 }
 
 func TestResetPassword_UnknownToken(t *testing.T) {
