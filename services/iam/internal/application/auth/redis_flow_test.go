@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ import (
 	"github.com/mutugading/goapps-backend/services/iam/internal/domain/shared"
 	"github.com/mutugading/goapps-backend/services/iam/internal/domain/user"
 	"github.com/mutugading/goapps-backend/services/iam/internal/infrastructure/config"
+	"github.com/mutugading/goapps-backend/services/iam/internal/infrastructure/password"
 	redisinfra "github.com/mutugading/goapps-backend/services/iam/internal/infrastructure/redis"
 )
 
@@ -146,11 +149,77 @@ func TestPasswordReset_FullFlow(t *testing.T) {
 	_, err = e.svc.VerifyResetOTP(ctx, e.user.Email(), e.email.otp)
 	require.ErrorIs(t, err, shared.ErrInvalidOTP, "OTP is single use")
 
-	require.NoError(t, e.svc.ResetPassword(ctx, token, flowNewPassword))
+	require.ErrorIs(t, e.svc.ResetPassword(ctx, token, "aaaaaaaa"), password.ErrNoUppercase)
+	e.sessions.AssertNotCalled(t, "RevokeAllForUser", mock.Anything, mock.Anything)
+
+	e.sessions.On("RevokeAllForUser", mock.Anything, e.user.ID()).Return(nil).Once()
+	require.NoError(t, e.svc.ResetPassword(ctx, token, flowNewPassword), "a weak password must not consume the token")
+	e.sessions.AssertExpectations(t)
 	require.ErrorIs(t, e.svc.ResetPassword(ctx, token, "Another789"), shared.ErrInvalidToken, "reset token is single use")
 
 	require.NoError(t, e.svc.CheckPassword(ctx, e.user.ID(), flowNewPassword))
 	require.ErrorIs(t, e.svc.CheckPassword(ctx, e.user.ID(), flowPassword), shared.ErrInvalidCredentials)
+}
+
+func TestPasswordReset_RevokeFailureIsReported(t *testing.T) {
+	e := newFlowEnv(t)
+	ctx := context.Background()
+	e.user.VerifyEmail()
+	_, err := e.svc.ForgotPassword(ctx, e.user.Email())
+	require.NoError(t, err)
+	token, err := e.svc.VerifyResetOTP(ctx, e.user.Email(), e.email.otp)
+	require.NoError(t, err)
+
+	e.sessions.On("RevokeAllForUser", mock.Anything, e.user.ID()).Return(assert.AnError)
+	require.ErrorIs(t, e.svc.ResetPassword(ctx, token, flowNewPassword), assert.AnError)
+}
+
+func TestVerifyResetOTP_AttemptLimit(t *testing.T) {
+	e := newFlowEnv(t)
+	ctx := context.Background()
+	e.user.VerifyEmail()
+	request := func() {
+		_, err := e.svc.ForgotPassword(ctx, e.user.Email())
+		require.NoError(t, err)
+	}
+	fail := func(n int) {
+		for range n {
+			_, err := e.svc.VerifyResetOTP(ctx, e.user.Email(), wrongCode(e.email.otp))
+			require.ErrorIs(t, err, shared.ErrInvalidOTP)
+		}
+	}
+
+	request()
+	fail(5)
+	_, err := e.svc.VerifyResetOTP(ctx, e.user.Email(), e.email.otp)
+	require.ErrorIs(t, err, shared.ErrInvalidOTP, "code is invalid after 5 wrong attempts")
+
+	request()
+	fail(4)
+	_, err = e.svc.VerifyResetOTP(ctx, e.user.Email(), e.email.otp)
+	require.NoError(t, err, "a new code starts with a fresh counter")
+}
+
+func TestVerifyResetOTP_ParallelRequestsSucceedOnce(t *testing.T) {
+	e := newFlowEnv(t)
+	ctx := context.Background()
+	e.user.VerifyEmail()
+	_, err := e.svc.ForgotPassword(ctx, e.user.Email())
+	require.NoError(t, err)
+
+	var ok atomic.Int32
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := e.svc.VerifyResetOTP(ctx, e.user.Email(), e.email.otp); err == nil {
+				ok.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	assert.EqualValues(t, 1, ok.Load())
 }
 
 func TestForgotPassword_UnknownEmailLooksLikeSuccess(t *testing.T) {
@@ -321,6 +390,31 @@ func TestRefreshToken_Rejected(t *testing.T) {
 	blacklisted, err := e.cache.IsBlacklisted(ctx, idleID)
 	require.NoError(t, err)
 	assert.True(t, blacklisted)
+}
+
+func TestRefreshToken_InactiveUserRejected(t *testing.T) {
+	e := newFlowEnv(t)
+	ctx := context.Background()
+	refresh, tokenID, s := e.refreshFixture(t, time.Now(), nil)
+	inactive := false
+	require.NoError(t, e.user.Update(nil, &inactive, "test"))
+
+	_, err := e.svc.RefreshToken(ctx, refresh)
+	require.ErrorIs(t, err, user.ErrInactive)
+	assert.True(t, s.IsRevoked())
+	blacklisted, err := e.cache.IsBlacklisted(ctx, tokenID)
+	require.NoError(t, err)
+	assert.True(t, blacklisted)
+}
+
+func TestRefreshToken_LockedUserKeepsSession(t *testing.T) {
+	e := newFlowEnv(t)
+	refresh, _, _ := e.refreshFixture(t, time.Now(), nil)
+	e.user.RecordLoginFailure(1, time.Hour)
+	require.True(t, e.user.IsLocked())
+
+	_, err := e.svc.RefreshToken(context.Background(), refresh)
+	require.NoError(t, err)
 }
 
 func TestLogout_BlacklistsToken(t *testing.T) {

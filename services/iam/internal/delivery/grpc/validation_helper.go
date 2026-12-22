@@ -14,6 +14,8 @@ import (
 	commonv1 "github.com/mutugading/goapps-backend/gen/common/v1"
 	"github.com/mutugading/goapps-backend/services/iam/internal/domain/companymapping"
 	"github.com/mutugading/goapps-backend/services/iam/internal/domain/shared"
+	"github.com/mutugading/goapps-backend/services/iam/internal/domain/user"
+	"github.com/mutugading/goapps-backend/services/iam/internal/infrastructure/password"
 )
 
 // ValidationHelper provides validation utilities for handlers.
@@ -156,7 +158,9 @@ func domainErrorToBaseResponse(err error) *commonv1.BaseResponse {
 		errors.Is(err, shared.ErrTokenRevoked):
 		return UnauthorizedResponse(err.Error())
 	case errors.Is(err, shared.ErrPermissionDenied),
-		errors.Is(err, shared.ErrAccountLocked):
+		errors.Is(err, shared.ErrAccountLocked),
+		errors.Is(err, user.ErrAccountLocked),
+		errors.Is(err, user.ErrInactive):
 		return ForbiddenResponse(err.Error())
 	case errors.Is(err, shared.ErrTOTPRequired),
 		errors.Is(err, shared.ErrTwoFARequired):
@@ -165,7 +169,12 @@ func domainErrorToBaseResponse(err error) *commonv1.BaseResponse {
 		return ErrorResponse("412", err.Error())
 	case errors.Is(err, shared.ErrVerificationCooldown):
 		return ErrorResponse("429", err.Error())
-	case errors.Is(err, shared.ErrInvalidVerifyCode):
+	case errors.Is(err, shared.ErrInvalidVerifyCode),
+		errors.Is(err, password.ErrPasswordTooShort),
+		errors.Is(err, password.ErrNoUppercase),
+		errors.Is(err, password.ErrNoLowercase),
+		errors.Is(err, password.ErrNoNumber),
+		errors.Is(err, password.ErrNoSpecial):
 		return ErrorResponse("400", err.Error())
 	case errors.Is(err, shared.ErrNotActive),
 		errors.Is(err, shared.ErrTOTPInvalid),

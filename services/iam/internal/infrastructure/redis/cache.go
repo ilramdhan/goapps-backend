@@ -156,21 +156,42 @@ func NewOTPCache(client *Client, ttl time.Duration) *OTPCache {
 
 const (
 	otpPrefix             = "iam:otp:"
+	otpAttemptPrefix      = "iam:otp_attempt:"
 	resetTokenPrefix      = "iam:reset:"
 	loginAttemptPrefix    = "iam:login_attempt:"
 	emailVerifyPrefix     = "iam:email_verify:"
 	emailVerifyCoolPrefix = "iam:email_verify_cooldown:"
 )
 
-// StoreOTP stores an OTP code for a user.
+// maxOTPAttempts is the number of wrong codes after which an OTP is invalidated.
+const maxOTPAttempts = 5
+
+// StoreOTP stores an OTP code for a user and resets the attempt counter.
 func (c *OTPCache) StoreOTP(ctx context.Context, userID uuid.UUID, otp string) error {
-	key := otpPrefix + userID.String()
-	return c.client.Set(ctx, key, otp, c.ttl).Err()
+	pipe := c.client.TxPipeline()
+	pipe.Set(ctx, otpPrefix+userID.String(), otp, c.ttl)
+	pipe.Del(ctx, otpAttemptPrefix+userID.String())
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
 // VerifyOTP verifies and deletes an OTP code.
+// The OTP is invalidated after maxOTPAttempts wrong codes.
 func (c *OTPCache) VerifyOTP(ctx context.Context, userID uuid.UUID, otp string) (bool, error) {
 	key := otpPrefix + userID.String()
+	attemptKey := otpAttemptPrefix + userID.String()
+
+	// Count before comparing, so parallel requests cannot exceed the limit.
+	pipe := c.client.TxPipeline()
+	incr := pipe.Incr(ctx, attemptKey)
+	pipe.Expire(ctx, attemptKey, c.ttl)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return false, fmt.Errorf("count OTP attempt: %w", err)
+	}
+	if incr.Val() > maxOTPAttempts {
+		return false, nil
+	}
+
 	stored, err := c.client.Get(ctx, key).Result()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
@@ -180,12 +201,18 @@ func (c *OTPCache) VerifyOTP(ctx context.Context, userID uuid.UUID, otp string) 
 	}
 
 	if stored != otp {
+		if incr.Val() == maxOTPAttempts {
+			return false, c.client.Del(ctx, key).Err()
+		}
 		return false, nil
 	}
 
-	// Delete after successful verification
-	_ = c.client.Del(ctx, key)
-	return true, nil
+	// Single use: only the request that deletes the code succeeds.
+	deleted, err := c.client.Del(ctx, key).Result()
+	if err != nil {
+		return false, err
+	}
+	return deleted == 1, nil
 }
 
 // StoreResetToken stores a password reset token.

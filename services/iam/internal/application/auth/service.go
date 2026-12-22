@@ -284,11 +284,7 @@ func (s *Service) RefreshToken(ctx context.Context, refreshToken string) (*domai
 
 	// Check idle timeout: reject refresh if user has been inactive too long
 	if s.securityCfg.SessionIdleTimeout > 0 && sess.IsIdle(s.securityCfg.SessionIdleTimeout) {
-		sess.Revoke()
-		if updateErr := s.sessionRepo.Update(ctx, sess); updateErr != nil {
-			log.Warn().Err(updateErr).Msg("failed to revoke idle session")
-		}
-		s.blacklistToken(ctx, claims.ID, claims.ExpiresAt.Unix())
+		s.revokeSession(ctx, sess, claims.ID, claims.ExpiresAt.Unix())
 		return nil, shared.ErrSessionExpired
 	}
 
@@ -299,6 +295,11 @@ func (s *Service) RefreshToken(ctx context.Context, refreshToken string) (*domai
 	u, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user: %w", err)
+	}
+	// Not CanLogin: a temporary login lockout must not end existing sessions.
+	if !u.IsActive() {
+		s.revokeSession(ctx, sess, claims.ID, claims.ExpiresAt.Unix())
+		return nil, user.ErrInactive
 	}
 
 	roleNames, permNames, err := s.getUserRolePermNames(ctx, u.ID())
@@ -326,6 +327,15 @@ func (s *Service) RefreshToken(ctx context.Context, refreshToken string) (*domai
 		RefreshToken: tokenPair.RefreshToken,
 		ExpiresIn:    s.jwtService.GetAccessTTLSeconds(),
 	}, nil
+}
+
+// revokeSession ends a session whose refresh is refused.
+func (s *Service) revokeSession(ctx context.Context, sess *session.Session, tokenID string, expiresAtUnix int64) {
+	sess.Revoke()
+	if err := s.sessionRepo.Update(ctx, sess); err != nil {
+		log.Warn().Err(err).Msg("failed to revoke session")
+	}
+	s.blacklistToken(ctx, tokenID, expiresAtUnix)
 }
 
 func (s *Service) checkTokenBlacklist(ctx context.Context, tokenID string) error {
@@ -437,6 +447,11 @@ func (s *Service) ResetPassword(ctx context.Context, resetToken, newPassword str
 		return errors.New("password reset service unavailable")
 	}
 
+	// Validate first: reading the reset token consumes it.
+	if err := password.Validate(newPassword, password.DefaultPolicy()); err != nil {
+		return err
+	}
+
 	userID, err := s.otpCache.GetResetToken(ctx, resetToken)
 	if err != nil || userID == uuid.Nil {
 		return shared.ErrInvalidToken
@@ -463,11 +478,20 @@ func (s *Service) ResetPassword(ctx context.Context, resetToken, newPassword str
 
 	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventTypePasswordReset, "", "")
 
+	// The password is already saved; report the failure so the user can reset again.
+	if err := s.sessionRepo.RevokeAllForUser(ctx, u.ID()); err != nil {
+		return fmt.Errorf("password updated but sessions not revoked: %w", err)
+	}
+
 	return nil
 }
 
 // UpdatePassword changes the user's password.
 func (s *Service) UpdatePassword(ctx context.Context, userID uuid.UUID, currentPassword, newPassword string) error {
+	if err := password.Validate(newPassword, password.DefaultPolicy()); err != nil {
+		return err
+	}
+
 	u, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to get user: %w", err)

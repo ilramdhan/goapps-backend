@@ -14,6 +14,7 @@ import (
 	domainAuth "github.com/mutugading/goapps-backend/services/iam/internal/domain/auth"
 	"github.com/mutugading/goapps-backend/services/iam/internal/domain/shared"
 	"github.com/mutugading/goapps-backend/services/iam/internal/domain/user"
+	"github.com/mutugading/goapps-backend/services/iam/internal/infrastructure/password"
 )
 
 // Without Redis these flows must fail; they must never skip verification.
@@ -101,5 +102,15 @@ func TestUpdatePassword_WrongCurrentPassword(t *testing.T) {
 	users.On("GetByID", ctx, u.ID()).Return(u, nil)
 	err := newTestService(t, users, new(MockSessionRepo), new(MockAuditRepo)).UpdatePassword(ctx, u.ID(), "nope", "NewPassword456")
 	require.ErrorIs(t, err, shared.ErrInvalidCredentials)
+	users.AssertNotCalled(t, "Update", mock.Anything, mock.Anything)
+}
+
+func TestUpdatePassword_WeakPasswordRejected(t *testing.T) {
+	users := new(MockUserRepo)
+	u := activeUser(t, "weak", "weak@example.com", "Password123")
+	users.On("GetByID", mock.Anything, u.ID()).Return(u, nil)
+
+	err := newTestService(t, users, new(MockSessionRepo), new(MockAuditRepo)).UpdatePassword(context.Background(), u.ID(), "Password123", "aaaaaaaa")
+	require.ErrorIs(t, err, password.ErrNoUppercase)
 	users.AssertNotCalled(t, "Update", mock.Anything, mock.Anything)
 }

@@ -161,11 +161,12 @@ func (r *SessionRepository) GetByTokenID(ctx context.Context, tokenID string) (*
 }
 
 // Update updates a session.
+// A revoked session is never updated, so a parallel refresh cannot reactivate it.
 func (r *SessionRepository) Update(ctx context.Context, s *session.Session) error {
 	query := `
 		UPDATE user_sessions SET
 			refresh_token_hash = $2, expires_at = $3, revoked_at = $4, last_activity_at = $5
-		WHERE session_id = $1
+		WHERE session_id = $1 AND revoked_at IS NULL
 	`
 	result, err := r.db.ExecContext(ctx, query,
 		s.ID(), s.RefreshTokenHash(), s.ExpiresAt(), s.RevokedAt(), s.LastActivityAt(),
