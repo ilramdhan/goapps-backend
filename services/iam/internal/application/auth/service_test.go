@@ -152,6 +152,9 @@ func (m *MockSessionRepo) Revoke(ctx context.Context, id uuid.UUID) error {
 func (m *MockSessionRepo) RevokeByTokenID(ctx context.Context, id string) error {
 	return m.Called(ctx, id).Error(0)
 }
+func (m *MockSessionRepo) RevokeOthersForUser(ctx context.Context, userID uuid.UUID, keepTokenID string) error {
+	return m.Called(ctx, userID, keepTokenID).Error(0)
+}
 func (m *MockSessionRepo) RevokeAllForUser(ctx context.Context, userID uuid.UUID) error {
 	return m.Called(ctx, userID).Error(0)
 }
@@ -479,9 +482,13 @@ func TestUpdatePassword_AuditLogHasDetailFullName(t *testing.T) {
 	userRepo.On("GetDetailByUserID", ctx, u.ID()).Return(testDetail(t, u.ID(), "Audit Tee"), nil)
 	logged := captureAudit(ctx, auditRepo)
 
-	err := newTestService(t, userRepo, new(MockSessionRepo), auditRepo).UpdatePassword(ctx, u.ID(), "Password123", "NewPassword456")
+	sessionRepo := new(MockSessionRepo)
+	sessionRepo.On("RevokeOthersForUser", ctx, u.ID(), "current-token").Return(nil).Once()
+
+	err := newTestService(t, userRepo, sessionRepo, auditRepo).UpdatePassword(ctx, u.ID(), "current-token", "Password123", "NewPassword456")
 
 	require.NoError(t, err)
+	sessionRepo.AssertExpectations(t)
 	require.NotNil(t, *logged)
 	assert.Equal(t, audit.EventTypePasswordChange, (*logged).EventType())
 	assert.Equal(t, "Audit Tee", (*logged).FullName())

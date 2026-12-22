@@ -197,11 +197,12 @@ func TestAuthInterceptor_ExpiredToken(t *testing.T) {
 
 func TestAuthInterceptor_ValidToken(t *testing.T) {
 	jwtSvc := newTestJWTService()
-	accessToken := generateTestAccessToken(t, jwtSvc)
+	pair, err := jwtSvc.GenerateTokenPair(uuid.New(), "testuser", "test@example.com", []string{"ADMIN"}, nil, nil)
+	require.NoError(t, err)
 
 	interceptor := AuthInterceptor(jwtSvc, nil, nil, "")
 
-	ctx := ctxWithToken(accessToken)
+	ctx := ctxWithToken(pair.AccessToken)
 	info := &grpc.UnaryServerInfo{FullMethod: "/iam.v1.UserService/ListUsers"}
 
 	handlerCalled := false
@@ -218,6 +219,7 @@ func TestAuthInterceptor_ValidToken(t *testing.T) {
 
 		roles := GetRolesFromCtx(ctx)
 		assert.Contains(t, roles, "ADMIN")
+		assert.Equal(t, pair.TokenID, ctx.Value(SessionTokenIDKey), "access token carries its session")
 
 		// Permissions are now fetched from Redis (not JWT). With nil sessionCache
 		// in this unit test, the slice is empty — permissions flow is tested in e2e.

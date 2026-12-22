@@ -100,7 +100,7 @@ func TestUpdatePassword_WrongCurrentPassword(t *testing.T) {
 	u := activeUser(t, "changer", "changer@example.com", "Password123")
 	users := new(MockUserRepo)
 	users.On("GetByID", ctx, u.ID()).Return(u, nil)
-	err := newTestService(t, users, new(MockSessionRepo), new(MockAuditRepo)).UpdatePassword(ctx, u.ID(), "nope", "NewPassword456")
+	err := newTestService(t, users, new(MockSessionRepo), new(MockAuditRepo)).UpdatePassword(ctx, u.ID(), "", "nope", "NewPassword456")
 	require.ErrorIs(t, err, shared.ErrInvalidCredentials)
 	users.AssertNotCalled(t, "Update", mock.Anything, mock.Anything)
 }
@@ -110,7 +110,20 @@ func TestUpdatePassword_WeakPasswordRejected(t *testing.T) {
 	u := activeUser(t, "weak", "weak@example.com", "Password123")
 	users.On("GetByID", mock.Anything, u.ID()).Return(u, nil)
 
-	err := newTestService(t, users, new(MockSessionRepo), new(MockAuditRepo)).UpdatePassword(context.Background(), u.ID(), "Password123", "aaaaaaaa")
+	err := newTestService(t, users, new(MockSessionRepo), new(MockAuditRepo)).UpdatePassword(context.Background(), u.ID(), "", "Password123", "aaaaaaaa")
 	require.ErrorIs(t, err, password.ErrNoUppercase)
 	users.AssertNotCalled(t, "Update", mock.Anything, mock.Anything)
+}
+
+func TestUpdatePassword_RevokeFailureIsReported(t *testing.T) {
+	users, sessions, audits := new(MockUserRepo), new(MockSessionRepo), new(MockAuditRepo)
+	u := activeUser(t, "revoke", "revoke@example.com", "Password123")
+	users.On("GetByID", mock.Anything, u.ID()).Return(u, nil)
+	users.On("Update", mock.Anything, u).Return(nil)
+	users.On("GetDetailByUserID", mock.Anything, u.ID()).Return(nil, nil)
+	audits.On("Create", mock.Anything, mock.Anything).Return(nil)
+	sessions.On("RevokeOthersForUser", mock.Anything, u.ID(), "").Return(assert.AnError)
+
+	err := newTestService(t, users, sessions, audits).UpdatePassword(context.Background(), u.ID(), "", "Password123", "NewPassword456")
+	require.ErrorIs(t, err, assert.AnError)
 }

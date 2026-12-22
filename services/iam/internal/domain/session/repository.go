@@ -39,6 +39,9 @@ type Repository interface {
 	// RevokeAllForUser revokes all sessions for a user.
 	RevokeAllForUser(ctx context.Context, userID uuid.UUID) error
 
+	// RevokeOthersForUser revokes all sessions for a user except the one with keepTokenID (JTI).
+	RevokeOthersForUser(ctx context.Context, userID uuid.UUID, keepTokenID string) error
+
 	// ListActive lists all active sessions (admin only).
 	ListActive(ctx context.Context, params ListParams) ([]*Info, int64, error)
 

@@ -37,6 +37,8 @@ type Claims struct {
 	Roles         []string  `json:"roles,omitempty"`
 	Permissions   []string  `json:"permissions,omitempty"`
 	ServiceAccess []string  `json:"service_access,omitempty"`
+	// SessionTokenID links an access token to its session: the ID of the refresh token issued with it.
+	SessionTokenID string `json:"sid,omitempty"`
 }
 
 // Service provides JWT token operations.
@@ -83,12 +85,13 @@ func (s *Service) GenerateTokenPair(userID uuid.UUID, username, email string, ro
 			ExpiresAt: jwt.NewNumericDate(accessExp),
 			ID:        uuid.New().String(),
 		},
-		TokenType:     TokenTypeAccess,
-		UserID:        userID.String(),
-		Username:      username,
-		Email:         email,
-		Roles:         roles,
-		ServiceAccess: serviceAccess,
+		TokenType:      TokenTypeAccess,
+		UserID:         userID.String(),
+		Username:       username,
+		Email:          email,
+		Roles:          roles,
+		ServiceAccess:  serviceAccess,
+		SessionTokenID: tokenID,
 		// Permissions intentionally omitted — too large for a browser cookie.
 		// They are cached in Redis under iam:user_perms:{userID} and looked up by auth interceptors.
 	}

@@ -20,10 +20,11 @@ import (
 
 // Additional context keys for auth data.
 const (
-	UsernameKey    ContextKey = "username"
-	EmailKey       ContextKey = "email"
-	RolesKey       ContextKey = "roles"
-	PermissionsKey ContextKey = "permissions"
+	UsernameKey       ContextKey = "username"
+	EmailKey          ContextKey = "email"
+	RolesKey          ContextKey = "roles"
+	PermissionsKey    ContextKey = "permissions"
+	SessionTokenIDKey ContextKey = "session_token_id"
 )
 
 // publicMethods lists gRPC methods that do not require authentication.
@@ -154,6 +155,7 @@ func AuthInterceptor(jwtService *jwt.Service, sessionCache *redis.SessionCache, 
 		ctx = context.WithValue(ctx, EmailKey, claims.Email)
 		ctx = context.WithValue(ctx, RolesKey, claims.Roles)
 		ctx = context.WithValue(ctx, PermissionsKey, perms)
+		ctx = context.WithValue(ctx, SessionTokenIDKey, claims.SessionTokenID)
 
 		// Update session last_activity_at (fire-and-forget, non-blocking)
 		updateSessionActivity(sessionRepo, claims.UserID)

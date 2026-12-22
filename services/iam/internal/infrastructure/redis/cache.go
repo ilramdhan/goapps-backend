@@ -155,38 +155,43 @@ func NewOTPCache(client *Client, ttl time.Duration) *OTPCache {
 }
 
 const (
-	otpPrefix             = "iam:otp:"
-	otpAttemptPrefix      = "iam:otp_attempt:"
-	resetTokenPrefix      = "iam:reset:"
-	loginAttemptPrefix    = "iam:login_attempt:"
-	emailVerifyPrefix     = "iam:email_verify:"
-	emailVerifyCoolPrefix = "iam:email_verify_cooldown:"
+	otpPrefix                = "iam:otp:"
+	otpAttemptPrefix         = "iam:otp_attempt:"
+	otpCoolPrefix            = "iam:otp_cooldown:"
+	emailVerifyAttemptPrefix = "iam:email_verify_attempt:"
+	resetTokenPrefix         = "iam:reset:"
+	loginAttemptPrefix       = "iam:login_attempt:"
+	emailVerifyPrefix        = "iam:email_verify:"
+	emailVerifyCoolPrefix    = "iam:email_verify_cooldown:"
 )
 
-// maxOTPAttempts is the number of wrong codes after which an OTP is invalidated.
-const maxOTPAttempts = 5
+const (
+	// maxOTPAttempts is the number of wrong codes after which a code is invalidated.
+	maxOTPAttempts = 5
+	// otpAttemptTTL must outlive every code, so a counter never expires before its code.
+	otpAttemptTTL = time.Hour
+	// otpCooldown is the minimum time between two codes for the same user.
+	otpCooldown = 60 * time.Second
+)
 
-// StoreOTP stores an OTP code for a user and resets the attempt counter.
-func (c *OTPCache) StoreOTP(ctx context.Context, userID uuid.UUID, otp string) error {
+// storeCode stores a one-time code and resets its attempt counter.
+func (c *OTPCache) storeCode(ctx context.Context, key, attemptKey, code string, ttl time.Duration) error {
 	pipe := c.client.TxPipeline()
-	pipe.Set(ctx, otpPrefix+userID.String(), otp, c.ttl)
-	pipe.Del(ctx, otpAttemptPrefix+userID.String())
+	pipe.Set(ctx, key, code, ttl)
+	pipe.Del(ctx, attemptKey)
 	_, err := pipe.Exec(ctx)
 	return err
 }
 
-// VerifyOTP verifies and deletes an OTP code.
-// The OTP is invalidated after maxOTPAttempts wrong codes.
-func (c *OTPCache) VerifyOTP(ctx context.Context, userID uuid.UUID, otp string) (bool, error) {
-	key := otpPrefix + userID.String()
-	attemptKey := otpAttemptPrefix + userID.String()
-
+// verifyCode verifies and deletes a one-time code.
+// The code is invalidated after maxOTPAttempts wrong attempts.
+func (c *OTPCache) verifyCode(ctx context.Context, key, attemptKey, code string) (bool, error) {
 	// Count before comparing, so parallel requests cannot exceed the limit.
 	pipe := c.client.TxPipeline()
 	incr := pipe.Incr(ctx, attemptKey)
-	pipe.Expire(ctx, attemptKey, c.ttl)
+	pipe.Expire(ctx, attemptKey, otpAttemptTTL)
 	if _, err := pipe.Exec(ctx); err != nil {
-		return false, fmt.Errorf("count OTP attempt: %w", err)
+		return false, fmt.Errorf("count code attempt: %w", err)
 	}
 	if incr.Val() > maxOTPAttempts {
 		return false, nil
@@ -200,7 +205,7 @@ func (c *OTPCache) VerifyOTP(ctx context.Context, userID uuid.UUID, otp string) 
 		return false, err
 	}
 
-	if stored != otp {
+	if stored != code {
 		if incr.Val() == maxOTPAttempts {
 			return false, c.client.Del(ctx, key).Err()
 		}
@@ -213,6 +218,21 @@ func (c *OTPCache) VerifyOTP(ctx context.Context, userID uuid.UUID, otp string) 
 		return false, err
 	}
 	return deleted == 1, nil
+}
+
+// StoreOTP stores a password reset code for a user.
+func (c *OTPCache) StoreOTP(ctx context.Context, userID uuid.UUID, otp string) error {
+	return c.storeCode(ctx, otpPrefix+userID.String(), otpAttemptPrefix+userID.String(), otp, c.ttl)
+}
+
+// VerifyOTP verifies and deletes a password reset code.
+func (c *OTPCache) VerifyOTP(ctx context.Context, userID uuid.UUID, otp string) (bool, error) {
+	return c.verifyCode(ctx, otpPrefix+userID.String(), otpAttemptPrefix+userID.String(), otp)
+}
+
+// StartOTPCooldown starts the reset code cooldown. It returns false if one is already running.
+func (c *OTPCache) StartOTPCooldown(ctx context.Context, userID uuid.UUID) (bool, error) {
+	return c.client.SetNX(ctx, otpCoolPrefix+userID.String(), "1", otpCooldown).Result()
 }
 
 // StoreResetToken stores a password reset token.
@@ -289,51 +309,19 @@ func (c *OTPCache) Delete2FASetup(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
-// StoreEmailVerificationOTP stores a 6-digit email verification code for a user.
+// StoreEmailVerificationOTP stores an email verification code for a user.
 func (c *OTPCache) StoreEmailVerificationOTP(ctx context.Context, userID uuid.UUID, code string, ttl time.Duration) error {
-	key := emailVerifyPrefix + userID.String()
-	return c.client.Set(ctx, key, code, ttl).Err()
+	return c.storeCode(ctx, emailVerifyPrefix+userID.String(), emailVerifyAttemptPrefix+userID.String(), code, ttl)
 }
 
 // VerifyEmailOTP verifies and deletes an email verification code.
 func (c *OTPCache) VerifyEmailOTP(ctx context.Context, userID uuid.UUID, code string) (bool, error) {
-	key := emailVerifyPrefix + userID.String()
-	stored, err := c.client.Get(ctx, key).Result()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return false, nil
-		}
-		return false, err
-	}
-
-	if stored != code {
-		return false, nil
-	}
-
-	// Delete after successful verification.
-	if delErr := c.client.Del(ctx, key).Err(); delErr != nil {
-		return true, fmt.Errorf("verified but failed to delete key: %w", delErr)
-	}
-	return true, nil
+	return c.verifyCode(ctx, emailVerifyPrefix+userID.String(), emailVerifyAttemptPrefix+userID.String(), code)
 }
 
-// SetEmailVerifyCooldown sets a 60-second cooldown to prevent resend spam.
-func (c *OTPCache) SetEmailVerifyCooldown(ctx context.Context, userID uuid.UUID) error {
-	key := emailVerifyCoolPrefix + userID.String()
-	return c.client.Set(ctx, key, "1", 60*time.Second).Err()
-}
-
-// IsEmailVerifyCooldown checks if the user is still in the resend cooldown period.
-func (c *OTPCache) IsEmailVerifyCooldown(ctx context.Context, userID uuid.UUID) (bool, error) {
-	key := emailVerifyCoolPrefix + userID.String()
-	_, err := c.client.Get(ctx, key).Result()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return false, nil
-		}
-		return false, err
-	}
-	return true, nil
+// StartEmailVerifyCooldown starts the verification code cooldown. It returns false if one is already running.
+func (c *OTPCache) StartEmailVerifyCooldown(ctx context.Context, userID uuid.UUID) (bool, error) {
+	return c.client.SetNX(ctx, emailVerifyCoolPrefix+userID.String(), "1", otpCooldown).Result()
 }
 
 // RateLimitCache provides rate limiting functionality.

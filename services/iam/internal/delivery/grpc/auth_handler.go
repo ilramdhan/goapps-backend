@@ -264,7 +264,9 @@ func (h *AuthHandler) UpdatePassword(ctx context.Context, req *iamv1.UpdatePassw
 		return &iamv1.UpdatePasswordResponse{Base: UnauthorizedResponse("not authenticated")}, nil //nolint:nilerr // error returned in response body
 	}
 
-	if err := h.authService.UpdatePassword(ctx, userID, req.GetCurrentPassword(), req.GetNewPassword()); err != nil {
+	// Tokens issued before the session link existed have none; then every session is revoked.
+	sessionTokenID, _ := ctx.Value(SessionTokenIDKey).(string) //nolint:errcheck // empty when missing
+	if err := h.authService.UpdatePassword(ctx, userID, sessionTokenID, req.GetCurrentPassword(), req.GetNewPassword()); err != nil {
 		return &iamv1.UpdatePasswordResponse{Base: domainErrorToBaseResponse(err)}, nil //nolint:nilerr // error returned in response body
 	}
 

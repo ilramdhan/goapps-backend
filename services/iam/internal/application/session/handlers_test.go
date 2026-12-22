@@ -76,6 +76,9 @@ func (m *MockSessionRepository) RevokeByTokenID(ctx context.Context, tokenID str
 	return args.Error(0)
 }
 
+func (m *MockSessionRepository) RevokeOthersForUser(ctx context.Context, userID uuid.UUID, keepTokenID string) error {
+	return m.Called(ctx, userID, keepTokenID).Error(0)
+}
 func (m *MockSessionRepository) RevokeAllForUser(ctx context.Context, userID uuid.UUID) error {
 	args := m.Called(ctx, userID)
 	return args.Error(0)

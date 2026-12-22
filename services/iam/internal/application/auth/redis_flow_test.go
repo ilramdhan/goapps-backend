@@ -56,6 +56,7 @@ type flowEnv struct {
 	email    *fakeEmail
 	cache    *redisinfra.SessionCache
 	user     *user.User
+	redis    *redisinfra.Client
 }
 
 func newFlowEnv(t *testing.T) *flowEnv {
@@ -83,6 +84,7 @@ func newFlowEnv(t *testing.T) *flowEnv {
 		email:    &fakeEmail{},
 		cache:    redisinfra.NewSessionCache(client, cfg),
 		user:     activeUser(t, name, name+"@example.com", flowPassword),
+		redis:    client,
 	}
 	audits := new(MockAuditRepo)
 	audits.On("Create", mock.Anything, mock.Anything).Return(nil)
@@ -101,6 +103,13 @@ func newFlowEnv(t *testing.T) *flowEnv {
 		e.cache, redisinfra.NewOTPCache(client, time.Minute), redisinfra.NewRateLimitCache(client), sec)
 	e.svc.SetEmailService(e.email)
 	return e
+}
+
+// endCooldowns drops the user's cooldown keys, as if a minute had passed.
+func (e *flowEnv) endCooldowns(t *testing.T) {
+	t.Helper()
+	id := e.user.ID().String()
+	require.NoError(t, e.redis.Del(context.Background(), "iam:otp_cooldown:"+id, "iam:email_verify_cooldown:"+id).Err())
 }
 
 func (e *flowEnv) login(password, totpCode string) (*domainAuth.LoginResult, error) {
@@ -179,6 +188,7 @@ func TestVerifyResetOTP_AttemptLimit(t *testing.T) {
 	ctx := context.Background()
 	e.user.VerifyEmail()
 	request := func() {
+		e.endCooldowns(t)
 		_, err := e.svc.ForgotPassword(ctx, e.user.Email())
 		require.NoError(t, err)
 	}
@@ -198,6 +208,53 @@ func TestVerifyResetOTP_AttemptLimit(t *testing.T) {
 	fail(4)
 	_, err = e.svc.VerifyResetOTP(ctx, e.user.Email(), e.email.otp)
 	require.NoError(t, err, "a new code starts with a fresh counter")
+}
+
+func TestForgotPassword_CooldownIsSilent(t *testing.T) {
+	e := newFlowEnv(t)
+	ctx := context.Background()
+	e.user.VerifyEmail()
+	first, err := e.svc.ForgotPassword(ctx, e.user.Email())
+	require.NoError(t, err)
+	code := e.email.otp
+
+	e.email.otp = ""
+	second, err := e.svc.ForgotPassword(ctx, e.user.Email())
+	require.NoError(t, err)
+	assert.Equal(t, first, second, "response must not differ during the cooldown")
+	assert.Empty(t, e.email.otp, "no second code during the cooldown")
+	_, err = e.svc.VerifyResetOTP(ctx, e.user.Email(), code)
+	require.NoError(t, err, "the first code stays valid")
+
+	e.endCooldowns(t)
+	_, err = e.svc.ForgotPassword(ctx, e.user.Email())
+	require.NoError(t, err)
+	assert.NotEmpty(t, e.email.otp)
+}
+
+func TestVerifyEmail_AttemptLimit(t *testing.T) {
+	e := newFlowEnv(t)
+	ctx := context.Background()
+	id := e.user.ID()
+	_, err := e.svc.SendEmailVerification(ctx, id)
+	require.NoError(t, err)
+	code := e.email.verifyCode
+	for range 5 {
+		require.ErrorIs(t, e.svc.VerifyEmail(ctx, id, wrongCode(code)), shared.ErrInvalidVerifyCode)
+	}
+	require.ErrorIs(t, e.svc.VerifyEmail(ctx, id, code), shared.ErrInvalidVerifyCode)
+
+	// Reloading the page neither sends a code nor resets the counter.
+	e.email.verifyCode = ""
+	_, err = e.svc.SendEmailVerification(ctx, id)
+	require.NoError(t, err)
+	assert.Empty(t, e.email.verifyCode)
+	require.ErrorIs(t, e.svc.VerifyEmail(ctx, id, code), shared.ErrInvalidVerifyCode)
+
+	e.endCooldowns(t)
+	_, err = e.svc.ResendEmailVerification(ctx, id)
+	require.NoError(t, err)
+	require.NoError(t, e.svc.VerifyEmail(ctx, id, e.email.verifyCode))
 }
 
 func TestVerifyResetOTP_ParallelRequestsSucceedOnce(t *testing.T) {

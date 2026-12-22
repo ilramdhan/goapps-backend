@@ -188,6 +188,11 @@ func TestAudit_ChangePasswordRecorded(t *testing.T) {
 	if err != nil || !upd.GetBase().GetIsSuccess() {
 		t.Fatalf("UpdatePassword failed: %v %v", err, upd.GetBase().GetMessage())
 	}
+	// The session that changed the password stays signed in.
+	refreshed, err := authClient.RefreshToken(context.Background(), &iamv1.RefreshTokenRequest{RefreshToken: login.GetData().GetRefreshToken()})
+	if err != nil || !refreshed.GetBase().GetIsSuccess() {
+		t.Fatalf("RefreshToken after password change failed: %v %v", err, refreshed.GetBase().GetMessage())
+	}
 
 	// The audit write is synchronous within UpdatePassword, so the row exists now.
 	logs, err := iamv1.NewAuditServiceClient(conn).ListAuditLogs(adminCtx, &iamv1.ListAuditLogsRequest{

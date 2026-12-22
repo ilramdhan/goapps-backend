@@ -215,6 +215,15 @@ func (r *SessionRepository) RevokeAllForUser(ctx context.Context, userID uuid.UU
 	return nil
 }
 
+// RevokeOthersForUser revokes all sessions for a user except the one with keepTokenID (JTI).
+func (r *SessionRepository) RevokeOthersForUser(ctx context.Context, userID uuid.UUID, keepTokenID string) error {
+	query := `UPDATE user_sessions SET revoked_at = $3 WHERE user_id = $1 AND refresh_token_hash <> $2 AND revoked_at IS NULL`
+	if _, err := r.db.ExecContext(ctx, query, userID, hashToken(keepTokenID), time.Now()); err != nil {
+		return fmt.Errorf("failed to revoke other sessions: %w", err)
+	}
+	return nil
+}
+
 // hashToken creates SHA256 hash for consistent token storage lookup.
 func hashToken(token string) string {
 	hash := sha256.Sum256([]byte(token))

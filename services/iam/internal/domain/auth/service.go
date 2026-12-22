@@ -27,8 +27,8 @@ type Service interface {
 	// ResetPassword resets the password using a reset token.
 	ResetPassword(ctx context.Context, resetToken, newPassword string) error
 
-	// UpdatePassword changes the user's password.
-	UpdatePassword(ctx context.Context, userID uuid.UUID, currentPassword, newPassword string) error
+	// UpdatePassword changes the user's password and revokes all sessions except sessionTokenID.
+	UpdatePassword(ctx context.Context, userID uuid.UUID, sessionTokenID, currentPassword, newPassword string) error
 
 	// Enable2FA initiates 2FA setup.
 	Enable2FA(ctx context.Context, userID uuid.UUID) (*Enable2FAResult, error)

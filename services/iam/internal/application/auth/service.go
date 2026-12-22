@@ -393,6 +393,15 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) (expiresIn i
 		return 0, shared.ErrEmailNotVerified
 	}
 
+	// One code per cooldown. The response stays the same, so it does not reveal that the account exists.
+	started, err := s.otpCache.StartOTPCooldown(ctx, u.ID())
+	if err != nil {
+		return 0, fmt.Errorf("failed to start OTP cooldown: %w", err)
+	}
+	if !started {
+		return int(s.securityCfg.OTPExpiry.Seconds()), nil
+	}
+
 	// Generate OTP
 	otp := generateOTP(6)
 	if err := s.otpCache.StoreOTP(ctx, u.ID(), otp); err != nil {
@@ -486,8 +495,9 @@ func (s *Service) ResetPassword(ctx context.Context, resetToken, newPassword str
 	return nil
 }
 
-// UpdatePassword changes the user's password.
-func (s *Service) UpdatePassword(ctx context.Context, userID uuid.UUID, currentPassword, newPassword string) error {
+// UpdatePassword changes the user's password and revokes the user's other sessions.
+// sessionTokenID identifies the caller's session; when empty, every session is revoked.
+func (s *Service) UpdatePassword(ctx context.Context, userID uuid.UUID, sessionTokenID, currentPassword, newPassword string) error {
 	if err := password.Validate(newPassword, password.DefaultPolicy()); err != nil {
 		return err
 	}
@@ -517,6 +527,10 @@ func (s *Service) UpdatePassword(ctx context.Context, userID uuid.UUID, currentP
 	}
 
 	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventTypePasswordChange, "", "")
+
+	if err := s.sessionRepo.RevokeOthersForUser(ctx, u.ID(), sessionTokenID); err != nil {
+		return fmt.Errorf("password updated but other sessions not revoked: %w", err)
+	}
 
 	return nil
 }
@@ -690,6 +704,8 @@ func (s *Service) Disable2FA(ctx context.Context, userID uuid.UUID, pwd, verific
 const emailVerifyExpiry = 15 * time.Minute
 
 // SendEmailVerification sends a verification code to the authenticated user's email.
+// The verification page calls it on every load, so during the cooldown it succeeds without
+// sending: the code sent before stays valid.
 func (s *Service) SendEmailVerification(ctx context.Context, userID uuid.UUID) (*domainAuth.EmailVerificationResult, error) {
 	if s.otpCache == nil {
 		return nil, errors.New("email verification service unavailable")
@@ -704,7 +720,11 @@ func (s *Service) SendEmailVerification(ctx context.Context, userID uuid.UUID) (
 		return nil, shared.ErrEmailAlreadyVerified
 	}
 
-	return s.sendVerificationCode(ctx, u)
+	res, err := s.sendVerificationCode(ctx, u)
+	if errors.Is(err, shared.ErrVerificationCooldown) {
+		return verificationResult(u), nil
+	}
+	return res, err
 }
 
 // VerifyEmail consumes a verification code and marks the user's email as verified.
@@ -742,15 +762,6 @@ func (s *Service) ResendEmailVerification(ctx context.Context, userID uuid.UUID)
 		return nil, errors.New("email verification service unavailable")
 	}
 
-	// Check cooldown.
-	onCooldown, err := s.otpCache.IsEmailVerifyCooldown(ctx, userID)
-	if err != nil {
-		log.Warn().Err(err).Msg("failed to check email verify cooldown")
-	}
-	if onCooldown {
-		return nil, shared.ErrVerificationCooldown
-	}
-
 	u, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user: %w", err)
@@ -765,18 +776,18 @@ func (s *Service) ResendEmailVerification(ctx context.Context, userID uuid.UUID)
 
 // sendVerificationCode generates, stores, and sends a 6-digit verification code.
 func (s *Service) sendVerificationCode(ctx context.Context, u *user.User) (*domainAuth.EmailVerificationResult, error) {
+	started, err := s.otpCache.StartEmailVerifyCooldown(ctx, u.ID())
+	if err != nil {
+		return nil, fmt.Errorf("failed to start verification cooldown: %w", err)
+	}
+	if !started {
+		return nil, shared.ErrVerificationCooldown
+	}
+
 	code := generateOTP(6)
 	if err := s.otpCache.StoreEmailVerificationOTP(ctx, u.ID(), code, emailVerifyExpiry); err != nil {
 		return nil, fmt.Errorf("failed to store verification code: %w", err)
 	}
-
-	// Set cooldown to prevent resend spam.
-	if err := s.otpCache.SetEmailVerifyCooldown(ctx, u.ID()); err != nil {
-		log.Warn().Err(err).Msg("failed to set email verify cooldown")
-	}
-
-	// Mask email for display (e.g., "j***@example.com").
-	maskedEmail := maskEmail(u.Email())
 
 	if s.emailService != nil {
 		expiryMin := int(emailVerifyExpiry.Minutes())
@@ -790,10 +801,14 @@ func (s *Service) sendVerificationCode(ctx context.Context, u *user.User) (*doma
 
 	s.logAudit(ctx, u.ID(), u.Username(), s.getFullName(ctx, u), audit.EventTypeEmailVerificationSent, "", "")
 
+	return verificationResult(u), nil
+}
+
+func verificationResult(u *user.User) *domainAuth.EmailVerificationResult {
 	return &domainAuth.EmailVerificationResult{
-		Message:   fmt.Sprintf("Verification code sent to %s", maskedEmail),
+		Message:   fmt.Sprintf("Verification code sent to %s", maskEmail(u.Email())),
 		ExpiresIn: int(emailVerifyExpiry.Seconds()),
-	}, nil
+	}
 }
 
 // maskEmail masks an email address for display (e.g., "john@example.com" → "j***@example.com").
