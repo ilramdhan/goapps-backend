@@ -5,16 +5,20 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/lib/pq"
+
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/kyp"
 )
 
-// Queries that check one master reference is usable: FKs alone accept a soft-deleted machine
-// and an inactive master code, so SaveDraft checks them in its own transaction (KD-08).
+// Queries that find which of the given values ($1, text[]) are usable references: FKs alone
+// accept a soft-deleted machine and an inactive master code, so SaveDraft checks them in its own
+// transaction (KD-08). Each query returns the input values that pass, so one round trip covers
+// every reference to the same table.
 const (
-	kypActiveClassificationSQL = `SELECT EXISTS (SELECT 1 FROM kyp_classification WHERE code = $1 AND is_active = TRUE)`
-	kypActiveMaterialTypeSQL   = `SELECT EXISTS (SELECT 1 FROM kyp_material_type WHERE code = $1 AND is_active = TRUE)`
-	kypActiveProcessTypeSQL    = `SELECT EXISTS (SELECT 1 FROM kyp_process_type WHERE code = $1 AND is_active = TRUE)`
-	kypLiveMachineSQL          = `SELECT EXISTS (SELECT 1 FROM mst_machine WHERE mc_id = $1::uuid AND deleted_at IS NULL)`
+	kypActiveClassificationSQL = `SELECT v FROM unnest($1::text[]) AS v WHERE EXISTS (SELECT 1 FROM kyp_classification WHERE code = v AND is_active = TRUE)`
+	kypActiveMaterialTypeSQL   = `SELECT v FROM unnest($1::text[]) AS v WHERE EXISTS (SELECT 1 FROM kyp_material_type WHERE code = v AND is_active = TRUE)`
+	kypActiveProcessTypeSQL    = `SELECT v FROM unnest($1::text[]) AS v WHERE EXISTS (SELECT 1 FROM kyp_process_type WHERE code = v AND is_active = TRUE)`
+	kypLiveMachineSQL          = `SELECT v FROM unnest($1::text[]) AS v WHERE EXISTS (SELECT 1 FROM mst_machine WHERE mc_id = v::uuid AND deleted_at IS NULL)`
 )
 
 // masterRef is one master reference of a document: the field name for the error, the check
@@ -53,17 +57,48 @@ func kypMasterRefs(c kyp.Content) []masterRef {
 	return refs
 }
 
-// checkMasterRefs returns ErrUnknownMasterCode naming the first field whose master is missing,
-// inactive or (for machines) soft-deleted.
+// checkMasterRefs returns ErrUnknownMasterCode naming the first field (in kypMasterRefs order)
+// whose master is missing, inactive or (for machines) soft-deleted. It runs one query per
+// master table, not one per reference.
 func checkMasterRefs(ctx context.Context, tx *sql.Tx, c kyp.Content) error {
-	for _, ref := range kypMasterRefs(c) {
-		var ok bool
-		if err := tx.QueryRowContext(ctx, ref.query, ref.value).Scan(&ok); err != nil {
-			return fmt.Errorf("check kyp master %s: %w", ref.field, err)
+	refs := kypMasterRefs(c)
+	valuesByQuery := make(map[string][]string)
+	for _, ref := range refs {
+		valuesByQuery[ref.query] = append(valuesByQuery[ref.query], ref.value)
+	}
+	available := make(map[string]map[string]struct{}, len(valuesByQuery))
+	for query, values := range valuesByQuery {
+		found, err := queryAvailableRefs(ctx, tx, query, values)
+		if err != nil {
+			return err
 		}
-		if !ok {
+		available[query] = found
+	}
+	for _, ref := range refs {
+		if _, ok := available[ref.query][ref.value]; !ok {
 			return fmt.Errorf("%w: %s %q is not available", kyp.ErrUnknownMasterCode, ref.field, ref.value)
 		}
 	}
 	return nil
+}
+
+// queryAvailableRefs runs one availability query and returns the values it accepted.
+func queryAvailableRefs(ctx context.Context, tx *sql.Tx, query string, values []string) (map[string]struct{}, error) {
+	rows, err := tx.QueryContext(ctx, query, pq.Array(values))
+	if err != nil {
+		return nil, fmt.Errorf("check kyp master refs: %w", err)
+	}
+	defer closeRows(rows)
+	found := make(map[string]struct{}, len(values))
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("scan kyp master ref: %w", err)
+		}
+		found[v] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate kyp master refs: %w", err)
+	}
+	return found, nil
 }
