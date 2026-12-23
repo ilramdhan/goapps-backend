@@ -125,5 +125,7 @@ type Repository interface {
 	// escalated into a whole-product failure) and the remaining ops still run;
 	// if skipMissingApplicable is false, the CAPP row is auto-inserted
 	// (not required) before the value is written.
+	//
+	// A locked product is refused with ErrProductLocked before any op runs.
 	ApplyBulkOperations(ctx context.Context, productSysID int64, ops []BulkOp, actor string, skipMissingApplicable bool) ([]BulkOpOutcome, error)
 }

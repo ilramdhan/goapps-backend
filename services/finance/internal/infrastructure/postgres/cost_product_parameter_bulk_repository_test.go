@@ -382,6 +382,42 @@ func (s *CostProductParameterBulkRepoSuite) TestApplyBulkOperations_CombinedUpse
 	require.Equal(t, 0, s.cappCount(s.productG, s.paramText), "skipped remove must not have touched an unrelated CAPP row")
 }
 
+// A locked product is refused for every op kind without writes; the same ops
+// still apply to an unlocked product, and to this one once it is unlocked.
+func (s *CostProductParameterBulkRepoSuite) TestApplyBulkOperations_LockedProduct_Refused() {
+	t := s.T()
+	locked, other := s.seedProduct("LOCKED"), s.seedProduct("UNLOCKED")
+	s.addApplicableWithValue(locked, s.trigger, "KEEP")
+	setLocked := func(v bool) {
+		_, err := s.db.ExecContext(s.ctx, `UPDATE cost_product_master SET cpm_is_locked = $2 WHERE cpm_product_sys_id = $1`, locked, v)
+		require.NoError(t, err)
+	}
+	setLocked(true)
+
+	upsert := cpp.BulkOp{Kind: cpp.BulkOpUpsertValue, ParamID: s.paramNum, ValueNumeric: numPtr("7")}
+	for _, op := range []cpp.BulkOp{
+		upsert,
+		{Kind: cpp.BulkOpAddApplicable, ParamID: s.paramNum},
+		{Kind: cpp.BulkOpRemoveApplicable, ParamID: s.trigger},
+	} {
+		_, err := s.repo.ApplyBulkOperations(s.ctx, locked, []cpp.BulkOp{op}, "itest", false)
+		require.ErrorIs(t, err, cpp.ErrProductLocked, op.Kind)
+	}
+	require.Equal(t, 0, s.cappCount(locked, s.paramNum))
+	require.Equal(t, 0, s.cppCount(locked, s.paramNum))
+	require.Equal(t, 1, s.cappCount(locked, s.trigger))
+	require.Equal(t, 1, s.cppCount(locked, s.trigger))
+
+	_, err := s.repo.ApplyBulkOperations(s.ctx, other, []cpp.BulkOp{upsert}, "itest", false)
+	require.NoError(t, err)
+	require.Equal(t, 1, s.cppCount(other, s.paramNum))
+
+	setLocked(false)
+	_, err = s.repo.ApplyBulkOperations(s.ctx, locked, []cpp.BulkOp{upsert}, "itest", false)
+	require.NoError(t, err)
+	require.Equal(t, 1, s.cppCount(locked, s.paramNum))
+}
+
 // addApplicableWithValue seeds a CAPP row + a matching CPP TEXT/NUMBER value
 // directly via SQL (bypassing ApplyBulkOperations) so the removal test's
 // seed step is independent of the code path under test.
