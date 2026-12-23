@@ -186,6 +186,7 @@ func (h *UpdateHandler) HandleWithRecalc(ctx context.Context, cmd UpdateCommand)
 	oldDozing := copyFloat(entity.Dozing())
 	relink := relinkNeeded(entity, cmd, fgWrite)
 	oldFill := fillSnapshot(entity)
+	oldLDR := entity.LDRState()
 
 	if err := entity.Update(mbspin.UpdateInput{
 		MgtName:         cmd.MgtName,
@@ -218,6 +219,9 @@ func (h *UpdateHandler) HandleWithRecalc(ctx context.Context, cmd UpdateCommand)
 			entity.UnlockLDRActual()
 		}
 	}
+	// After lock/unlock so the lock state of THIS request decides; before the save so
+	// the child cascade and the fill comparison see the new LDR.
+	entity.RescaleLDR(oldLDR, cmd.MBSRunLdrPct)
 	if cmd.LDRAdjustmentPct != nil {
 		if err := entity.SetLDRAdjustment(cmd.LDRAdjustmentPct); err != nil {
 			return nil, err
