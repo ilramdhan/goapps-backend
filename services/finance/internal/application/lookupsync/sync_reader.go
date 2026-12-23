@@ -17,11 +17,14 @@ type MasterRef struct {
 }
 
 // ProductFilter mirrors the Product Master list filter
-// (costproductmaster.ListFilter: Search / ProductTypeIDs / ShadeCode / ActiveFilter).
+// (costproductmaster.Filter). New fields must also be passed in
+// writeLookupSyncFilter, otherwise apply covers more products than the list.
 type ProductFilter struct {
 	Search         string
 	ProductTypeIDs []int32
 	ShadeCode      string
+	ShadeCodes     []string
+	RMGroupCodes   []string
 	ActiveFilter   string // "" | "all" | "active" | "inactive"
 }
 

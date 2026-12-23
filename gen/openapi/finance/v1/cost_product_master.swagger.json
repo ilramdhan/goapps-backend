@@ -36,7 +36,7 @@
         "parameters": [
           {
             "name": "search",
-            "description": "matches product_code OR product_name OR erp_item_code OR oracle sys id (flex_02)",
+            "description": "matches product code, name, item code, oracle sys id (flex_02), shade code or shade name",
             "in": "query",
             "required": false,
             "type": "string"
@@ -97,6 +97,28 @@
             "items": {
               "type": "integer",
               "format": "int32"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "shadeCodes",
+            "description": "Shade code multi-select filter, unioned with shade_code (empty = no filter).",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "rmGroupCodes",
+            "description": "RM group multi-select filter (empty = no filter). A product matches when a\nGROUP raw material on its own route uses one of these group codes.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
             },
             "collectionFormat": "multi"
           }

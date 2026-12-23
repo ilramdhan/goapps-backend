@@ -254,41 +254,15 @@ func cpmEffectiveTypeIDs(f costproductmaster.Filter) []int64 {
 }
 
 // List returns a filtered paginated list.
-func (r *CostProductMasterRepository) List(ctx context.Context, f costproductmaster.Filter) ([]*costproductmaster.CostProductMaster, int64, error) { //nolint:gocognit // filter + sort + pagination builder
-	where := "FROM cost_product_master WHERE 1=1"
+func (r *CostProductMasterRepository) List(ctx context.Context, f costproductmaster.Filter) ([]*costproductmaster.CostProductMaster, int64, error) {
 	args := []any{}
-	idx := 1
-	if f.Search != "" {
-		where += fmt.Sprintf(` AND (LOWER(cpm_product_code) LIKE LOWER($%d) OR LOWER(cpm_product_name) LIKE LOWER($%d) OR LOWER(COALESCE(cpm_erp_item_code,'')) LIKE LOWER($%d) OR LOWER(COALESCE(cpm_flex_02,'')) LIKE LOWER($%d)
-			OR EXISTS (SELECT 1 FROM cost_product_parameter cpp JOIN mst_parameter mp ON mp.id = cpp.cpp_param_id
-				WHERE cpp.cpp_product_sys_id = cost_product_master.cpm_product_sys_id
-				AND mp.param_code = 'ORION_ITEM' AND mp.deleted_at IS NULL
-				AND LOWER(cpp.cpp_value_text) LIKE LOWER($%d)))`, idx, idx, idx, idx, idx)
-		args = append(args, "%"+f.Search+"%")
-		idx++
+	next := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
 	}
-	typeIDs := cpmEffectiveTypeIDs(f)
-	switch {
-	case len(typeIDs) == 1:
-		where += fmt.Sprintf(` AND cpm_product_type_id=$%d`, idx)
-		args = append(args, typeIDs[0])
-		idx++
-	case len(typeIDs) > 1:
-		where += fmt.Sprintf(` AND cpm_product_type_id = ANY($%d)`, idx)
-		args = append(args, pq.Array(typeIDs))
-		idx++
-	}
-	if f.ShadeCode != "" {
-		where += fmt.Sprintf(` AND cpm_shade_code=$%d`, idx)
-		args = append(args, f.ShadeCode)
-		idx++
-	}
-	switch f.ActiveFilter {
-	case filterActive:
-		where += ` AND cpm_is_active=TRUE`
-	case filterInactive:
-		where += ` AND cpm_is_active=FALSE`
-	}
+	var cond strings.Builder
+	writeCPMFilter(&cond, "cost_product_master", f, next)
+	where := "FROM cost_product_master WHERE 1=1" + cond.String()
 
 	var total int64
 	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) "+where, args...).Scan(&total); err != nil {
@@ -303,8 +277,7 @@ func (r *CostProductMasterRepository) List(ctx context.Context, f costproductmas
 	pageSize = min(pageSize, 200)
 	offset := (page - 1) * pageSize
 
-	q := `SELECT ` + cpmColumns + ` ` + where + fmt.Sprintf(` ORDER BY %s LIMIT $%d OFFSET $%d`, cpmOrderBy(f.SortBy, f.SortOrder), idx, idx+1)
-	args = append(args, pageSize, offset)
+	q := `SELECT ` + cpmColumns + ` ` + where + fmt.Sprintf(` ORDER BY %s LIMIT %s OFFSET %s`, cpmOrderBy(f.SortBy, f.SortOrder), next(pageSize), next(offset))
 
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
