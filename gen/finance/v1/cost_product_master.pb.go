@@ -59,8 +59,11 @@ type CostProductMaster struct {
 	EffectiveRmRatioMode string `protobuf:"bytes,29,opt,name=effective_rm_ratio_mode,json=effectiveRmRatioMode,proto3" json:"effective_rm_ratio_mode,omitempty"`
 	// Fixed-cost floor per kg (migration 000615): unset = auto (machine default), 0 = off, > 0 = floor.
 	FixcostMinThreshold *float64 `protobuf:"fixed64,30,opt,name=fixcost_min_threshold,json=fixcostMinThreshold,proto3,oneof" json:"fixcost_min_threshold,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Item code for display, from the ORION_ITEM param; read-only. Empty when the param has no value,
+	// except MB products, which fall back to erp_item_code. erp_item_code stays the ERP link key.
+	ItemCode      string `protobuf:"bytes,31,opt,name=item_code,json=itemCode,proto3" json:"item_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CostProductMaster) Reset() {
@@ -301,6 +304,13 @@ func (x *CostProductMaster) GetFixcostMinThreshold() float64 {
 		return *x.FixcostMinThreshold
 	}
 	return 0
+}
+
+func (x *CostProductMaster) GetItemCode() string {
+	if x != nil {
+		return x.ItemCode
+	}
+	return ""
 }
 
 type CreateCostProductMasterRequest struct {
@@ -3742,7 +3752,7 @@ var File_finance_v1_cost_product_master_proto protoreflect.FileDescriptor
 const file_finance_v1_cost_product_master_proto_rawDesc = "" +
 	"\n" +
 	"$finance/v1/cost_product_master.proto\x12\n" +
-	"finance.v1\x1a\x1bbuf/validate/validate.proto\x1a\x16common/v1/common.proto\x1a\x1cgoogle/api/annotations.proto\"\x85\t\n" +
+	"finance.v1\x1a\x1bbuf/validate/validate.proto\x1a\x16common/v1/common.proto\x1a\x1cgoogle/api/annotations.proto\"\xa2\t\n" +
 	"\x11CostProductMaster\x12$\n" +
 	"\x0eproduct_sys_id\x18\x01 \x01(\x03R\fproductSysId\x12!\n" +
 	"\fproduct_code\x18\x02 \x01(\tR\vproductCode\x12&\n" +
@@ -3777,7 +3787,8 @@ const file_finance_v1_cost_product_master_proto_rawDesc = "" +
 	"\x0ferp_prd_per_day\x18\x1b \x01(\tR\ferpPrdPerDay\x123\n" +
 	"\x16rm_ratio_mode_override\x18\x1c \x01(\tR\x13rmRatioModeOverride\x125\n" +
 	"\x17effective_rm_ratio_mode\x18\x1d \x01(\tR\x14effectiveRmRatioMode\x127\n" +
-	"\x15fixcost_min_threshold\x18\x1e \x01(\x01H\x00R\x13fixcostMinThreshold\x88\x01\x01B\x18\n" +
+	"\x15fixcost_min_threshold\x18\x1e \x01(\x01H\x00R\x13fixcostMinThreshold\x88\x01\x01\x12\x1b\n" +
+	"\titem_code\x18\x1f \x01(\tR\bitemCodeB\x18\n" +
 	"\x16_fixcost_min_threshold\"\x9f\x05\n" +
 	"\x1eCreateCostProductMasterRequest\x12/\n" +
 	"\x0fproduct_type_id\x18\x01 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01R\rproductTypeId\x12-\n" +
