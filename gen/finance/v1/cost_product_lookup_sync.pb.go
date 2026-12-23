@@ -136,8 +136,12 @@ type LookupSyncProductFilter struct {
 	ProductTypeIds []int32                `protobuf:"varint,2,rep,packed,name=product_type_ids,json=productTypeIds,proto3" json:"product_type_ids,omitempty"`
 	ShadeCode      string                 `protobuf:"bytes,3,opt,name=shade_code,json=shadeCode,proto3" json:"shade_code,omitempty"`
 	ActiveFilter   string                 `protobuf:"bytes,4,opt,name=active_filter,json=activeFilter,proto3" json:"active_filter,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Unioned with shade_code (empty = no filter).
+	ShadeCodes []string `protobuf:"bytes,5,rep,name=shade_codes,json=shadeCodes,proto3" json:"shade_codes,omitempty"`
+	// GROUP raw materials on the product's own route (empty = no filter).
+	RmGroupCodes  []string `protobuf:"bytes,6,rep,name=rm_group_codes,json=rmGroupCodes,proto3" json:"rm_group_codes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LookupSyncProductFilter) Reset() {
@@ -196,6 +200,20 @@ func (x *LookupSyncProductFilter) GetActiveFilter() string {
 		return x.ActiveFilter
 	}
 	return ""
+}
+
+func (x *LookupSyncProductFilter) GetShadeCodes() []string {
+	if x != nil {
+		return x.ShadeCodes
+	}
+	return nil
+}
+
+func (x *LookupSyncProductFilter) GetRmGroupCodes() []string {
+	if x != nil {
+		return x.RmGroupCodes
+	}
+	return nil
 }
 
 // LookupSyncScope selects which products (and which lookup triggers on them)
@@ -1170,13 +1188,16 @@ const file_finance_v1_cost_product_lookup_sync_proto_rawDesc = "" +
 	"master_key\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\tmasterKey\"K\n" +
 	"\x14LookupSyncProductIDs\x123\n" +
-	"\x0fproduct_sys_ids\x18\x01 \x03(\x03B\v\xbaH\b\x92\x01\x05\b\x01\x10\x88'R\rproductSysIds\"\xd2\x01\n" +
+	"\x0fproduct_sys_ids\x18\x01 \x03(\x03B\v\xbaH\b\x92\x01\x05\b\x01\x10\x88'R\rproductSysIds\"\xbb\x02\n" +
 	"\x17LookupSyncProductFilter\x12 \n" +
 	"\x06search\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x06search\x12(\n" +
 	"\x10product_type_ids\x18\x02 \x03(\x05R\x0eproductTypeIds\x12&\n" +
 	"\n" +
 	"shade_code\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x182R\tshadeCode\x12C\n" +
-	"\ractive_filter\x18\x04 \x01(\tB\x1e\xbaH\x1br\x19R\x00R\x03allR\x06activeR\binactiveR\factiveFilter\"\xe3\x01\n" +
+	"\ractive_filter\x18\x04 \x01(\tB\x1e\xbaH\x1br\x19R\x00R\x03allR\x06activeR\binactiveR\factiveFilter\x120\n" +
+	"\vshade_codes\x18\x05 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\xc8\x01\"\x04r\x02\x182R\n" +
+	"shadeCodes\x125\n" +
+	"\x0erm_group_codes\x18\x06 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\xc8\x01\"\x04r\x02\x182R\frmGroupCodes\"\xe3\x01\n" +
 	"\x0fLookupSyncScope\x12<\n" +
 	"\n" +
 	"master_ref\x18\x01 \x01(\v2\x1b.finance.v1.LookupMasterRefH\x00R\tmasterRef\x12C\n" +

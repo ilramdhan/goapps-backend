@@ -442,6 +442,20 @@
         },
         "activeFilter": {
           "type": "string"
+        },
+        "shadeCodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Unioned with shade_code (empty = no filter)."
+        },
+        "rmGroupCodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "GROUP raw materials on the product's own route (empty = no filter)."
         }
       },
       "description": "LookupSyncProductFilter targets every product matching the Product Master\nlist filter (same semantics as ListCostProductMastersRequest)."

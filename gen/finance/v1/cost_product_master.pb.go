@@ -1275,7 +1275,7 @@ func (x *UnlockCostProductMasterResponse) GetData() *CostProductMaster {
 
 type ListCostProductMastersRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	Search         string                 `protobuf:"bytes,1,opt,name=search,proto3" json:"search,omitempty"` // matches product_code OR product_name OR erp_item_code OR oracle sys id (flex_02)
+	Search         string                 `protobuf:"bytes,1,opt,name=search,proto3" json:"search,omitempty"` // matches product code, name, item code, oracle sys id (flex_02), shade code or shade name
 	ProductTypeId  int32                  `protobuf:"varint,2,opt,name=product_type_id,json=productTypeId,proto3" json:"product_type_id,omitempty"`
 	ShadeCode      string                 `protobuf:"bytes,3,opt,name=shade_code,json=shadeCode,proto3" json:"shade_code,omitempty"`
 	ActiveFilter   string                 `protobuf:"bytes,4,opt,name=active_filter,json=activeFilter,proto3" json:"active_filter,omitempty"`
@@ -1283,8 +1283,13 @@ type ListCostProductMastersRequest struct {
 	SortBy         string                 `protobuf:"bytes,6,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
 	SortOrder      string                 `protobuf:"bytes,7,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
 	ProductTypeIds []int32                `protobuf:"varint,8,rep,packed,name=product_type_ids,json=productTypeIds,proto3" json:"product_type_ids,omitempty"` // additional type filter, unioned with product_type_id
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Shade code multi-select filter, unioned with shade_code (empty = no filter).
+	ShadeCodes []string `protobuf:"bytes,9,rep,name=shade_codes,json=shadeCodes,proto3" json:"shade_codes,omitempty"`
+	// RM group multi-select filter (empty = no filter). A product matches when a
+	// GROUP raw material on its own route uses one of these group codes.
+	RmGroupCodes  []string `protobuf:"bytes,10,rep,name=rm_group_codes,json=rmGroupCodes,proto3" json:"rm_group_codes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListCostProductMastersRequest) Reset() {
@@ -1369,6 +1374,20 @@ func (x *ListCostProductMastersRequest) GetSortOrder() string {
 func (x *ListCostProductMastersRequest) GetProductTypeIds() []int32 {
 	if x != nil {
 		return x.ProductTypeIds
+	}
+	return nil
+}
+
+func (x *ListCostProductMastersRequest) GetShadeCodes() []string {
+	if x != nil {
+		return x.ShadeCodes
+	}
+	return nil
+}
+
+func (x *ListCostProductMastersRequest) GetRmGroupCodes() []string {
+	if x != nil {
+		return x.RmGroupCodes
 	}
 	return nil
 }
@@ -3870,7 +3889,7 @@ const file_finance_v1_cost_product_master_proto_rawDesc = "" +
 	"\xbaH\ar\x05\x10\x01\x18\xf4\x03R\x06reason\"\x81\x01\n" +
 	"\x1fUnlockCostProductMasterResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x121\n" +
-	"\x04data\x18\x02 \x01(\v2\x1d.finance.v1.CostProductMasterR\x04data\"\xab\x04\n" +
+	"\x04data\x18\x02 \x01(\v2\x1d.finance.v1.CostProductMasterR\x04data\"\x94\x05\n" +
 	"\x1dListCostProductMastersRequest\x12 \n" +
 	"\x06search\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x06search\x12&\n" +
 	"\x0fproduct_type_id\x18\x02 \x01(\x05R\rproductTypeId\x12&\n" +
@@ -3888,7 +3907,11 @@ const file_finance_v1_cost_product_master_proto_rawDesc = "" +
 	"type_labelR\x06statusR\x06sortBy\x121\n" +
 	"\n" +
 	"sort_order\x18\a \x01(\tB\x12\xbaH\x0fr\rR\x00R\x03ascR\x04descR\tsortOrder\x12(\n" +
-	"\x10product_type_ids\x18\b \x03(\x05R\x0eproductTypeIds\"\xbf\x01\n" +
+	"\x10product_type_ids\x18\b \x03(\x05R\x0eproductTypeIds\x120\n" +
+	"\vshade_codes\x18\t \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\xc8\x01\"\x04r\x02\x182R\n" +
+	"shadeCodes\x125\n" +
+	"\x0erm_group_codes\x18\n" +
+	" \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\xc8\x01\"\x04r\x02\x182R\frmGroupCodes\"\xbf\x01\n" +
 	"\x1eListCostProductMastersResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x121\n" +
 	"\x04data\x18\x02 \x03(\v2\x1d.finance.v1.CostProductMasterR\x04data\x12=\n" +
