@@ -117,3 +117,12 @@ func TestCostProductMasterToProto_RMRatioMode(t *testing.T) {
 	assert.Equal(t, "DENIER", got.GetRmRatioModeOverride())
 	assert.Equal(t, "DENIER", got.GetEffectiveRmRatioMode())
 }
+
+func TestCostProductMasterToProto_ItemCode(t *testing.T) {
+	p := rmModeTestProduct()
+	p.LinkErp("HEADER", "", "", "u")
+	p.RestoreItemCode("PARAM")
+	got := costProductMasterToProto(p)
+	assert.Equal(t, "PARAM", got.GetItemCode())
+	assert.Equal(t, "HEADER", got.GetErpItemCode())
+}

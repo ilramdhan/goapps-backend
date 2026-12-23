@@ -24,6 +24,8 @@ func NewCostProductMasterRepository(db *DB) *CostProductMasterRepository {
 
 var _ costproductmaster.Repository = (*CostProductMasterRepository)(nil)
 
+// cpmColumns is the shared select list. Its last column is the display item code: the
+// ORION_ITEM param value; only MB products fall back to the header cpm_erp_item_code.
 const cpmColumns = `
 	cpm_product_sys_id,cpm_product_code,cpm_product_type_id,cpm_product_name,
 	cpm_shade_code,cpm_grade_code,cpm_description,
@@ -37,7 +39,17 @@ const cpmColumns = `
 	COALESCE(cpm_erp_item_type,''),cpm_erp_prd_per_day,
 	COALESCE(cpm_rm_ratio_mode,''),
 	COALESCE(cpm_rm_ratio_mode,(SELECT cpt_rm_ratio_mode FROM cost_product_type WHERE cpt_type_id = cpm_product_type_id),''),
-	cpm_fixcost_min_threshold`
+	cpm_fixcost_min_threshold,
+	COALESCE(
+		(SELECT NULLIF(BTRIM(cpp.cpp_value_text),'')
+		   FROM cost_product_parameter cpp
+		   JOIN mst_parameter mp ON mp.id = cpp.cpp_param_id
+		  WHERE cpp.cpp_product_sys_id = cost_product_master.cpm_product_sys_id
+		    AND mp.param_code = 'ORION_ITEM' AND mp.deleted_at IS NULL),
+		(SELECT NULLIF(BTRIM(cost_product_master.cpm_erp_item_code),'')
+		   FROM cost_product_type
+		  WHERE cpt_type_id = cost_product_master.cpm_product_type_id AND cpt_type_code = 'MB'),
+		'')`
 
 // Create inserts the product. product_code is generated atomically via generate_cost_product_code()
 // inside the same INSERT, returning the new sys_id and code.
@@ -247,7 +259,11 @@ func (r *CostProductMasterRepository) List(ctx context.Context, f costproductmas
 	args := []any{}
 	idx := 1
 	if f.Search != "" {
-		where += fmt.Sprintf(` AND (LOWER(cpm_product_code) LIKE LOWER($%d) OR LOWER(cpm_product_name) LIKE LOWER($%d) OR LOWER(COALESCE(cpm_erp_item_code,'')) LIKE LOWER($%d) OR LOWER(COALESCE(cpm_flex_02,'')) LIKE LOWER($%d))`, idx, idx, idx, idx)
+		where += fmt.Sprintf(` AND (LOWER(cpm_product_code) LIKE LOWER($%d) OR LOWER(cpm_product_name) LIKE LOWER($%d) OR LOWER(COALESCE(cpm_erp_item_code,'')) LIKE LOWER($%d) OR LOWER(COALESCE(cpm_flex_02,'')) LIKE LOWER($%d)
+			OR EXISTS (SELECT 1 FROM cost_product_parameter cpp JOIN mst_parameter mp ON mp.id = cpp.cpp_param_id
+				WHERE cpp.cpp_product_sys_id = cost_product_master.cpm_product_sys_id
+				AND mp.param_code = 'ORION_ITEM' AND mp.deleted_at IS NULL
+				AND LOWER(cpp.cpp_value_text) LIKE LOWER($%d)))`, idx, idx, idx, idx, idx)
 		args = append(args, "%"+f.Search+"%")
 		idx++
 	}
@@ -668,6 +684,7 @@ type cpmRow struct {
 	effectiveRMRatioMode string
 	// 000615 per-product fixed-cost minimum threshold (NULL = auto by machine).
 	fixcostMinThreshold sql.NullFloat64
+	itemCode            string // display item code, see cpmColumns
 }
 
 func (r *CostProductMasterRepository) scanRow(row *sql.Row) (*costproductmaster.CostProductMaster, error) {
@@ -683,6 +700,7 @@ func (r *CostProductMasterRepository) scanRow(row *sql.Row) (*costproductmaster.
 		&d.source, &d.locked,
 		&d.erpFgType, &d.erpChpItemCode, &d.erpMsBatchItem, &d.erpItemType, &d.erpPrdPerDay,
 		&d.rmRatioModeOverride, &d.effectiveRMRatioMode, &d.fixcostMinThreshold,
+		&d.itemCode,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, costproductmaster.ErrNotFound
@@ -705,6 +723,7 @@ func (r *CostProductMasterRepository) scanRows(rows *sql.Rows) (*costproductmast
 		&d.source, &d.locked,
 		&d.erpFgType, &d.erpChpItemCode, &d.erpMsBatchItem, &d.erpItemType, &d.erpPrdPerDay,
 		&d.rmRatioModeOverride, &d.effectiveRMRatioMode, &d.fixcostMinThreshold,
+		&d.itemCode,
 	); err != nil {
 		return nil, fmt.Errorf("scan cost_product_master row: %w", err)
 	}
@@ -744,6 +763,7 @@ func cpmFromRow(d cpmRow) *costproductmaster.CostProductMaster {
 		ItemType: d.erpItemType, PrdPerDay: d.erpPrdPerDay,
 	})
 	p.RestoreRMRatioMode(d.rmRatioModeOverride, d.effectiveRMRatioMode)
+	p.RestoreItemCode(d.itemCode)
 	if d.fixcostMinThreshold.Valid {
 		v := d.fixcostMinThreshold.Float64
 		p.RestoreFixCostMinThreshold(&v)
