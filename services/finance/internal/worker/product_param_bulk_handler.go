@@ -192,37 +192,8 @@ func (h *ProductParamBulkHandler) handleChildCompletion(ctx context.Context, exe
 	if !batchComplete {
 		return
 	}
-	h.completeParentJob(ctx, *parentID)
-}
-
-// completeParentJob loads the now-fully-finished parent job and transitions
-// it to a terminal status, recording the final child tallies as its result
-// summary. A parent has no operations of its own to run — it exists purely
-// to track the batch.
-func (h *ProductParamBulkHandler) completeParentJob(ctx context.Context, parentID uuid.UUID) {
-	parent, err := h.jobRepo.GetByID(ctx, parentID)
-	if err != nil {
+	if _, err := productparambulk.CompleteParent(ctx, h.jobRepo, *parentID); err != nil {
 		h.logger.Error().Err(err).Str("parent_job_id", parentID.String()).
-			Msg("product param bulk: load parent job for batch-complete failed")
-		return
-	}
-
-	allFailed := parent.CompletedChildren() == 0 && parent.FailedChildren() > 0
-	summary := fmt.Appendf(nil, `{"total_children":%d,"completed_children":%d,"failed_children":%d}`,
-		parent.TotalChildren(), parent.CompletedChildren(), parent.FailedChildren())
-
-	if allFailed {
-		if err := parent.Fail(fmt.Sprintf("all %d child products failed", parent.FailedChildren())); err != nil {
-			h.logger.Warn().Err(err).Str("parent_job_id", parentID.String()).
-				Msg("product param bulk: parent fail state transition failed")
-		}
-	} else if err := parent.Complete(summary); err != nil {
-		h.logger.Warn().Err(err).Str("parent_job_id", parentID.String()).
-			Msg("product param bulk: parent complete state transition failed")
-	}
-
-	if err := h.jobRepo.UpdateStatus(ctx, parent); err != nil {
-		h.logger.Error().Err(err).Str("parent_job_id", parentID.String()).
-			Msg("product param bulk: persist parent batch completion status failed")
+			Msg("product param bulk: finalize parent batch job failed")
 	}
 }

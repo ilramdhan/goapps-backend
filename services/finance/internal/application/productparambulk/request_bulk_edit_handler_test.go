@@ -336,3 +336,64 @@ func TestRequestBulkEditHandler_SkipMissingApplicable_PropagatedToPublisher(t *t
 	repo.AssertExpectations(t)
 	pub.AssertExpectations(t)
 }
+
+// TestRequestBulkEditHandler_LastChildPublishFailure_FinalizesParent proves the
+// parent reaches a terminal status when the publish failure is the last
+// outstanding child, and is left to the worker when it is not.
+func TestRequestBulkEditHandler_LastChildPublishFailure_FinalizesParent(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		workerCompleted int // children the worker finished before the failure is counted
+		failFor         map[int64]bool
+		batchComplete   bool
+		want            job.Status
+	}{
+		{"every publish failed", 0, map[int64]bool{1: true, 2: true}, true, job.StatusFailed},
+		{"worker already finished the other child", 1, map[int64]bool{2: true}, true, job.StatusSuccess},
+		{"other child still running", 0, map[int64]bool{2: true}, false, job.StatusQueued},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			stored, err := job.NewParentExecution(job.TypeProductParamBulk, "", "", "admin", 5, nil, 2)
+			require.NoError(t, err)
+			for range tt.workerCompleted {
+				stored.IncrementCompletedChildren()
+			}
+			for range tt.failFor {
+				stored.IncrementFailedChildren()
+			}
+
+			repo := &jobRepoMock{}
+			repo.On("Create", mock.Anything, mock.Anything).Return(nil).Once()
+			repo.On("CreateChildren", mock.Anything, mock.Anything).Return(nil).Once()
+			repo.On("UpdateStatus", mock.Anything, mock.MatchedBy(func(e *job.Execution) bool { return e.IsChild() })).
+				Return(nil).Times(len(tt.failFor))
+			if n := len(tt.failFor) - 1; n > 0 {
+				repo.On("IncrementChildProgress", mock.Anything, mock.Anything, false).Return(false, nil).Times(n)
+			}
+			repo.On("IncrementChildProgress", mock.Anything, mock.Anything, false).Return(tt.batchComplete, nil).Once()
+			repo.On("GetByID", mock.Anything, mock.Anything).Return(stored, nil).Once()
+			if tt.batchComplete {
+				repo.On("UpdateStatus", mock.Anything, mock.MatchedBy(func(e *job.Execution) bool {
+					return e.IsParent() && e.Status() == tt.want
+				})).Return(nil).Once()
+			}
+			pub := &publisherMock{failFor: tt.failFor}
+			pub.On("PublishProductParamBulk", mock.Anything, mock.Anything, mock.Anything, mock.Anything, false, "admin").Return(nil).Twice()
+
+			res, err := productparambulk.NewRequestBulkEditHandler(repo, pub, nil).Handle(context.Background(),
+				productparambulk.RequestBulkEditCommand{
+					ProductSysIDs: []int64{1, 2},
+					Operations:    []productparambulk.OperationDTO{validOp()},
+					CreatedBy:     "admin",
+				})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, res.Execution.Status())
+			repo.AssertExpectations(t)
+		})
+	}
+}
