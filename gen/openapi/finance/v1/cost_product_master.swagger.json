@@ -1140,6 +1140,10 @@
           "type": "number",
           "format": "double",
           "description": "Fixed-cost floor per kg (migration 000615): unset = auto (machine default), 0 = off, \u003e 0 = floor."
+        },
+        "itemCode": {
+          "type": "string",
+          "description": "Item code for display, from the ORION_ITEM param; read-only. Empty when the param has no value,\nexcept MB products, which fall back to erp_item_code. erp_item_code stays the ERP link key."
         }
       }
     },

@@ -983,6 +983,10 @@ func (r *CostProductParameterRepository) ApplyBulkOperations(
 		}
 	}()
 
+	if err := ensureProductUnlockedTx(ctx, tx, productSysID); err != nil {
+		return nil, err
+	}
+
 	outcomes := make([]cpp.BulkOpOutcome, 0, len(ops))
 	for _, op := range ops {
 		outcome, applyErr := r.applyOneBulkOpTx(ctx, tx, productSysID, op, actor, skipMissingApplicable)
@@ -997,6 +1001,20 @@ func (r *CostProductParameterRepository) ApplyBulkOperations(
 	}
 	committed = true
 	return outcomes, nil
+}
+
+// ensureProductUnlockedTx returns cpp.ErrProductLocked for a locked product. FOR SHARE keeps
+// the flag from changing until tx ends. An unknown product passes, like IsProductLocked.
+func ensureProductUnlockedTx(ctx context.Context, tx *sql.Tx, productSysID int64) error {
+	const q = `SELECT COALESCE(cpm_is_locked, FALSE) FROM cost_product_master WHERE cpm_product_sys_id = $1 FOR SHARE`
+	var locked bool
+	if err := tx.QueryRowContext(ctx, q, productSysID).Scan(&locked); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("check product locked: %w", err)
+	}
+	if locked {
+		return cpp.ErrProductLocked
+	}
+	return nil
 }
 
 // applyOneBulkOpTx dispatches a single BulkOp to its tx-scoped implementation.

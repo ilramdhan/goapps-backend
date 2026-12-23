@@ -195,7 +195,7 @@ func (h *RequestBulkEditHandler) Handle(ctx context.Context, cmd RequestBulkEdit
 func (h *RequestBulkEditHandler) publishChildren(
 	ctx context.Context, cmd RequestBulkEditCommand, operationsJSON string, parent *job.Execution, children []*job.Execution,
 ) *job.Execution {
-	anyPublishFailed := false
+	anyPublishFailed, batchComplete := false, false
 	for i, child := range children {
 		productSysID := cmd.ProductSysIDs[i]
 		if err := h.publisher.PublishProductParamBulk(ctx, child.ID().String(), productSysID, operationsJSON, cmd.SkipMissingApplicable, cmd.CreatedBy); err != nil {
@@ -204,14 +204,26 @@ func (h *RequestBulkEditHandler) publishChildren(
 				log.Warn().Err(failErr).Str("child_job_id", child.ID().String()).
 					Msg("product param bulk: failed to record child publish failure")
 			}
-			if _, incErr := h.jobRepo.IncrementChildProgress(ctx, parent.ID(), false); incErr != nil {
+			done, incErr := h.jobRepo.IncrementChildProgress(ctx, parent.ID(), false)
+			if incErr != nil {
 				log.Warn().Err(incErr).Str("parent_job_id", parent.ID().String()).
 					Msg("product param bulk: failed to increment parent failed-children counter")
 			}
+			batchComplete = batchComplete || done
 		}
 	}
 	if !anyPublishFailed {
 		return parent
+	}
+	if batchComplete {
+		// The increment is atomic, so only the caller that counts the last child
+		// (here or in the worker) sees done=true: the parent is finalized once.
+		finalized, finErr := CompleteParent(ctx, h.jobRepo, parent.ID())
+		if finErr == nil {
+			return finalized
+		}
+		log.Error().Err(finErr).Str("parent_job_id", parent.ID().String()).
+			Msg("product param bulk: failed to finalize parent after publish failures")
 	}
 
 	refreshed, getErr := h.jobRepo.GetByID(ctx, parent.ID())
@@ -221,6 +233,30 @@ func (h *RequestBulkEditHandler) publishChildren(
 		return parent
 	}
 	return refreshed
+}
+
+// CompleteParent moves a parent job whose children have all finished to its
+// terminal status: FAILED when every child failed, otherwise SUCCESS with the
+// tallies as summary. Call it only when IncrementChildProgress reported the
+// batch complete.
+func CompleteParent(ctx context.Context, repo job.Repository, parentID uuid.UUID) (*job.Execution, error) {
+	parent, err := repo.GetByID(ctx, parentID)
+	if err != nil {
+		return nil, fmt.Errorf("load parent job: %w", err)
+	}
+	if parent.CompletedChildren() == 0 && parent.FailedChildren() > 0 {
+		err = parent.Fail(fmt.Sprintf("all %d child products failed", parent.FailedChildren()))
+	} else {
+		err = parent.Complete(fmt.Appendf(nil, `{"total_children":%d,"completed_children":%d,"failed_children":%d}`,
+			parent.TotalChildren(), parent.CompletedChildren(), parent.FailedChildren()))
+	}
+	if err != nil {
+		return nil, fmt.Errorf("transition parent job: %w", err)
+	}
+	if err := repo.UpdateStatus(ctx, parent); err != nil {
+		return nil, fmt.Errorf("persist parent job status: %w", err)
+	}
+	return parent, nil
 }
 
 // validate checks the fields Handle needs before doing any work, including

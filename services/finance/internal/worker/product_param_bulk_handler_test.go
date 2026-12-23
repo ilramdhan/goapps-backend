@@ -314,12 +314,13 @@ func TestProductParamBulkHandler_Handle_ApplyBulkOperationsError_MarksFailed(t *
 	})).Return(nil).Once()
 	jobRepo.On("IncrementChildProgress", mock.Anything, parentID, false).Return(false, nil).Once()
 
-	repo := &fakeCPPRepo{err: errors.New("product is locked")}
+	repo := &fakeCPPRepo{err: cpp.ErrProductLocked}
 	h := NewProductParamBulkHandler(jobRepo, repo, zerolog.Nop())
 
 	err := h.Handle(context.Background(), msg)
 	require.NoError(t, err)
 	require.Equal(t, 1, repo.applyCalls)
+	require.Equal(t, cpp.ErrProductLocked.Error(), child.ErrorMessage())
 
 	jobRepo.AssertExpectations(t)
 }

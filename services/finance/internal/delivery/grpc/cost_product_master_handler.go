@@ -504,6 +504,7 @@ func costProductMasterToProto(p *domain.CostProductMaster) *financev1.CostProduc
 		Flex_02:        p.Flex02(),
 		Flex_03:        p.Flex03(),
 		ErpItemCode:    p.ErpItemCode(),
+		ItemCode:       p.ItemCode(),
 		ErpFgType:      p.ErpAttributes().FgType,
 		ErpChpItemCode: p.ErpAttributes().ChpItemCode,
 		ErpMsBatchItem: p.ErpAttributes().MsBatchItem,

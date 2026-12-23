@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -212,8 +213,8 @@ func upsertValueOperationFromProto(op *financev1.UpsertParamValueOp) productpara
 	case op.GetValueNumeric() != "":
 		numeric := op.GetValueNumeric()
 		dto.ValueNumeric = &numeric
-	case op.GetValueText() != "":
-		text := op.GetValueText()
+	case strings.TrimSpace(op.GetValueText()) != "":
+		text := strings.TrimSpace(op.GetValueText())
 		dto.ValueText = &text
 	}
 	return dto
