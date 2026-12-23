@@ -11,6 +11,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/mutugading/goapps-backend/services/finance/internal/application/lookupsync"
+	"github.com/mutugading/goapps-backend/services/finance/internal/domain/costproductmaster"
 )
 
 // lookupSyncQuerier is the subset of *sql.DB / *sql.Tx the repository needs, so
@@ -203,28 +204,18 @@ func (r *LookupSyncRepository) ProductGradeCodeByName(ctx context.Context, name 
 	return codes[0], true, nil
 }
 
-// writeLookupSyncFilter replicates CostProductMasterRepository.List filter SQL
-// (cost_product_master_repository.go): search / type ids / shade / active.
+// writeLookupSyncFilter applies the Product Master list filter (writeCPMFilter).
 func writeLookupSyncFilter(where *strings.Builder, f *lookupsync.ProductFilter, next func(any) string) {
-	// Replicates CostProductMasterRepository.List filter SQL
-	// (cost_product_master_repository.go): search / type ids / shade / active.
-	if f.Search != "" {
-		p := next("%" + f.Search + "%")
-		where.WriteString(` AND (LOWER(cpm.cpm_product_code) LIKE LOWER(` + p + `) OR LOWER(cpm.cpm_product_name) LIKE LOWER(` + p +
-			`) OR LOWER(COALESCE(cpm.cpm_erp_item_code,'')) LIKE LOWER(` + p + `) OR LOWER(COALESCE(cpm.cpm_flex_02,'')) LIKE LOWER(` + p + `))`)
+	cpm := costproductmaster.Filter{
+		Search: f.Search, ProductTypeIDs: f.ProductTypeIDs, ShadeCode: f.ShadeCode,
+		ShadeCodes: f.ShadeCodes, RMGroupCodes: f.RMGroupCodes, ActiveFilter: f.ActiveFilter,
 	}
-	if len(f.ProductTypeIDs) > 0 {
-		where.WriteString(" AND cpm.cpm_product_type_id = ANY(" + next(pq.Array(f.ProductTypeIDs)) + "::int[])")
+	// The builder ignores non-positive type ids. A sync scope that asked only
+	// for such ids must stay empty instead of widening to every type.
+	if len(f.ProductTypeIDs) > 0 && len(cpmEffectiveTypeIDs(cpm)) == 0 {
+		where.WriteString(" AND FALSE")
 	}
-	if f.ShadeCode != "" {
-		where.WriteString(" AND cpm.cpm_shade_code = " + next(f.ShadeCode))
-	}
-	switch f.ActiveFilter {
-	case filterActive:
-		where.WriteString(" AND cpm.cpm_is_active = TRUE")
-	case filterInactive:
-		where.WriteString(" AND cpm.cpm_is_active = FALSE")
-	}
+	writeCPMFilter(where, "cpm", cpm, next)
 }
 
 // writeLookupSyncMasterRef narrows trigger cells to those pointing at one master record.

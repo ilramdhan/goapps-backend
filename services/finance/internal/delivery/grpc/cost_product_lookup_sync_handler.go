@@ -111,6 +111,7 @@ func lookupSyncScopeFromProto(s *financev1.LookupSyncScope) (lookupsync.Scope, e
 		return lookupsync.Scope{Filter: &lookupsync.ProductFilter{
 			Search: f.GetSearch(), ProductTypeIDs: f.GetProductTypeIds(),
 			ShadeCode: f.GetShadeCode(), ActiveFilter: f.GetActiveFilter(),
+			ShadeCodes: f.GetShadeCodes(), RMGroupCodes: f.GetRmGroupCodes(),
 		}}, nil
 	default:
 		return lookupsync.Scope{}, errors.New("scope is required (master_ref, product_ids or filter)")

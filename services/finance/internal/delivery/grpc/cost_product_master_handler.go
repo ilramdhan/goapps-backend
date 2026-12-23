@@ -398,6 +398,8 @@ func (h *CostProductMasterHandler) ListCostProductMasters(ctx context.Context, r
 		ProductTypeID:  req.GetProductTypeId(),
 		ProductTypeIDs: req.GetProductTypeIds(),
 		ShadeCode:      req.GetShadeCode(),
+		ShadeCodes:     req.GetShadeCodes(),
+		RMGroupCodes:   req.GetRmGroupCodes(),
 		ActiveFilter:   req.GetActiveFilter(),
 		Page:           int(page),
 		PageSize:       int(pageSize),

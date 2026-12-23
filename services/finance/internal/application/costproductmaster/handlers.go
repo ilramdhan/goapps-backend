@@ -381,6 +381,8 @@ type ListQuery struct {
 	ProductTypeID  int32
 	ProductTypeIDs []int32
 	ShadeCode      string
+	ShadeCodes     []string
+	RMGroupCodes   []string
 	ActiveFilter   string
 	Page           int
 	PageSize       int

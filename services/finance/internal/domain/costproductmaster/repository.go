@@ -29,11 +29,13 @@ type ProductUpsertResult struct {
 
 // Filter for List query.
 type Filter struct {
-	Search         string  // matches product_code OR product_name OR erp_item_code OR oracle sys id (flex_02)
-	ProductTypeID  int32   // 0 = no filter (legacy single-type filter)
-	ProductTypeIDs []int32 // additional type filter, unioned with ProductTypeID; empty = no filter
-	ShadeCode      string
-	ActiveFilter   string // "all" | "active" | "inactive" | ""
+	Search         string   // matches product_code OR product_name OR erp_item_code OR oracle sys id (flex_02) OR ORION_ITEM OR shade code/name
+	ProductTypeID  int32    // 0 = no filter (legacy single-type filter)
+	ProductTypeIDs []int32  // additional type filter, unioned with ProductTypeID; empty = no filter
+	ShadeCode      string   // legacy single shade, unioned with ShadeCodes
+	ShadeCodes     []string // exact shade codes; empty = no filter
+	RMGroupCodes   []string // RM groups used directly by the product's own route; empty = no filter
+	ActiveFilter   string   // "all" | "active" | "inactive" | ""
 	Page           int
 	PageSize       int
 	SortBy         string
