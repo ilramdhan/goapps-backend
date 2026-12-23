@@ -207,10 +207,11 @@ func (s *MBHeadCascadeSuite) TestCascade_AllLiveSpinsGetHeadFields_ForbiddenColu
 		r := s.spin(id)
 		require.Equal(s.T(), mbCascFixturePrefix+"NEW", r.costing.String, "costing overwritten even on a manually edited child")
 		require.Equal(s.T(), mbCascFixturePrefix+"NEW", r.mgt.String)
-		require.InDelta(s.T(), 75, r.denier.Float64, 1e-9)
-		require.InDelta(s.T(), 2.25, r.dozing.Float64, 1e-9)
-		require.Equal(s.T(), int64(36), r.filament.Int64)
-		require.Equal(s.T(), "FP-NEW", r.final.String)
+		// Finance-owned: the recipe save must leave them alone, root and child alike.
+		require.InDelta(s.T(), 50, r.denier.Float64, 1e-9)
+		require.InDelta(s.T(), 1.5, r.dozing.Float64, 1e-9)
+		require.Equal(s.T(), int64(24), r.filament.Int64)
+		require.False(s.T(), r.final.Valid)
 		require.Equal(s.T(), "VS-9", r.vs.String)
 		require.Equal(s.T(), "SD", r.lus.String)
 		require.Equal(s.T(), "NEWSH", r.shade.String)
@@ -238,11 +239,26 @@ func (s *MBHeadCascadeSuite) TestCascade_AllLiveSpinsGetHeadFields_ForbiddenColu
 func (s *MBHeadCascadeSuite) TestCascade_RootLDR_RespectsActualLock() {
 	// Root unlocked, child unlocked: only the ROOT gets the head LDR (syncRootSpinLDRFromHead).
 	s.exec(`UPDATE mst_mb_spin SET mbs_ldr_is_actual = FALSE, mbs_ldr_type = 'CALCULATED' WHERE mbs_id IN ($1, $2)`, s.rootSpin, s.childSpin)
+	// Spins are 50/24, the recipe 75/36: its LDR does not apply to them.
 	e, p := s.editedHead(nil)
 	_, err := s.headRepo.UpdateWithCascade(s.ctx, e, mbCascFixturePrefix+"OLD", p)
 	require.NoError(s.T(), err)
+	require.InDelta(s.T(), 10, s.spin(s.rootSpin).ldrCalc.Float64, 1e-9, "other denier/filament keeps its LDR")
+
+	// An empty root LDR is seeded even so.
+	s.exec(`UPDATE mst_mb_spin SET mbs_ldr_calculated_pct = NULL WHERE mbs_id = $1`, s.rootSpin)
+	e, p = s.editedHead(nil)
+	_, err = s.headRepo.UpdateWithCascade(s.ctx, e, mbCascFixturePrefix+"NEW", p)
+	require.NoError(s.T(), err)
 	require.InDelta(s.T(), 42.5, s.spin(s.rootSpin).ldrCalc.Float64, 1e-9)
 	require.InDelta(s.T(), 10, s.spin(s.childSpin).ldrCalc.Float64, 1e-9, "child LDR is never synced from the head")
+
+	// Matching denier/filament: the recipe LDR follows again.
+	s.exec(`UPDATE mst_mb_spin SET mbs_denier = 75, mbs_filament = 36 WHERE mbs_id = $1`, s.rootSpin)
+	e, p = s.editedHead(func(in *mbhead.UpdateInput) { v := 43.0; in.MBHRunLdrPct = &v })
+	_, err = s.headRepo.UpdateWithCascade(s.ctx, e, mbCascFixturePrefix+"NEW", p)
+	require.NoError(s.T(), err)
+	require.InDelta(s.T(), 43, s.spin(s.rootSpin).ldrCalc.Float64, 1e-9)
 
 	// Root locked ACTUAL: a second edit must leave its LDR alone.
 	s.exec(`UPDATE mst_mb_spin SET mbs_ldr_is_actual = TRUE, mbs_ldr_calculated_pct = 7, mbs_ldr_type = 'ACTUAL' WHERE mbs_id = $1`, s.rootSpin)
