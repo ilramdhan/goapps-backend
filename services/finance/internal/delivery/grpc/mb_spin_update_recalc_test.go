@@ -137,3 +137,7 @@ func TestUpdateMBSpin_NoCascade_ResponseStaysEmpty(t *testing.T) {
 	assert.Zero(t, resp.ImpactTotalLocked)
 	assert.False(t, resp.ImpactTruncated)
 }
+
+func (f *fakeUpdateImpactRepo) ImpactBySpinID(ctx context.Context, _ uuid.UUID, limit int) ([]mbdozing.ImpactRow, mbdozing.Totals, error) {
+	return f.ImpactBySpin(ctx, "", limit)
+}

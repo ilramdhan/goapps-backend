@@ -587,3 +587,7 @@ func TestUpdateHandler_RecalcNotTriggeredByLDRAdjustmentAlone(t *testing.T) {
 	assert.Empty(t, rr.applied)
 	assert.InDelta(t, newAdj, *res.Entity.LDRAdjustmentPct(), 1e-12, "the adjustment itself must still be saved")
 }
+
+func (f *fakeImpactRepo) ImpactBySpinID(ctx context.Context, _ uuid.UUID, limit int) ([]mbdozing.ImpactRow, mbdozing.Totals, error) {
+	return f.ImpactBySpin(ctx, "", limit)
+}

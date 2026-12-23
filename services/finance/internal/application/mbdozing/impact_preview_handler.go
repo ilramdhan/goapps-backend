@@ -2,7 +2,6 @@ package mbdozing
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/google/uuid"
 
@@ -47,33 +46,18 @@ func NewImpactPreviewHandler(spinRepo mbspin.Repository, impactRepo mbdozing.Imp
 	return &ImpactPreviewHandler{spinRepo: spinRepo, impactRepo: impactRepo}
 }
 
-// Handle resolves the spin to its ORION item code and previews affected products.
+// Handle checks the spin exists and previews the products that reference it.
 func (h *ImpactPreviewHandler) Handle(ctx context.Context, cmd ImpactCommand) (*ImpactResult, error) {
 	limit := cmd.Limit
 	if limit <= 0 {
 		limit = DefaultImpactLimit
 	}
 
-	spin, err := h.spinRepo.GetByID(ctx, cmd.MBSID)
-	if err != nil {
+	if _, err := h.spinRepo.GetByID(ctx, cmd.MBSID); err != nil {
 		return nil, err
 	}
 
-	// Products bind to a spin through its ORION item code (parameter MB_SP_CODE,
-	// bound to the MB_SPIN lookup master). A spin without one cannot be joined
-	// to any product — report that as a note rather than guessing another key or
-	// returning a misleading empty-but-complete result.
-	code := spin.OrionItemCode()
-	if code == nil || *code == "" {
-		return &ImpactResult{
-			Rows: []mbdozing.ImpactRow{},
-			Note: fmt.Sprintf(
-				"MB spin %s has no ORION item code, so no cost products can be linked to it; the impact list is inconclusive rather than empty",
-				cmd.MBSID),
-		}, nil
-	}
-
-	rows, totals, err := h.impactRepo.ImpactBySpin(ctx, *code, limit)
+	rows, totals, err := h.impactRepo.ImpactBySpinID(ctx, cmd.MBSID, limit)
 	if err != nil {
 		return nil, err
 	}
