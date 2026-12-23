@@ -222,10 +222,11 @@ func (r *MBHeadRepository) Update(ctx context.Context, entity *mbhead.Entity) er
 // cascade design §3.2) — once the head has a cost product (entity.CostProductID() != 0):
 //
 //  1. mst_mb_head itself (updateOn).
-//  2. Every live MB Spin of the head — root AND children — gets the head's identity/spec
-//     fields (mbCascadeSpinQuery). Shade code/name/cross-section follow the old
-//     syncRootSpinShadeFromHead rule: written together, or not at all when all are empty.
-//  3. The root spin's LDR via the existing guarded sync (mbs_ldr_is_actual = FALSE), then
+//  2. Every live MB Spin of the head — root AND children — gets the head's recipe-owned
+//     fields (mbCascadeSpinQuery); Finance-owned denier/filament/dozing/final product stay.
+//     Shade code/name/cross-section follow the old syncRootSpinShadeFromHead rule: written
+//     together, or not at all when all are empty.
+//  3. The root spin's LDR via the existing guarded sync (syncRootSpinLDRFromHead), then
 //     (FG untouched: the recipe never drives spin FG).
 //  4. The linked cost product's name and shade — only while cpm_source = MB_RECIPE.
 //  5. When params is non-nil: the frozen mbh_param_* columns and the CPP freeze
@@ -354,12 +355,13 @@ func fillRootSpinOrionTx(ctx context.Context, tx *sql.Tx, entity *mbhead.Entity,
 	return nil
 }
 
-// mbCascadeSpinQuery overwrites the head-derived columns of every live spin of a head
-// (decision 1: no manual-edit detection). Nullable spec fields (final product, VS
-// number, lusture) are overwritten even with NULL — user decision "overwrite all".
+// mbCascadeSpinQuery overwrites the recipe-owned columns of every live spin of a head
+// (decision 1: no manual-edit detection). VS number and lusture are overwritten even with
+// NULL. MB Spin belongs to Finance, so mbs_denier, mbs_filament, mbs_dozing and
+// mbs_final_product are seeded at first Validate and never rewritten by a recipe save.
 //
 // Shade code, shade name and cross-section mirror syncRootSpinShadeFromHead exactly:
-// when $14 (any of the three is non-empty on the head) they are written as a set — an
+// when $10 (any of the three is non-empty on the head) they are written as a set — an
 // empty one as NULL — so a code and a name from different shades can never be mixed;
 // when all three are empty the spin keeps its values. mbs_cc follows the shade code (000499).
 //
@@ -372,19 +374,15 @@ const mbCascadeSpinQuery = `
 		UPDATE mst_mb_spin SET
 			mbs_mb_costing    = $1,
 			mbs_mgt_name      = $2,
-			mbs_denier        = $3,
-			mbs_filament      = $4,
-			mbs_dozing        = $5,
-			mbs_final_product = $6,
-			mbs_vs_number     = $7,
-			mbs_lusture_code  = $8,
-			mbs_cross_section = CASE WHEN $14 THEN $9 ELSE mbs_cross_section END,
-			mbs_shade_code    = CASE WHEN $14 THEN $10 ELSE mbs_shade_code END,
-			mbs_shade_name    = CASE WHEN $14 THEN $11 ELSE mbs_shade_name END,
-			mbs_cc            = CASE WHEN $14 THEN $10 ELSE mbs_cc END,
+			mbs_vs_number     = $3,
+			mbs_lusture_code  = $4,
+			mbs_cross_section = CASE WHEN $10 THEN $5 ELSE mbs_cross_section END,
+			mbs_shade_code    = CASE WHEN $10 THEN $6 ELSE mbs_shade_code END,
+			mbs_shade_name    = CASE WHEN $10 THEN $7 ELSE mbs_shade_name END,
+			mbs_cc            = CASE WHEN $10 THEN $6 ELSE mbs_cc END,
 			updated_at        = NOW(),
-			updated_by        = $12
-		WHERE mbs_mbh_id = $13 AND deleted_at IS NULL
+			updated_by        = $8
+		WHERE mbs_mbh_id = $9 AND deleted_at IS NULL
 		RETURNING mbs_id`
 
 // checkCascadeFgShadeTx rejects a shade change that would leave a live spin of the head with
@@ -425,10 +423,6 @@ func cascadeHeadToSpinsTx(ctx context.Context, tx *sql.Tx, entity *mbhead.Entity
 	rows, err := tx.QueryContext(ctx, mbCascadeSpinQuery,
 		entity.MBCosting(),
 		mbSpinAutoGenMgtName(entity),
-		entity.Denier(),
-		entity.Filament(),
-		entity.Dozing(),
-		entity.MBHFinalProduct(),
 		entity.VSNumber(),
 		mbEmptyStringToPtr(entity.LustureCode()),
 		crossSection,

@@ -2,9 +2,12 @@
 package mbspin
 
 import (
+	"math"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbdozing"
 )
 
 // Entity is the aggregate root for the MB Spin domain.
@@ -557,6 +560,91 @@ func (e *Entity) UnlockLDRActual() {
 	} else {
 		e.ldrType = LDRTypeNotCalculated
 	}
+}
+
+// =============================================================================
+// LDR rescale on a denier/filament change
+// =============================================================================
+
+// LDRState is the pre-update snapshot RescaleLDR needs.
+type LDRState struct {
+	Denier        *float64
+	Filament      *int
+	RunLDR        *float64
+	CalculatedLDR *float64
+}
+
+// LDRState returns a detached copy of the current denier, filament and LDR values.
+func (e *Entity) LDRState() LDRState {
+	return LDRState{
+		Denier:        clonePtr(e.denier),
+		Filament:      clonePtr(e.filament),
+		RunLDR:        clonePtr(e.mbsRunLdrPct),
+		CalculatedLDR: clonePtr(e.ldrCalculatedPct),
+	}
+}
+
+func clonePtr[T any](v *T) *T {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+// RescaleLDR moves the LDR onto the current denier/filament; call it after Update and
+// any lock/unlock. reqRun is the run LDR the request carried (nil = none); one that
+// differs from old.RunLDR wins over the formula. A locked spin changes only that way.
+// Unchanged or missing/non-positive operands leave the LDR alone.
+func (e *Entity) RescaleLDR(old LDRState, reqRun *float64) {
+	if old.Denier == nil || old.Filament == nil || e.denier == nil || e.filament == nil {
+		return
+	}
+	in := mbdozing.ScaleInput{
+		DenierRef: *old.Denier, FilamentRef: float64(*old.Filament),
+		DenierTarget: *e.denier, FilamentTarget: float64(*e.filament),
+	}
+	if in.DenierRef == in.DenierTarget && in.FilamentRef == in.FilamentTarget {
+		return
+	}
+	if min(in.DenierRef, in.FilamentRef, in.DenierTarget, in.FilamentTarget) <= 0 {
+		return
+	}
+	switch {
+	case reqRun != nil && (old.RunLDR == nil || *old.RunLDR != *reqRun):
+		e.mbsRunLdrPct, e.ldrCalculatedPct = clonePtr(reqRun), clonePtr(reqRun)
+		e.markLDRCalculated()
+	case e.ldrIsActual: // locked and not confirmed: keep
+	default:
+		if v := scaleLDR(in, old.RunLDR); v != nil {
+			e.mbsRunLdrPct = v
+		}
+		if v := scaleLDR(in, old.CalculatedLDR); v != nil {
+			e.ldrCalculatedPct = v
+			e.markLDRCalculated()
+		}
+	}
+}
+
+// markLDRCalculated records formula provenance; a locked spin stays ACTUAL.
+func (e *Entity) markLDRCalculated() {
+	if !e.ldrIsActual {
+		e.ldrType = LDRTypeCalculated
+	}
+}
+
+// scaleLDR applies mbdozing.ScaleLDR to ref, rounded to 4 decimals; nil when it cannot.
+func scaleLDR(in mbdozing.ScaleInput, ref *float64) *float64 {
+	if ref == nil {
+		return nil
+	}
+	in.LDRRef = *ref
+	v, err := mbdozing.ScaleLDR(in)
+	if err != nil {
+		return nil
+	}
+	v = math.Round(v*1e4) / 1e4
+	return &v
 }
 
 // =============================================================================

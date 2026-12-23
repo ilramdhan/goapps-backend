@@ -353,19 +353,13 @@ func scaleChildLDR(parent, child *mbspin.Entity) (float64, bool) {
 // attachImpact fills the D24 preview fields.
 //
 // ⛔ This is the ONLY downstream-of-spin contact in the whole recalc path, and it
-// is a pure SELECT: it counts the cost products bound to the spin's ORION item
-// code. ⛔ It does not compute, write, or refresh a single product cost. A spin
-// without an ORION code simply has no linkable products, so the preview stays
-// empty rather than guessing another join key.
+// is a pure SELECT: it counts the cost products referencing the spin. ⛔ It does
+// not compute, write, or refresh a single product cost.
 func (s *RecalcService) attachImpact(ctx context.Context, parent *mbspin.Entity, res *RecalcResult) error {
 	if s.impactRepo == nil {
 		return nil
 	}
-	code := parent.OrionItemCode()
-	if code == nil || *code == "" {
-		return nil
-	}
-	rows, totals, err := s.impactRepo.ImpactBySpin(ctx, *code, DefaultImpactLimit)
+	rows, totals, err := s.impactRepo.ImpactBySpinID(ctx, parent.ID(), DefaultImpactLimit)
 	if err != nil {
 		return err
 	}

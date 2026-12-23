@@ -165,6 +165,9 @@ func (r *MBHeadRepository) regenerateCostProductRMs(ctx context.Context, tx *sql
 // MBHLdrPrsn) is a deliberate no-op: this must never write NULL over a value a previous seed/sync
 // already wrote.
 //
+// Also guarded by ownership: the recipe LDR is only valid for the recipe's own denier/filament,
+// so a root spin where Finance changed either one keeps the LDR it already has.
+//
 // Purely additive and non-duplicating: it UPDATEs the single existing root spin row identified by
 // mbs_mbh_id = headID AND mbs_parent_spin_id IS NULL AND deleted_at IS NULL — it never INSERTs, so
 // it can never create a second mst_mb_spin row or a new master product.
@@ -176,8 +179,11 @@ func syncRootSpinLDRFromHead(ctx context.Context, tx *sql.Tx, headID uuid.UUID, 
 	const q = `
 		UPDATE mst_mb_spin
 		SET mbs_ldr_calculated_pct = $1, mbs_ldr_type = $2, updated_at = NOW(), updated_by = $3
-		WHERE mbs_mbh_id = $4 AND mbs_parent_spin_id IS NULL AND mbs_ldr_is_actual = FALSE AND deleted_at IS NULL`
-	if _, err := tx.ExecContext(ctx, q, *ldrCalculatedPct, mbspin.LDRTypeCalculated, actorUserID, headID); err != nil {
+		WHERE mbs_mbh_id = $4 AND mbs_parent_spin_id IS NULL AND mbs_ldr_is_actual = FALSE AND deleted_at IS NULL
+		  AND (mbs_ldr_calculated_pct IS NULL
+		       OR (mbs_denier IS NOT DISTINCT FROM $5 AND mbs_filament IS NOT DISTINCT FROM $6))`
+	if _, err := tx.ExecContext(ctx, q, *ldrCalculatedPct, mbspin.LDRTypeCalculated, actorUserID, headID,
+		entity.Denier(), entity.Filament()); err != nil {
 		return fmt.Errorf("mb_autogen: sync root spin ldr from head: %w", err)
 	}
 	return nil

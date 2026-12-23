@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbdozing"
 )
 
@@ -31,12 +33,12 @@ const maxImpactLimit = 200
 
 // impactRowsQuery selects the affected products.
 //
-// A product is "affected" when it carries an MB_SP_CODE parameter value equal to
-// the spin's ORION item code — that is the parameter bound to the MB_SPIN lookup
+// A product is "affected" when its MB_SP_CODE parameter value references the spin
+// (see the two WHERE clauses below) — that is the parameter bound to the MB_SPIN lookup
 // master (migration 000407, PART 2). The frozen dozing is read from the sibling
 // MB_SP_DOZING parameter value on the same product and stays NULL when absent;
 // it is never defaulted.
-const impactRowsQuery = `
+const impactRowsSelect = `
 SELECT m.cpm_product_sys_id,
        m.cpm_product_code,
        m.cpm_product_name,
@@ -54,13 +56,14 @@ LEFT JOIN mst_parameter pd
       AND pd.deleted_at IS NULL
 LEFT JOIN cost_product_parameter d
        ON d.cpp_product_sys_id = m.cpm_product_sys_id
-      AND d.cpp_param_id = pd.id
-WHERE c.cpp_value_text = $1
+      AND d.cpp_param_id = pd.id`
+
+const impactRowsOrder = `
 ORDER BY m.cpm_is_locked DESC, m.cpm_product_code
 LIMIT $2`
 
 // impactTotalsQuery counts every affected product, ignoring the row limit.
-const impactTotalsQuery = `
+const impactTotalsSelect = `
 SELECT COUNT(*)                                             AS total_affected,
        COUNT(*) FILTER (WHERE m.cpm_is_locked)              AS total_locked
 FROM cost_product_parameter c
@@ -69,11 +72,39 @@ JOIN mst_parameter p
       AND p.param_code = 'MB_SP_CODE'
       AND p.deleted_at IS NULL
 JOIN cost_product_master m
-       ON m.cpm_product_sys_id = c.cpp_product_sys_id
+       ON m.cpm_product_sys_id = c.cpp_product_sys_id`
+
+// impactByCodeWhere matches the stored MB_SP_CODE text against an ORION code.
+const impactByCodeWhere = `
 WHERE c.cpp_value_text = $1`
+
+// impactBySpinWhere mirrors the lookup sync (writeLookupSyncMasterRef + resolveMBSpinRow):
+// the permanent spin pointer wins; a pointer-less row matches by spin id text, or by the
+// ORION code only while no other live spin shares it.
+const impactBySpinWhere = `
+WHERE (c.cpp_value_mb_spin_id = $1
+   OR (c.cpp_value_mb_spin_id IS NULL AND (
+          c.cpp_value_text = CAST($1 AS text)
+       OR c.cpp_value_text = (
+              SELECT s.mbs_orion_item_code FROM mst_mb_spin s
+              WHERE s.mbs_id = $1 AND s.deleted_at IS NULL AND s.mbs_orion_item_code <> ''
+                AND NOT EXISTS (
+                      SELECT 1 FROM mst_mb_spin o
+                      WHERE o.mbs_orion_item_code = s.mbs_orion_item_code
+                        AND o.mbs_id <> s.mbs_id AND o.deleted_at IS NULL)))))`
 
 // ImpactBySpin returns up to limit affected products plus the un-truncated totals.
 func (r *MBDozingImpactRepository) ImpactBySpin(ctx context.Context, orionItemCode string, limit int) ([]mbdozing.ImpactRow, mbdozing.Totals, error) {
+	return r.impact(ctx, impactByCodeWhere, orionItemCode, limit)
+}
+
+// ImpactBySpinID implements mbdozing.ImpactRepository.
+func (r *MBDozingImpactRepository) ImpactBySpinID(ctx context.Context, spinID uuid.UUID, limit int) ([]mbdozing.ImpactRow, mbdozing.Totals, error) {
+	return r.impact(ctx, impactBySpinWhere, spinID, limit)
+}
+
+// impact runs the totals and rows queries for one of the fixed WHERE clauses above.
+func (r *MBDozingImpactRepository) impact(ctx context.Context, where string, key any, limit int) ([]mbdozing.ImpactRow, mbdozing.Totals, error) {
 	if limit <= 0 {
 		limit = defaultImpactLimit
 	}
@@ -82,12 +113,12 @@ func (r *MBDozingImpactRepository) ImpactBySpin(ctx context.Context, orionItemCo
 	}
 
 	var totals mbdozing.Totals
-	if err := r.db.QueryRowContext(ctx, impactTotalsQuery, orionItemCode).
+	if err := r.db.QueryRowContext(ctx, impactTotalsSelect+where, key).
 		Scan(&totals.TotalAffected, &totals.TotalLocked); err != nil {
 		return nil, mbdozing.Totals{}, fmt.Errorf("mb_dozing_impact_repository: totals: %w", err)
 	}
 
-	rows, err := r.db.QueryContext(ctx, impactRowsQuery, orionItemCode, limit)
+	rows, err := r.db.QueryContext(ctx, impactRowsSelect+where+impactRowsOrder, key, limit)
 	if err != nil {
 		return nil, mbdozing.Totals{}, fmt.Errorf("mb_dozing_impact_repository: rows: %w", err)
 	}

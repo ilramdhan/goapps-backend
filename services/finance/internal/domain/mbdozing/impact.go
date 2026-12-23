@@ -1,6 +1,10 @@
 package mbdozing
 
-import "context"
+import (
+	"context"
+
+	"github.com/google/uuid"
+)
 
 // ImpactRow is one cost product whose frozen dozing came from a given MB spin.
 //
@@ -38,4 +42,7 @@ type ImpactRepository interface {
 	// item code, together with the un-truncated totals. The returned slice is
 	// capped by limit; Totals is not.
 	ImpactBySpin(ctx context.Context, orionItemCode string, limit int) ([]ImpactRow, Totals, error)
+	// ImpactBySpinID is ImpactBySpin for one spin row, with or without an ORION code:
+	// it matches the products the lookup sync would update from this spin.
+	ImpactBySpinID(ctx context.Context, spinID uuid.UUID, limit int) ([]ImpactRow, Totals, error)
 }

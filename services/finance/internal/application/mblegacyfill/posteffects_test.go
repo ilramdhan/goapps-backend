@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/mutugading/goapps-backend/services/finance/internal/domain/mbdozing"
 )
 
@@ -123,4 +124,8 @@ func TestCollectAffectedFlagsTruncation(t *testing.T) {
 	if err != nil || len(rows) != 2 || !strings.HasPrefix(rows[1].Reason, "TRUNCATED") {
 		t.Fatal(err, rows)
 	}
+}
+
+func (f fakeImpact) ImpactBySpinID(ctx context.Context, _ uuid.UUID, limit int) ([]mbdozing.ImpactRow, mbdozing.Totals, error) {
+	return f.ImpactBySpin(ctx, "", limit)
 }
