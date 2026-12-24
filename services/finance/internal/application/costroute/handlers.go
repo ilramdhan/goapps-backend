@@ -120,14 +120,16 @@ func (h *SaveGraphHandler) Handle(ctx context.Context, headID int64, g *costrout
 	if g == nil {
 		return nil, fmt.Errorf("save graph: nil payload")
 	}
-	if g.Head == nil {
-		// Caller may not have populated head; load it for context.
-		loaded, err := h.repo.GetHead(ctx, headID)
-		if err != nil {
-			return nil, err
-		}
-		g.Head = loaded
+	// Status and product come from the database, never from the payload: a stale
+	// tab still says COMPLETE after someone else locked the route.
+	head, err := h.repo.GetHead(ctx, headID)
+	if err != nil {
+		return nil, err
 	}
+	if g.Head != nil {
+		head.Notes = g.Head.Notes // the only head field this screen edits
+	}
+	g.Head = head
 	if g.Head.IsLocked() {
 		return nil, costroute.ErrLocked
 	}

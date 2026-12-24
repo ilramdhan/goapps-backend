@@ -522,8 +522,16 @@ func (r *CostRouteRepository) SaveGraph(ctx context.Context, headID int64, in *c
 		}
 	}
 
-	// 5. Touch head's updated_at/by.
-	if _, err := tx.ExecContext(ctx, `UPDATE cost_route_head SET crh_updated_at=now(), crh_updated_by=$2 WHERE crh_head_id=$1`, headID, actor); err != nil {
+	// 5. Save head notes and touch updated_at/by. A nil head keeps the stored notes.
+	var notes sql.NullString
+	if in.Head != nil {
+		notes = sql.NullString{String: in.Head.Notes, Valid: true}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE cost_route_head SET
+			crh_notes = CASE WHEN CAST($3 AS TEXT) IS NULL THEN crh_notes ELSE NULLIF($3,'') END,
+			crh_updated_at=now(), crh_updated_by=$2
+		WHERE crh_head_id=$1`, headID, actor, notes); err != nil {
 		return nil, fmt.Errorf("touch head: %w", err)
 	}
 
