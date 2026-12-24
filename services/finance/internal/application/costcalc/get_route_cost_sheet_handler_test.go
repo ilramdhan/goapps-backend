@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -320,4 +321,58 @@ type countingSheetLoader struct {
 func (f *countingSheetLoader) LoadRoutesByProducts(ctx context.Context, ids []int64) (map[int64]*costroute.Graph, error) {
 	f.routeCalls++
 	return f.sheetFakeLoader.LoadRoutesByProducts(ctx, ids)
+}
+
+// Stage item code = ORION_ITEM param, then the route copy, then the product
+// code; blank values are skipped at each step.
+func TestGetRouteCostSheet_ItemCode_Priority(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, param, route, want string
+		noCost                   bool
+	}{
+		{name: "param set", param: " NEW1 ", route: "TRIAL", want: "NEW1"},
+		{name: "upstream stage keeps its own param", param: "POY-NEW", route: "TRIAL-POY", want: "POY-NEW"},
+		{name: "param missing", route: "TRIAL", want: "TRIAL"},
+		{name: "param whitespace only", param: "  ", route: "TRIAL", want: "TRIAL"},
+		{name: "MB product without route code", route: "", want: "PRD-5"},
+		{name: "route code whitespace only", route: "  ", want: "PRD-6"},
+		{name: "no cost row", param: "NEW7", route: "TRIAL", want: "NEW7", noCost: true},
+	}
+
+	graph := &costroute.Graph{}
+	products := map[int64]*costproductmaster.CostProductMaster{}
+	capText := map[int64]map[string]string{}
+	results := map[int64]*calcdomain.Result{}
+	for i, tc := range tests {
+		id := int64(i + 1)
+		graph.Seqs = append(graph.Seqs, &costroute.Seq{ProductSysID: id, RouteLevel: int32(i + 1), RouteSeq: 1, RouteItemCode: tc.route})
+		products[id] = costproductmaster.Reconstruct(id, fmt.Sprintf("PRD-%d", id), 1, "P", "", "AX", "",
+			"", "", "", nil, "", true, time.Time{}, "", time.Time{}, "", "", "", "", "", "", false)
+		if tc.param != "" {
+			capText[id] = map[string]string{"ORION_ITEM": tc.param}
+		}
+		if !tc.noCost {
+			// Zero-filled numeric of an absent text param must never win.
+			results[id] = sheetResult(id, `{"ORION_ITEM":0}`)
+		}
+	}
+	h := NewGetRouteCostSheetHandler(&Service{
+		loader:     &sheetFakeLoader{graphs: map[int64]*costroute.Graph{1: graph}, products: products, capText: capText},
+		resultRepo: &sheetFakeResultRepo{byProduct: results},
+	})
+
+	stages, err := h.Handle(context.Background(), GetRouteCostSheetQuery{ProductSysID: 1, Period: "202604", CalcType: calcdomain.CalcTypeActual})
+	require.NoError(t, err)
+	require.Len(t, stages, len(tests))
+	for i, tc := range tests {
+		require.Equal(t, tc.want, stages[i].ItemCode, tc.name)
+	}
+
+	batch, err := h.HandleBatch(context.Background(), GetRouteCostSheetBatchQuery{
+		ProductSysIDs: []int64{1}, Period: "202604", CalcType: calcdomain.CalcTypeActual,
+	})
+	require.NoError(t, err)
+	require.Equal(t, stages, batch[1])
 }

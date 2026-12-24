@@ -289,3 +289,50 @@ func (p partialRouteCostSheets) Handle(
 	}
 	return p.inner.Handle(ctx, q)
 }
+
+// Item codes are shared between products and are free text: every product must
+// still get its own sheet in the written file (Excel names are case-insensitive
+// and may not start or end with an apostrophe).
+func TestBuildWorkbook_CollidingItemCodes(t *testing.T) {
+	t.Parallel()
+
+	codes := map[int64]string{100: "ABC1", 200: "ABC1", 300: "abc1", 400: "'Q'", 500: "All Data", 600: "sheet1"}
+	ids := []int64{100, 200, 300, 400, 500, 600}
+	want := []string{"ABC1", "ABC1 (2)", "abc1 (3)", "Q", "All Data (2)", "sheet1"}
+
+	for _, layout := range []string{"combined", "vertical"} {
+		h := newWorkbookTestHandler(codes)
+		book, _, err := h.buildWorkbook(context.Background(),
+			rabbitmq.JobMessage{Period: "202604", ProductSysIDs: ids, Layout: layout}, costcalcdom.CalcTypeActual)
+		require.NoError(t, err, layout)
+
+		buf, err := book.WriteToBuffer()
+		require.NoError(t, err)
+		require.NoError(t, book.Close())
+		reopened, err := excelize.OpenReader(buf)
+		require.NoError(t, err)
+
+		sheets := reopened.GetSheetList()
+		exp := append([]string{}, want...)
+		if layout == "combined" {
+			exp = append([]string{allDataSheetName}, exp...)
+		} else {
+			// Without a flat sheet "All Data" is free, and "sheet1" collides
+			// with the temporary placeholder sheet.
+			exp[4], exp[5] = "All Data", "sheet1 (2)"
+		}
+		require.Equal(t, exp, sheets, layout)
+
+		offset := len(sheets) - len(ids)
+		for i, id := range ids {
+			rows, err := reopened.GetRows(sheets[offset+i])
+			require.NoError(t, err)
+			var cells []string
+			for _, r := range rows {
+				cells = append(cells, r...)
+			}
+			assert.Contains(t, cells, codes[id], "%s sheet %s", layout, sheets[offset+i])
+		}
+		require.NoError(t, reopened.Close())
+	}
+}

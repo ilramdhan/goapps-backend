@@ -1,6 +1,7 @@
 package costcalc
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -210,6 +211,9 @@ func (h *GetRouteCostSheetHandler) overrideSuperbaColours(ctx context.Context, s
 // oilNameParamCode is the text param holding a product's oil RM group code.
 const oilNameParamCode = "OIL_NAME"
 
+// orionItemParamCode is the text param holding a product's item code.
+const orionItemParamCode = "ORION_ITEM"
+
 // loadOilGroupNames resolves every distinct OIL_NAME code among the stages to
 // its RM group name. A loader without the OilGroupNameLoader capability (test
 // fakes) yields an empty map, i.e. the exporter's raw-code fallback.
@@ -287,11 +291,15 @@ func buildStage(
 	products map[int64]*costproductmaster.CostProductMaster,
 	capText map[string]string,
 ) RouteCostSheetStage {
+	// ORION_ITEM ("Item Code") from master wins over the route's denormalized
+	// copy, which goes stale when the param is edited. Read from capText, not
+	// the snapshot, where an absent text param is zero-filled.
+	itemCode := cmp.Or(strings.TrimSpace(capText[orionItemParamCode]), strings.TrimSpace(s.RouteItemCode))
 	stage := RouteCostSheetStage{
 		RouteLevel:    s.RouteLevel,
 		RouteSeq:      s.RouteSeq,
 		RouteName:     s.RouteName,
-		ItemCode:      s.RouteItemCode,
+		ItemCode:      itemCode,
 		ProductName:   s.ProductName,
 		ShadeCode:     s.RouteShadeCode,
 		ShadeName:     s.RouteShadeName,

@@ -233,11 +233,11 @@ func TestWriteAllDataSheet_ReusesPreCreatedSheet(t *testing.T) {
 // "6.Shade Name") name params that no formula assigns, so they are absent from
 // the snapshot for most products. They fall back to the stage identity that
 // already feeds columns 4/6/7/8 rather than exporting blank, and a snapshot
-// value still wins when one exists.
+// value still wins when one exists, except for "1.Item Code", which always
+// mirrors the identity "Item Code".
 func TestWriteAllDataSheet_IdentityParamFallback(t *testing.T) {
 	stages := allDataFixture()
-	// ORION_ITEM is present in the fixture snapshot; override it so a snapshot
-	// win is distinguishable from the identity fallback.
+	// The snapshot's ORION_ITEM must not override the stage's item code.
 	stages[0].ParamSnapshot["ORION_ITEM"] = "FROM-SNAPSHOT"
 
 	f := excelize.NewFile()
@@ -245,7 +245,7 @@ func TestWriteAllDataSheet_IdentityParamFallback(t *testing.T) {
 	require.NoError(t, WriteAllDataSheet(f, stages))
 
 	for _, tc := range []struct{ cell, want string }{
-		{"J2", "FROM-SNAPSHOT"},                 // snapshot wins over ItemCode
+		{"J2", "POY0000264"},                    // stage item code, not the snapshot
 		{"M2", "POY 250/72/RND/DSD/SIM/NS/1/O"}, // ITEM_NAME <- ProductName
 		{"N2", "7A12-01"},                       // SHADE_CODE <- ShadeCode
 		{"O2", "TISHA GY"},                      // SHADE_NAME <- ShadeName
@@ -324,5 +324,32 @@ func TestEffectiveSpDozing(t *testing.T) {
 	cell, _ := numericCell(sheetRow{ParamCode: paramSpDozing, NumFmt: numFmtDecimal}, st(map[string]string{"MB_SP_DOZING": "1.5", "MB_LDR_OVERRIDE": "2.28"}), &sheetStyles{})
 	if cell != 2.28 {
 		t.Fatalf("row 12 cell = %v", cell)
+	}
+}
+
+// "1.Item Code" (column J) must always equal the identity "Item Code", whatever
+// the snapshot holds (nothing, a zero-fill, no cost row at all).
+func TestWriteAllDataSheet_ItemCodeColumnsMatch(t *testing.T) {
+	stages := []Stage{
+		{ItemCode: "NEW1", HasCost: true, ParamSnapshot: map[string]string{"ORION_ITEM": "NEW1"}},
+		{ItemCode: "TRIAL", HasCost: true, ParamSnapshot: map[string]string{"ORION_ITEM": "0"}},
+		{ItemCode: "TRIAL", HasCost: true, ParamSnapshot: map[string]string{"ORION_ITEM": "  "}},
+		{ItemCode: "PRD-4", HasCost: true},
+		{ItemCode: "NEW5", ParamSnapshot: map[string]string{"ORION_ITEM": " NEW5 "}},
+	}
+	identity, param := -1, -1
+	for i, col := range allDataColumns {
+		switch col.Header {
+		case "Item Code":
+			identity = i
+		case "1.Item Code":
+			param = i
+		}
+	}
+	require.NotEqual(t, -1, identity)
+	require.NotEqual(t, -1, param)
+	for _, s := range stages {
+		require.Equal(t, s.ItemCode, allDataCellValue(allDataColumns[identity], 1, s))
+		require.Equal(t, s.ItemCode, allDataCellValue(allDataColumns[param], 1, s))
 	}
 }
