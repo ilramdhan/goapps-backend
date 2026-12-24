@@ -674,3 +674,18 @@ func (s *CostRouteRepoSuite) TestAttachRoute_TargetAlreadyHasActiveHead_RejectsW
 	// on head delete only for seq/rm rows; the POY product master row itself needs explicit cleanup.
 	_, _ = s.db.ExecContext(s.ctx, `DELETE FROM cost_product_master WHERE cpm_product_code = $1`, crTestPrefix+"-POY-ATT2SRC")
 }
+
+// SaveGraph persists the head notes; a nil head keeps the stored value.
+func (s *CostRouteRepoSuite) TestSaveGraph_HeadNotes() {
+	g, err := s.repo.GetGraph(s.ctx, s.headID)
+	s.Require().NoError(err)
+	g.Head.Notes = "swap POY"
+	saved, err := s.repo.SaveGraph(s.ctx, s.headID, g, "tester")
+	s.Require().NoError(err)
+	s.Equal("swap POY", saved.Head.Notes)
+
+	saved.Head = nil
+	saved, err = s.repo.SaveGraph(s.ctx, s.headID, saved, "tester")
+	s.Require().NoError(err)
+	s.Equal("swap POY", saved.Head.Notes)
+}

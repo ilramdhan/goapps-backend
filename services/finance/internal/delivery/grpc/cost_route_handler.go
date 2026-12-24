@@ -415,6 +415,8 @@ func routeGraphFromProto(p *financev1.RouteGraph) *costroute.Graph {
 			SeqID:          s.GetSeqId(),
 			HeadID:         s.GetHeadId(),
 			ProductSysID:   s.GetProductSysId(),
+			ProductCode:    s.GetProductCode(), // error labels only, never persisted
+			ProductName:    s.GetProductName(),
 			RouteLevel:     s.GetRouteLevel(),
 			RouteSeq:       s.GetRouteSeq(),
 			RouteName:      s.GetRouteName(),
@@ -447,6 +449,8 @@ func routeGraphFromProto(p *financev1.RouteGraph) *costroute.Graph {
 				PositionX:          rm.GetPositionX(),
 				PositionY:          rm.GetPositionY(),
 				RmGroupName:        rm.GetRmGroupName(),
+				RmProductCode:      rm.GetRmProductCode(),
+				RmProductName:      rm.GetRmProductName(),
 			})
 		}
 		out.Seqs = append(out.Seqs, seq)

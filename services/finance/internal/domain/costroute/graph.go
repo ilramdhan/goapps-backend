@@ -3,6 +3,7 @@ package costroute
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -54,12 +55,11 @@ func (g *Graph) ValidateLevels() error { //nolint:gocognit,gocyclo // graph leve
 			if levelOne != nil {
 				// Multiple level-1 seqs allowed only if they produce the same FG?
 				// For now, we keep the rule strict: exactly one level-1 seq.
-				return fmt.Errorf("multiple level-1 seqs: %d and %d", levelOne.SeqID, s.SeqID)
+				return fmt.Errorf("multiple level-1 stages: %q and %q", stageLabel(levelOne), stageLabel(s))
 			}
 			levelOne = s
 		} else if s.RouteLevel > 1 && s.ProductSysID == g.Head.ProductSysID {
-			return fmt.Errorf("seq #%d level=%d produces head product %d: %w",
-				s.SeqID, s.RouteLevel, s.ProductSysID, ErrSelfReferencingRoute)
+			return fmt.Errorf("stage %q (level %d): %w", stageLabel(s), s.RouteLevel, ErrSelfReferencingRoute)
 		}
 		// Record producedAt with the deepest level (= highest number).
 		if cur, ok := producedAt[s.ProductSysID]; !ok || s.RouteLevel > cur {
@@ -70,7 +70,7 @@ func (g *Graph) ValidateLevels() error { //nolint:gocognit,gocyclo // graph leve
 		return ErrLevelOneMissing
 	}
 	if levelOne.ProductSysID != g.Head.ProductSysID {
-		return ErrLevelOneMismatch
+		return fmt.Errorf("stage %q (level 1): %w", stageLabel(levelOne), ErrLevelOneMismatch)
 	}
 
 	// 2. Validate every RM.
@@ -83,22 +83,51 @@ func (g *Graph) ValidateLevels() error { //nolint:gocognit,gocyclo // graph leve
 				continue
 			}
 			if err := validateRm(rm); err != nil {
-				return fmt.Errorf("seq #%d level=%d seq=%d rm #%d: %w", s.SeqID, s.RouteLevel, s.RouteSeq, rm.RmID, err)
+				return inputError(s, rm, err)
 			}
 			if rm.RmType != RmTypeProduct {
 				continue
 			}
 			upstreamLevel, ok := producedAt[rm.RmProductSysID]
 			if !ok {
-				return fmt.Errorf("seq #%d rm #%d -> product %d: %w", s.SeqID, rm.RmID, rm.RmProductSysID, ErrUpstreamMissing)
+				return inputError(s, rm, ErrUpstreamMissing)
 			}
 			if upstreamLevel <= s.RouteLevel {
-				return fmt.Errorf("seq #%d level=%d rm #%d -> product %d produced at level %d: %w",
-					s.SeqID, s.RouteLevel, rm.RmID, rm.RmProductSysID, upstreamLevel, ErrUpstreamNotHigherLevel)
+				return inputError(s, rm, fmt.Errorf("produced at level %d: %w", upstreamLevel, ErrUpstreamNotHigherLevel))
 			}
 		}
 	}
 	return nil
+}
+
+func inputError(s *Seq, rm *Rm, err error) error {
+	return fmt.Errorf("stage %q (level %d), input %q: %w", stageLabel(s), s.RouteLevel, inputLabel(rm), err)
+}
+
+// stageLabel names a stage for error messages: product, route name, then id.
+func stageLabel(s *Seq) string {
+	// Product id, not SeqID: unsaved stages all have SeqID 0.
+	return firstLabel(s.ProductCode+" "+s.ProductName, s.RouteName, fmt.Sprintf("product #%d", s.ProductSysID))
+}
+
+// inputLabel names a stage input for error messages: product, route name, item/group, then id.
+func inputLabel(rm *Rm) string {
+	id := fmt.Sprintf("#%d", rm.RmID)
+	if rm.RmProductSysID != 0 {
+		id = fmt.Sprintf("product #%d", rm.RmProductSysID)
+	}
+	return firstLabel(rm.RmProductCode+" "+rm.RmProductName, rm.RouteRmName,
+		rm.RmItemCode, rm.RmGroupName, rm.RmGroupCode, id)
+}
+
+// firstLabel returns the first non-blank candidate, trimmed.
+func firstLabel(candidates ...string) string {
+	for _, c := range candidates {
+		if c = strings.TrimSpace(c); c != "" {
+			return c
+		}
+	}
+	return ""
 }
 
 func validateRm(rm *Rm) error {

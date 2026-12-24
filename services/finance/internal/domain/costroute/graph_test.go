@@ -185,3 +185,50 @@ func TestHead_StatusTransitions(t *testing.T) {
 		t.Fatalf("expected UnlockedBy=test-actor, got %s", h.UnlockedBy)
 	}
 }
+
+func TestValidateLevels_ErrorLabels(t *testing.T) {
+	tests := []struct {
+		name string
+		seq  costroute.Seq
+		rm   costroute.Rm
+		want string
+		is   error
+	}{
+		{
+			name: "product names",
+			seq:  costroute.Seq{ProductCode: "CSTPTY1", ProductName: "PTY 75/36"},
+			rm:   costroute.Rm{RmType: costroute.RmTypeProduct, RmProductSysID: 200, RmProductCode: "CSTPOY1", RmProductName: "POY 130/36"},
+			want: `stage "CSTPTY1 PTY 75/36" (level 1), input "CSTPOY1 POY 130/36": ` + costroute.ErrUpstreamMissing.Error(),
+			is:   costroute.ErrUpstreamMissing,
+		},
+		{
+			name: "route names",
+			seq:  costroute.Seq{RouteName: "Texturing"},
+			rm:   costroute.Rm{RmType: costroute.RmTypeProduct, RouteRmName: "POY"},
+			want: `stage "Texturing" (level 1), input "POY": ` + costroute.ErrRmRefTypeMismatch.Error(),
+			is:   costroute.ErrRmRefTypeMismatch,
+		},
+		{
+			name: "ids",
+			rm:   costroute.Rm{RmType: costroute.RmTypeProduct, RmProductSysID: 200},
+			want: `stage "product #100" (level 1), input "product #200": ` + costroute.ErrUpstreamMissing.Error(),
+			is:   costroute.ErrUpstreamMissing,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			seq, rm := tt.seq, tt.rm
+			seq.ProductSysID, seq.RouteLevel, rm.RouteRmRatio = 100, 1, 1
+			seq.Rms = []*costroute.Rm{&rm}
+			g := &costroute.Graph{Head: &costroute.Head{ProductSysID: 100}, Seqs: []*costroute.Seq{&seq}}
+
+			err := g.ValidateLevels()
+			if !errors.Is(err, tt.is) {
+				t.Fatalf("expected %v, got %v", tt.is, err)
+			}
+			if err.Error() != tt.want {
+				t.Fatalf("message = %q, want %q", err.Error(), tt.want)
+			}
+		})
+	}
+}
