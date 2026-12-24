@@ -1900,6 +1900,219 @@ func (x *DuplicateProductResponse) GetNewProductCode() string {
 	return ""
 }
 
+// CopyProductParamsRequest copies params from source_product_sys_id onto product_sys_id (the target).
+type CopyProductParamsRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ProductSysId       int64                  `protobuf:"varint,1,opt,name=product_sys_id,json=productSysId,proto3" json:"product_sys_id,omitempty"`
+	SourceProductSysId int64                  `protobuf:"varint,2,opt,name=source_product_sys_id,json=sourceProductSysId,proto3" json:"source_product_sys_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *CopyProductParamsRequest) Reset() {
+	*x = CopyProductParamsRequest{}
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CopyProductParamsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CopyProductParamsRequest) ProtoMessage() {}
+
+func (x *CopyProductParamsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CopyProductParamsRequest.ProtoReflect.Descriptor instead.
+func (*CopyProductParamsRequest) Descriptor() ([]byte, []int) {
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *CopyProductParamsRequest) GetProductSysId() int64 {
+	if x != nil {
+		return x.ProductSysId
+	}
+	return 0
+}
+
+func (x *CopyProductParamsRequest) GetSourceProductSysId() int64 {
+	if x != nil {
+		return x.SourceProductSysId
+	}
+	return 0
+}
+
+// CopyProductParamsResponse reports how many params and values were written on the target.
+type CopyProductParamsResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Base            *v1.BaseResponse       `protobuf:"bytes,1,opt,name=base,proto3" json:"base,omitempty"`
+	ApplicableCount int32                  `protobuf:"varint,2,opt,name=applicable_count,json=applicableCount,proto3" json:"applicable_count,omitempty"`
+	ValueCount      int32                  `protobuf:"varint,3,opt,name=value_count,json=valueCount,proto3" json:"value_count,omitempty"`
+	// Param codes left untouched on the target (item code; MB params when the shades differ).
+	SkippedParamCodes []string `protobuf:"bytes,4,rep,name=skipped_param_codes,json=skippedParamCodes,proto3" json:"skipped_param_codes,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *CopyProductParamsResponse) Reset() {
+	*x = CopyProductParamsResponse{}
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CopyProductParamsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CopyProductParamsResponse) ProtoMessage() {}
+
+func (x *CopyProductParamsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CopyProductParamsResponse.ProtoReflect.Descriptor instead.
+func (*CopyProductParamsResponse) Descriptor() ([]byte, []int) {
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *CopyProductParamsResponse) GetBase() *v1.BaseResponse {
+	if x != nil {
+		return x.Base
+	}
+	return nil
+}
+
+func (x *CopyProductParamsResponse) GetApplicableCount() int32 {
+	if x != nil {
+		return x.ApplicableCount
+	}
+	return 0
+}
+
+func (x *CopyProductParamsResponse) GetValueCount() int32 {
+	if x != nil {
+		return x.ValueCount
+	}
+	return 0
+}
+
+func (x *CopyProductParamsResponse) GetSkippedParamCodes() []string {
+	if x != nil {
+		return x.SkippedParamCodes
+	}
+	return nil
+}
+
+// DeleteCostProductMasterRequest identifies the product to delete permanently.
+type DeleteCostProductMasterRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductSysId  int64                  `protobuf:"varint,1,opt,name=product_sys_id,json=productSysId,proto3" json:"product_sys_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCostProductMasterRequest) Reset() {
+	*x = DeleteCostProductMasterRequest{}
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCostProductMasterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCostProductMasterRequest) ProtoMessage() {}
+
+func (x *DeleteCostProductMasterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCostProductMasterRequest.ProtoReflect.Descriptor instead.
+func (*DeleteCostProductMasterRequest) Descriptor() ([]byte, []int) {
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DeleteCostProductMasterRequest) GetProductSysId() int64 {
+	if x != nil {
+		return x.ProductSysId
+	}
+	return 0
+}
+
+// DeleteCostProductMasterResponse is the result of a permanent delete.
+type DeleteCostProductMasterResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Base          *v1.BaseResponse       `protobuf:"bytes,1,opt,name=base,proto3" json:"base,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCostProductMasterResponse) Reset() {
+	*x = DeleteCostProductMasterResponse{}
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCostProductMasterResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCostProductMasterResponse) ProtoMessage() {}
+
+func (x *DeleteCostProductMasterResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCostProductMasterResponse.ProtoReflect.Descriptor instead.
+func (*DeleteCostProductMasterResponse) Descriptor() ([]byte, []int) {
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *DeleteCostProductMasterResponse) GetBase() *v1.BaseResponse {
+	if x != nil {
+		return x.Base
+	}
+	return nil
+}
+
 // RMDenierOverride is a per-product denier override for one RM (product or group).
 type RMDenierOverride struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
@@ -1924,7 +2137,7 @@ type RMDenierOverride struct {
 
 func (x *RMDenierOverride) Reset() {
 	*x = RMDenierOverride{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[25]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1936,7 +2149,7 @@ func (x *RMDenierOverride) String() string {
 func (*RMDenierOverride) ProtoMessage() {}
 
 func (x *RMDenierOverride) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[25]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1949,7 +2162,7 @@ func (x *RMDenierOverride) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RMDenierOverride.ProtoReflect.Descriptor instead.
 func (*RMDenierOverride) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{25}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RMDenierOverride) GetId() int64 {
@@ -2062,7 +2275,7 @@ type DuplicateProductRef struct {
 
 func (x *DuplicateProductRef) Reset() {
 	*x = DuplicateProductRef{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[26]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2074,7 +2287,7 @@ func (x *DuplicateProductRef) String() string {
 func (*DuplicateProductRef) ProtoMessage() {}
 
 func (x *DuplicateProductRef) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[26]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2087,7 +2300,7 @@ func (x *DuplicateProductRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DuplicateProductRef.ProtoReflect.Descriptor instead.
 func (*DuplicateProductRef) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{26}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DuplicateProductRef) GetProductSysId() int64 {
@@ -2120,7 +2333,7 @@ type ListRMDenierOverridesRequest struct {
 
 func (x *ListRMDenierOverridesRequest) Reset() {
 	*x = ListRMDenierOverridesRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[27]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2132,7 +2345,7 @@ func (x *ListRMDenierOverridesRequest) String() string {
 func (*ListRMDenierOverridesRequest) ProtoMessage() {}
 
 func (x *ListRMDenierOverridesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[27]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2145,7 +2358,7 @@ func (x *ListRMDenierOverridesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRMDenierOverridesRequest.ProtoReflect.Descriptor instead.
 func (*ListRMDenierOverridesRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{27}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListRMDenierOverridesRequest) GetProductSysId() int64 {
@@ -2166,7 +2379,7 @@ type ListRMDenierOverridesResponse struct {
 
 func (x *ListRMDenierOverridesResponse) Reset() {
 	*x = ListRMDenierOverridesResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[28]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2178,7 +2391,7 @@ func (x *ListRMDenierOverridesResponse) String() string {
 func (*ListRMDenierOverridesResponse) ProtoMessage() {}
 
 func (x *ListRMDenierOverridesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[28]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2191,7 +2404,7 @@ func (x *ListRMDenierOverridesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRMDenierOverridesResponse.ProtoReflect.Descriptor instead.
 func (*ListRMDenierOverridesResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{28}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListRMDenierOverridesResponse) GetBase() *v1.BaseResponse {
@@ -2228,7 +2441,7 @@ type ListCostProductRmUsagesRequest struct {
 
 func (x *ListCostProductRmUsagesRequest) Reset() {
 	*x = ListCostProductRmUsagesRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[29]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2453,7 @@ func (x *ListCostProductRmUsagesRequest) String() string {
 func (*ListCostProductRmUsagesRequest) ProtoMessage() {}
 
 func (x *ListCostProductRmUsagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[29]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2466,7 @@ func (x *ListCostProductRmUsagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCostProductRmUsagesRequest.ProtoReflect.Descriptor instead.
 func (*ListCostProductRmUsagesRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{29}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListCostProductRmUsagesRequest) GetProductSysId() int64 {
@@ -2305,7 +2518,7 @@ type CostProductRmUsage struct {
 
 func (x *CostProductRmUsage) Reset() {
 	*x = CostProductRmUsage{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[30]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2317,7 +2530,7 @@ func (x *CostProductRmUsage) String() string {
 func (*CostProductRmUsage) ProtoMessage() {}
 
 func (x *CostProductRmUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[30]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2330,7 +2543,7 @@ func (x *CostProductRmUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostProductRmUsage.ProtoReflect.Descriptor instead.
 func (*CostProductRmUsage) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{30}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CostProductRmUsage) GetParentProductSysId() int64 {
@@ -2428,7 +2641,7 @@ type ListCostProductRmUsagesResponse struct {
 
 func (x *ListCostProductRmUsagesResponse) Reset() {
 	*x = ListCostProductRmUsagesResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[31]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2440,7 +2653,7 @@ func (x *ListCostProductRmUsagesResponse) String() string {
 func (*ListCostProductRmUsagesResponse) ProtoMessage() {}
 
 func (x *ListCostProductRmUsagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[31]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2453,7 +2666,7 @@ func (x *ListCostProductRmUsagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCostProductRmUsagesResponse.ProtoReflect.Descriptor instead.
 func (*ListCostProductRmUsagesResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{31}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListCostProductRmUsagesResponse) GetBase() *v1.BaseResponse {
@@ -2492,7 +2705,7 @@ type UpsertRMDenierOverrideRequest struct {
 
 func (x *UpsertRMDenierOverrideRequest) Reset() {
 	*x = UpsertRMDenierOverrideRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[32]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2504,7 +2717,7 @@ func (x *UpsertRMDenierOverrideRequest) String() string {
 func (*UpsertRMDenierOverrideRequest) ProtoMessage() {}
 
 func (x *UpsertRMDenierOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[32]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2517,7 +2730,7 @@ func (x *UpsertRMDenierOverrideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertRMDenierOverrideRequest.ProtoReflect.Descriptor instead.
 func (*UpsertRMDenierOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{32}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpsertRMDenierOverrideRequest) GetProductSysId() int64 {
@@ -2580,7 +2793,7 @@ type UpsertRMDenierOverrideResponse struct {
 
 func (x *UpsertRMDenierOverrideResponse) Reset() {
 	*x = UpsertRMDenierOverrideResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[33]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2592,7 +2805,7 @@ func (x *UpsertRMDenierOverrideResponse) String() string {
 func (*UpsertRMDenierOverrideResponse) ProtoMessage() {}
 
 func (x *UpsertRMDenierOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[33]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2605,7 +2818,7 @@ func (x *UpsertRMDenierOverrideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertRMDenierOverrideResponse.ProtoReflect.Descriptor instead.
 func (*UpsertRMDenierOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{33}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *UpsertRMDenierOverrideResponse) GetBase() *v1.BaseResponse {
@@ -2642,7 +2855,7 @@ type DeleteRMDenierOverrideRequest struct {
 
 func (x *DeleteRMDenierOverrideRequest) Reset() {
 	*x = DeleteRMDenierOverrideRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[34]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2654,7 +2867,7 @@ func (x *DeleteRMDenierOverrideRequest) String() string {
 func (*DeleteRMDenierOverrideRequest) ProtoMessage() {}
 
 func (x *DeleteRMDenierOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[34]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2667,7 +2880,7 @@ func (x *DeleteRMDenierOverrideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRMDenierOverrideRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRMDenierOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{34}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DeleteRMDenierOverrideRequest) GetProductSysId() int64 {
@@ -2716,7 +2929,7 @@ type DeleteRMDenierOverrideResponse struct {
 
 func (x *DeleteRMDenierOverrideResponse) Reset() {
 	*x = DeleteRMDenierOverrideResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[35]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2728,7 +2941,7 @@ func (x *DeleteRMDenierOverrideResponse) String() string {
 func (*DeleteRMDenierOverrideResponse) ProtoMessage() {}
 
 func (x *DeleteRMDenierOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[35]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2741,7 +2954,7 @@ func (x *DeleteRMDenierOverrideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRMDenierOverrideResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRMDenierOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{35}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *DeleteRMDenierOverrideResponse) GetBase() *v1.BaseResponse {
@@ -2794,7 +3007,7 @@ type CostProductMbLink struct {
 
 func (x *CostProductMbLink) Reset() {
 	*x = CostProductMbLink{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[36]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2806,7 +3019,7 @@ func (x *CostProductMbLink) String() string {
 func (*CostProductMbLink) ProtoMessage() {}
 
 func (x *CostProductMbLink) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[36]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2819,7 +3032,7 @@ func (x *CostProductMbLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostProductMbLink.ProtoReflect.Descriptor instead.
 func (*CostProductMbLink) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{36}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CostProductMbLink) GetLinkSource() string {
@@ -2901,7 +3114,7 @@ type GetCostProductMbLinkRequest struct {
 
 func (x *GetCostProductMbLinkRequest) Reset() {
 	*x = GetCostProductMbLinkRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[37]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2913,7 +3126,7 @@ func (x *GetCostProductMbLinkRequest) String() string {
 func (*GetCostProductMbLinkRequest) ProtoMessage() {}
 
 func (x *GetCostProductMbLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[37]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2926,7 +3139,7 @@ func (x *GetCostProductMbLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCostProductMbLinkRequest.ProtoReflect.Descriptor instead.
 func (*GetCostProductMbLinkRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{37}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetCostProductMbLinkRequest) GetProductSysId() int64 {
@@ -2946,7 +3159,7 @@ type GetCostProductMbLinkResponse struct {
 
 func (x *GetCostProductMbLinkResponse) Reset() {
 	*x = GetCostProductMbLinkResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[38]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2958,7 +3171,7 @@ func (x *GetCostProductMbLinkResponse) String() string {
 func (*GetCostProductMbLinkResponse) ProtoMessage() {}
 
 func (x *GetCostProductMbLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[38]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2971,7 +3184,7 @@ func (x *GetCostProductMbLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCostProductMbLinkResponse.ProtoReflect.Descriptor instead.
 func (*GetCostProductMbLinkResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{38}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetCostProductMbLinkResponse) GetBase() *v1.BaseResponse {
@@ -2997,7 +3210,7 @@ type RelinkCostProductMbRequest struct {
 
 func (x *RelinkCostProductMbRequest) Reset() {
 	*x = RelinkCostProductMbRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[39]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3009,7 +3222,7 @@ func (x *RelinkCostProductMbRequest) String() string {
 func (*RelinkCostProductMbRequest) ProtoMessage() {}
 
 func (x *RelinkCostProductMbRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[39]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3022,7 +3235,7 @@ func (x *RelinkCostProductMbRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelinkCostProductMbRequest.ProtoReflect.Descriptor instead.
 func (*RelinkCostProductMbRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{39}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RelinkCostProductMbRequest) GetProductSysId() int64 {
@@ -3042,7 +3255,7 @@ type RelinkCostProductMbResponse struct {
 
 func (x *RelinkCostProductMbResponse) Reset() {
 	*x = RelinkCostProductMbResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[40]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3054,7 +3267,7 @@ func (x *RelinkCostProductMbResponse) String() string {
 func (*RelinkCostProductMbResponse) ProtoMessage() {}
 
 func (x *RelinkCostProductMbResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[40]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3067,7 +3280,7 @@ func (x *RelinkCostProductMbResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelinkCostProductMbResponse.ProtoReflect.Descriptor instead.
 func (*RelinkCostProductMbResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{40}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RelinkCostProductMbResponse) GetBase() *v1.BaseResponse {
@@ -3098,7 +3311,7 @@ type PreviewProductEtlFromOracleRequest struct {
 
 func (x *PreviewProductEtlFromOracleRequest) Reset() {
 	*x = PreviewProductEtlFromOracleRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[41]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3110,7 +3323,7 @@ func (x *PreviewProductEtlFromOracleRequest) String() string {
 func (*PreviewProductEtlFromOracleRequest) ProtoMessage() {}
 
 func (x *PreviewProductEtlFromOracleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[41]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3123,7 +3336,7 @@ func (x *PreviewProductEtlFromOracleRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use PreviewProductEtlFromOracleRequest.ProtoReflect.Descriptor instead.
 func (*PreviewProductEtlFromOracleRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{41}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *PreviewProductEtlFromOracleRequest) GetFromDate() string {
@@ -3171,7 +3384,7 @@ type ProductEtlRow struct {
 
 func (x *ProductEtlRow) Reset() {
 	*x = ProductEtlRow{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[42]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3183,7 +3396,7 @@ func (x *ProductEtlRow) String() string {
 func (*ProductEtlRow) ProtoMessage() {}
 
 func (x *ProductEtlRow) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[42]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3196,7 +3409,7 @@ func (x *ProductEtlRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductEtlRow.ProtoReflect.Descriptor instead.
 func (*ProductEtlRow) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{42}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ProductEtlRow) GetRowKey() string {
@@ -3299,7 +3512,7 @@ type ProductEtlCounts struct {
 
 func (x *ProductEtlCounts) Reset() {
 	*x = ProductEtlCounts{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[43]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3311,7 +3524,7 @@ func (x *ProductEtlCounts) String() string {
 func (*ProductEtlCounts) ProtoMessage() {}
 
 func (x *ProductEtlCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[43]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3324,7 +3537,7 @@ func (x *ProductEtlCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductEtlCounts.ProtoReflect.Descriptor instead.
 func (*ProductEtlCounts) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{43}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ProductEtlCounts) GetExists() int32 {
@@ -3391,7 +3604,7 @@ type ProductEtlPreview struct {
 
 func (x *ProductEtlPreview) Reset() {
 	*x = ProductEtlPreview{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[44]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3403,7 +3616,7 @@ func (x *ProductEtlPreview) String() string {
 func (*ProductEtlPreview) ProtoMessage() {}
 
 func (x *ProductEtlPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[44]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3416,7 +3629,7 @@ func (x *ProductEtlPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductEtlPreview.ProtoReflect.Descriptor instead.
 func (*ProductEtlPreview) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{44}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ProductEtlPreview) GetRunId() string {
@@ -3464,7 +3677,7 @@ type PreviewProductEtlFromOracleResponse struct {
 
 func (x *PreviewProductEtlFromOracleResponse) Reset() {
 	*x = PreviewProductEtlFromOracleResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[45]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3476,7 +3689,7 @@ func (x *PreviewProductEtlFromOracleResponse) String() string {
 func (*PreviewProductEtlFromOracleResponse) ProtoMessage() {}
 
 func (x *PreviewProductEtlFromOracleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[45]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3489,7 +3702,7 @@ func (x *PreviewProductEtlFromOracleResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use PreviewProductEtlFromOracleResponse.ProtoReflect.Descriptor instead.
 func (*PreviewProductEtlFromOracleResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{45}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *PreviewProductEtlFromOracleResponse) GetBase() *v1.BaseResponse {
@@ -3518,7 +3731,7 @@ type ApplyProductEtlFromOracleRequest struct {
 
 func (x *ApplyProductEtlFromOracleRequest) Reset() {
 	*x = ApplyProductEtlFromOracleRequest{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[46]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3530,7 +3743,7 @@ func (x *ApplyProductEtlFromOracleRequest) String() string {
 func (*ApplyProductEtlFromOracleRequest) ProtoMessage() {}
 
 func (x *ApplyProductEtlFromOracleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[46]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3543,7 +3756,7 @@ func (x *ApplyProductEtlFromOracleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyProductEtlFromOracleRequest.ProtoReflect.Descriptor instead.
 func (*ApplyProductEtlFromOracleRequest) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{46}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ApplyProductEtlFromOracleRequest) GetPreviewRunId() string {
@@ -3575,7 +3788,7 @@ type ProductEtlApplyRow struct {
 
 func (x *ProductEtlApplyRow) Reset() {
 	*x = ProductEtlApplyRow{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[47]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3587,7 +3800,7 @@ func (x *ProductEtlApplyRow) String() string {
 func (*ProductEtlApplyRow) ProtoMessage() {}
 
 func (x *ProductEtlApplyRow) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[47]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3600,7 +3813,7 @@ func (x *ProductEtlApplyRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductEtlApplyRow.ProtoReflect.Descriptor instead.
 func (*ProductEtlApplyRow) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{47}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ProductEtlApplyRow) GetRowKey() string {
@@ -3651,7 +3864,7 @@ type ProductEtlApplyResult struct {
 
 func (x *ProductEtlApplyResult) Reset() {
 	*x = ProductEtlApplyResult{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[48]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3663,7 +3876,7 @@ func (x *ProductEtlApplyResult) String() string {
 func (*ProductEtlApplyResult) ProtoMessage() {}
 
 func (x *ProductEtlApplyResult) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[48]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3676,7 +3889,7 @@ func (x *ProductEtlApplyResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductEtlApplyResult.ProtoReflect.Descriptor instead.
 func (*ProductEtlApplyResult) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{48}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ProductEtlApplyResult) GetRunId() string {
@@ -3724,7 +3937,7 @@ type ApplyProductEtlFromOracleResponse struct {
 
 func (x *ApplyProductEtlFromOracleResponse) Reset() {
 	*x = ApplyProductEtlFromOracleResponse{}
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[49]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3736,7 +3949,7 @@ func (x *ApplyProductEtlFromOracleResponse) String() string {
 func (*ApplyProductEtlFromOracleResponse) ProtoMessage() {}
 
 func (x *ApplyProductEtlFromOracleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_finance_v1_cost_product_master_proto_msgTypes[49]
+	mi := &file_finance_v1_cost_product_master_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3749,7 +3962,7 @@ func (x *ApplyProductEtlFromOracleResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ApplyProductEtlFromOracleResponse.ProtoReflect.Descriptor instead.
 func (*ApplyProductEtlFromOracleResponse) Descriptor() ([]byte, []int) {
-	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{49}
+	return file_finance_v1_cost_product_master_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ApplyProductEtlFromOracleResponse) GetBase() *v1.BaseResponse {
@@ -3946,7 +4159,20 @@ const file_finance_v1_cost_product_master_proto_rawDesc = "" +
 	"\x18DuplicateProductResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x12+\n" +
 	"\x12new_product_sys_id\x18\x02 \x01(\x03R\x0fnewProductSysId\x12(\n" +
-	"\x10new_product_code\x18\x03 \x01(\tR\x0enewProductCode\"\xd0\x03\n" +
+	"\x10new_product_code\x18\x03 \x01(\tR\x0enewProductCode\"\x85\x01\n" +
+	"\x18CopyProductParamsRequest\x12-\n" +
+	"\x0eproduct_sys_id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02(\x01R\fproductSysId\x12:\n" +
+	"\x15source_product_sys_id\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02(\x01R\x12sourceProductSysId\"\xc4\x01\n" +
+	"\x19CopyProductParamsResponse\x12+\n" +
+	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x12)\n" +
+	"\x10applicable_count\x18\x02 \x01(\x05R\x0fapplicableCount\x12\x1f\n" +
+	"\vvalue_count\x18\x03 \x01(\x05R\n" +
+	"valueCount\x12.\n" +
+	"\x13skipped_param_codes\x18\x04 \x03(\tR\x11skippedParamCodes\"O\n" +
+	"\x1eDeleteCostProductMasterRequest\x12-\n" +
+	"\x0eproduct_sys_id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02(\x01R\fproductSysId\"N\n" +
+	"\x1fDeleteCostProductMasterResponse\x12+\n" +
+	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\"\xd0\x03\n" +
 	"\x10RMDenierOverride\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12$\n" +
 	"\x0eproduct_sys_id\x18\x02 \x01(\x03R\fproductSysId\x12\x17\n" +
@@ -4107,7 +4333,7 @@ const file_finance_v1_cost_product_master_proto_rawDesc = "" +
 	"\x04rows\x18\x05 \x03(\v2\x1e.finance.v1.ProductEtlApplyRowR\x04rows\"\x87\x01\n" +
 	"!ApplyProductEtlFromOracleResponse\x12+\n" +
 	"\x04base\x18\x01 \x01(\v2\x17.common.v1.BaseResponseR\x04base\x125\n" +
-	"\x04data\x18\x02 \x01(\v2!.finance.v1.ProductEtlApplyResultR\x04data2\x8f\x1d\n" +
+	"\x04data\x18\x02 \x01(\v2!.finance.v1.ProductEtlApplyResultR\x04data2\xfc\x1f\n" +
 	"\x18CostProductMasterService\x12\xa2\x01\n" +
 	"\x17CreateCostProductMaster\x12*.finance.v1.CreateCostProductMasterRequest\x1a+.finance.v1.CreateCostProductMasterResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/api/v1/finance/cost-product-master\x12\xa7\x01\n" +
 	"\x14GetCostProductMaster\x12'.finance.v1.GetCostProductMasterRequest\x1a(.finance.v1.GetCostProductMasterResponse\"<\x82\xd3\xe4\x93\x026\x124/api/v1/finance/cost-product-master/{product_sys_id}\x12\xbf\x01\n" +
@@ -4120,7 +4346,9 @@ const file_finance_v1_cost_product_master_proto_rawDesc = "" +
 	"\x18ExportCostProductMasters\x12+.finance.v1.ExportCostProductMastersRequest\x1a,.finance.v1.ExportCostProductMastersResponse\"3\x82\xd3\xe4\x93\x02-\x12+/api/v1/finance/cost-product-masters/export\x12\xad\x01\n" +
 	"\x18ImportCostProductMasters\x12+.finance.v1.ImportCostProductMastersRequest\x1a,.finance.v1.ImportCostProductMastersResponse\"6\x82\xd3\xe4\x93\x020:\x01*\"+/api/v1/finance/cost-product-masters/import\x12\xc7\x01\n" +
 	"!DownloadCostProductMasterTemplate\x124.finance.v1.DownloadCostProductMasterTemplateRequest\x1a5.finance.v1.DownloadCostProductMasterTemplateResponse\"5\x82\xd3\xe4\x93\x02/\x12-/api/v1/finance/cost-product-masters/template\x12\xa8\x01\n" +
-	"\x10DuplicateProduct\x12#.finance.v1.DuplicateProductRequest\x1a$.finance.v1.DuplicateProductResponse\"I\x82\xd3\xe4\x93\x02C:\x01*\">/api/v1/finance/cost-product-master/{product_sys_id}/duplicate\x12\xbe\x01\n" +
+	"\x10DuplicateProduct\x12#.finance.v1.DuplicateProductRequest\x1a$.finance.v1.DuplicateProductResponse\"I\x82\xd3\xe4\x93\x02C:\x01*\">/api/v1/finance/cost-product-master/{product_sys_id}/duplicate\x12\xad\x01\n" +
+	"\x11CopyProductParams\x12$.finance.v1.CopyProductParamsRequest\x1a%.finance.v1.CopyProductParamsResponse\"K\x82\xd3\xe4\x93\x02E:\x01*\"@/api/v1/finance/cost-product-master/{product_sys_id}/copy-params\x12\xba\x01\n" +
+	"\x17DeleteCostProductMaster\x12*.finance.v1.DeleteCostProductMasterRequest\x1a+.finance.v1.DeleteCostProductMasterResponse\"F\x82\xd3\xe4\x93\x02@:\x01*\";/api/v1/finance/cost-product-master/{product_sys_id}/delete\x12\xbe\x01\n" +
 	"\x15ListRMDenierOverrides\x12(.finance.v1.ListRMDenierOverridesRequest\x1a).finance.v1.ListRMDenierOverridesResponse\"P\x82\xd3\xe4\x93\x02J\x12H/api/v1/finance/cost-product-master/{product_sys_id}/rm-denier-overrides\x12\xba\x01\n" +
 	"\x17ListCostProductRmUsages\x12*.finance.v1.ListCostProductRmUsagesRequest\x1a+.finance.v1.ListCostProductRmUsagesResponse\"F\x82\xd3\xe4\x93\x02@\x12>/api/v1/finance/cost-product-master/{product_sys_id}/rm-usages\x12\xc4\x01\n" +
 	"\x16UpsertRMDenierOverride\x12).finance.v1.UpsertRMDenierOverrideRequest\x1a*.finance.v1.UpsertRMDenierOverrideResponse\"S\x82\xd3\xe4\x93\x02M:\x01*\"H/api/v1/finance/cost-product-master/{product_sys_id}/rm-denier-overrides\x12\xc1\x01\n" +
@@ -4145,7 +4373,7 @@ func file_finance_v1_cost_product_master_proto_rawDescGZIP() []byte {
 	return file_finance_v1_cost_product_master_proto_rawDescData
 }
 
-var file_finance_v1_cost_product_master_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_finance_v1_cost_product_master_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_finance_v1_cost_product_master_proto_goTypes = []any{
 	(*CostProductMaster)(nil),                         // 0: finance.v1.CostProductMaster
 	(*CreateCostProductMasterRequest)(nil),            // 1: finance.v1.CreateCostProductMasterRequest
@@ -4172,125 +4400,135 @@ var file_finance_v1_cost_product_master_proto_goTypes = []any{
 	(*DownloadCostProductMasterTemplateResponse)(nil), // 22: finance.v1.DownloadCostProductMasterTemplateResponse
 	(*DuplicateProductRequest)(nil),                   // 23: finance.v1.DuplicateProductRequest
 	(*DuplicateProductResponse)(nil),                  // 24: finance.v1.DuplicateProductResponse
-	(*RMDenierOverride)(nil),                          // 25: finance.v1.RMDenierOverride
-	(*DuplicateProductRef)(nil),                       // 26: finance.v1.DuplicateProductRef
-	(*ListRMDenierOverridesRequest)(nil),              // 27: finance.v1.ListRMDenierOverridesRequest
-	(*ListRMDenierOverridesResponse)(nil),             // 28: finance.v1.ListRMDenierOverridesResponse
-	(*ListCostProductRmUsagesRequest)(nil),            // 29: finance.v1.ListCostProductRmUsagesRequest
-	(*CostProductRmUsage)(nil),                        // 30: finance.v1.CostProductRmUsage
-	(*ListCostProductRmUsagesResponse)(nil),           // 31: finance.v1.ListCostProductRmUsagesResponse
-	(*UpsertRMDenierOverrideRequest)(nil),             // 32: finance.v1.UpsertRMDenierOverrideRequest
-	(*UpsertRMDenierOverrideResponse)(nil),            // 33: finance.v1.UpsertRMDenierOverrideResponse
-	(*DeleteRMDenierOverrideRequest)(nil),             // 34: finance.v1.DeleteRMDenierOverrideRequest
-	(*DeleteRMDenierOverrideResponse)(nil),            // 35: finance.v1.DeleteRMDenierOverrideResponse
-	(*CostProductMbLink)(nil),                         // 36: finance.v1.CostProductMbLink
-	(*GetCostProductMbLinkRequest)(nil),               // 37: finance.v1.GetCostProductMbLinkRequest
-	(*GetCostProductMbLinkResponse)(nil),              // 38: finance.v1.GetCostProductMbLinkResponse
-	(*RelinkCostProductMbRequest)(nil),                // 39: finance.v1.RelinkCostProductMbRequest
-	(*RelinkCostProductMbResponse)(nil),               // 40: finance.v1.RelinkCostProductMbResponse
-	(*PreviewProductEtlFromOracleRequest)(nil),        // 41: finance.v1.PreviewProductEtlFromOracleRequest
-	(*ProductEtlRow)(nil),                             // 42: finance.v1.ProductEtlRow
-	(*ProductEtlCounts)(nil),                          // 43: finance.v1.ProductEtlCounts
-	(*ProductEtlPreview)(nil),                         // 44: finance.v1.ProductEtlPreview
-	(*PreviewProductEtlFromOracleResponse)(nil),       // 45: finance.v1.PreviewProductEtlFromOracleResponse
-	(*ApplyProductEtlFromOracleRequest)(nil),          // 46: finance.v1.ApplyProductEtlFromOracleRequest
-	(*ProductEtlApplyRow)(nil),                        // 47: finance.v1.ProductEtlApplyRow
-	(*ProductEtlApplyResult)(nil),                     // 48: finance.v1.ProductEtlApplyResult
-	(*ApplyProductEtlFromOracleResponse)(nil),         // 49: finance.v1.ApplyProductEtlFromOracleResponse
-	(*v1.AuditInfo)(nil),                              // 50: common.v1.AuditInfo
-	(*v1.BaseResponse)(nil),                           // 51: common.v1.BaseResponse
-	(*v1.PaginationRequest)(nil),                      // 52: common.v1.PaginationRequest
-	(*v1.PaginationResponse)(nil),                     // 53: common.v1.PaginationResponse
+	(*CopyProductParamsRequest)(nil),                  // 25: finance.v1.CopyProductParamsRequest
+	(*CopyProductParamsResponse)(nil),                 // 26: finance.v1.CopyProductParamsResponse
+	(*DeleteCostProductMasterRequest)(nil),            // 27: finance.v1.DeleteCostProductMasterRequest
+	(*DeleteCostProductMasterResponse)(nil),           // 28: finance.v1.DeleteCostProductMasterResponse
+	(*RMDenierOverride)(nil),                          // 29: finance.v1.RMDenierOverride
+	(*DuplicateProductRef)(nil),                       // 30: finance.v1.DuplicateProductRef
+	(*ListRMDenierOverridesRequest)(nil),              // 31: finance.v1.ListRMDenierOverridesRequest
+	(*ListRMDenierOverridesResponse)(nil),             // 32: finance.v1.ListRMDenierOverridesResponse
+	(*ListCostProductRmUsagesRequest)(nil),            // 33: finance.v1.ListCostProductRmUsagesRequest
+	(*CostProductRmUsage)(nil),                        // 34: finance.v1.CostProductRmUsage
+	(*ListCostProductRmUsagesResponse)(nil),           // 35: finance.v1.ListCostProductRmUsagesResponse
+	(*UpsertRMDenierOverrideRequest)(nil),             // 36: finance.v1.UpsertRMDenierOverrideRequest
+	(*UpsertRMDenierOverrideResponse)(nil),            // 37: finance.v1.UpsertRMDenierOverrideResponse
+	(*DeleteRMDenierOverrideRequest)(nil),             // 38: finance.v1.DeleteRMDenierOverrideRequest
+	(*DeleteRMDenierOverrideResponse)(nil),            // 39: finance.v1.DeleteRMDenierOverrideResponse
+	(*CostProductMbLink)(nil),                         // 40: finance.v1.CostProductMbLink
+	(*GetCostProductMbLinkRequest)(nil),               // 41: finance.v1.GetCostProductMbLinkRequest
+	(*GetCostProductMbLinkResponse)(nil),              // 42: finance.v1.GetCostProductMbLinkResponse
+	(*RelinkCostProductMbRequest)(nil),                // 43: finance.v1.RelinkCostProductMbRequest
+	(*RelinkCostProductMbResponse)(nil),               // 44: finance.v1.RelinkCostProductMbResponse
+	(*PreviewProductEtlFromOracleRequest)(nil),        // 45: finance.v1.PreviewProductEtlFromOracleRequest
+	(*ProductEtlRow)(nil),                             // 46: finance.v1.ProductEtlRow
+	(*ProductEtlCounts)(nil),                          // 47: finance.v1.ProductEtlCounts
+	(*ProductEtlPreview)(nil),                         // 48: finance.v1.ProductEtlPreview
+	(*PreviewProductEtlFromOracleResponse)(nil),       // 49: finance.v1.PreviewProductEtlFromOracleResponse
+	(*ApplyProductEtlFromOracleRequest)(nil),          // 50: finance.v1.ApplyProductEtlFromOracleRequest
+	(*ProductEtlApplyRow)(nil),                        // 51: finance.v1.ProductEtlApplyRow
+	(*ProductEtlApplyResult)(nil),                     // 52: finance.v1.ProductEtlApplyResult
+	(*ApplyProductEtlFromOracleResponse)(nil),         // 53: finance.v1.ApplyProductEtlFromOracleResponse
+	(*v1.AuditInfo)(nil),                              // 54: common.v1.AuditInfo
+	(*v1.BaseResponse)(nil),                           // 55: common.v1.BaseResponse
+	(*v1.PaginationRequest)(nil),                      // 56: common.v1.PaginationRequest
+	(*v1.PaginationResponse)(nil),                     // 57: common.v1.PaginationResponse
 }
 var file_finance_v1_cost_product_master_proto_depIdxs = []int32{
-	50, // 0: finance.v1.CostProductMaster.audit:type_name -> common.v1.AuditInfo
-	51, // 1: finance.v1.CreateCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
+	54, // 0: finance.v1.CostProductMaster.audit:type_name -> common.v1.AuditInfo
+	55, // 1: finance.v1.CreateCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
 	0,  // 2: finance.v1.CreateCostProductMasterResponse.data:type_name -> finance.v1.CostProductMaster
-	51, // 3: finance.v1.GetCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
+	55, // 3: finance.v1.GetCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
 	0,  // 4: finance.v1.GetCostProductMasterResponse.data:type_name -> finance.v1.CostProductMaster
-	51, // 5: finance.v1.GetCostProductMasterByCodeResponse.base:type_name -> common.v1.BaseResponse
+	55, // 5: finance.v1.GetCostProductMasterByCodeResponse.base:type_name -> common.v1.BaseResponse
 	0,  // 6: finance.v1.GetCostProductMasterByCodeResponse.data:type_name -> finance.v1.CostProductMaster
-	51, // 7: finance.v1.UpdateCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
+	55, // 7: finance.v1.UpdateCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
 	0,  // 8: finance.v1.UpdateCostProductMasterResponse.data:type_name -> finance.v1.CostProductMaster
-	51, // 9: finance.v1.UpdateCostProductMasterErpLinkageResponse.base:type_name -> common.v1.BaseResponse
+	55, // 9: finance.v1.UpdateCostProductMasterErpLinkageResponse.base:type_name -> common.v1.BaseResponse
 	0,  // 10: finance.v1.UpdateCostProductMasterErpLinkageResponse.data:type_name -> finance.v1.CostProductMaster
-	51, // 11: finance.v1.DeactivateCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
-	51, // 12: finance.v1.UnlockCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
+	55, // 11: finance.v1.DeactivateCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
+	55, // 12: finance.v1.UnlockCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
 	0,  // 13: finance.v1.UnlockCostProductMasterResponse.data:type_name -> finance.v1.CostProductMaster
-	52, // 14: finance.v1.ListCostProductMastersRequest.pagination:type_name -> common.v1.PaginationRequest
-	51, // 15: finance.v1.ListCostProductMastersResponse.base:type_name -> common.v1.BaseResponse
+	56, // 14: finance.v1.ListCostProductMastersRequest.pagination:type_name -> common.v1.PaginationRequest
+	55, // 15: finance.v1.ListCostProductMastersResponse.base:type_name -> common.v1.BaseResponse
 	0,  // 16: finance.v1.ListCostProductMastersResponse.data:type_name -> finance.v1.CostProductMaster
-	53, // 17: finance.v1.ListCostProductMastersResponse.pagination:type_name -> common.v1.PaginationResponse
-	51, // 18: finance.v1.ExportCostProductMastersResponse.base:type_name -> common.v1.BaseResponse
-	51, // 19: finance.v1.ImportCostProductMastersResponse.base:type_name -> common.v1.BaseResponse
-	51, // 20: finance.v1.DownloadCostProductMasterTemplateResponse.base:type_name -> common.v1.BaseResponse
-	51, // 21: finance.v1.DuplicateProductResponse.base:type_name -> common.v1.BaseResponse
-	51, // 22: finance.v1.ListRMDenierOverridesResponse.base:type_name -> common.v1.BaseResponse
-	25, // 23: finance.v1.ListRMDenierOverridesResponse.data:type_name -> finance.v1.RMDenierOverride
-	26, // 24: finance.v1.ListRMDenierOverridesResponse.duplicate_products:type_name -> finance.v1.DuplicateProductRef
-	52, // 25: finance.v1.ListCostProductRmUsagesRequest.pagination:type_name -> common.v1.PaginationRequest
-	51, // 26: finance.v1.ListCostProductRmUsagesResponse.base:type_name -> common.v1.BaseResponse
-	30, // 27: finance.v1.ListCostProductRmUsagesResponse.data:type_name -> finance.v1.CostProductRmUsage
-	53, // 28: finance.v1.ListCostProductRmUsagesResponse.pagination:type_name -> common.v1.PaginationResponse
-	51, // 29: finance.v1.UpsertRMDenierOverrideResponse.base:type_name -> common.v1.BaseResponse
-	25, // 30: finance.v1.UpsertRMDenierOverrideResponse.data:type_name -> finance.v1.RMDenierOverride
-	51, // 31: finance.v1.DeleteRMDenierOverrideResponse.base:type_name -> common.v1.BaseResponse
-	51, // 32: finance.v1.GetCostProductMbLinkResponse.base:type_name -> common.v1.BaseResponse
-	36, // 33: finance.v1.GetCostProductMbLinkResponse.data:type_name -> finance.v1.CostProductMbLink
-	51, // 34: finance.v1.RelinkCostProductMbResponse.base:type_name -> common.v1.BaseResponse
-	36, // 35: finance.v1.RelinkCostProductMbResponse.data:type_name -> finance.v1.CostProductMbLink
-	42, // 36: finance.v1.ProductEtlPreview.rows:type_name -> finance.v1.ProductEtlRow
-	43, // 37: finance.v1.ProductEtlPreview.counts:type_name -> finance.v1.ProductEtlCounts
-	51, // 38: finance.v1.PreviewProductEtlFromOracleResponse.base:type_name -> common.v1.BaseResponse
-	44, // 39: finance.v1.PreviewProductEtlFromOracleResponse.data:type_name -> finance.v1.ProductEtlPreview
-	47, // 40: finance.v1.ProductEtlApplyResult.rows:type_name -> finance.v1.ProductEtlApplyRow
-	51, // 41: finance.v1.ApplyProductEtlFromOracleResponse.base:type_name -> common.v1.BaseResponse
-	48, // 42: finance.v1.ApplyProductEtlFromOracleResponse.data:type_name -> finance.v1.ProductEtlApplyResult
-	1,  // 43: finance.v1.CostProductMasterService.CreateCostProductMaster:input_type -> finance.v1.CreateCostProductMasterRequest
-	3,  // 44: finance.v1.CostProductMasterService.GetCostProductMaster:input_type -> finance.v1.GetCostProductMasterRequest
-	5,  // 45: finance.v1.CostProductMasterService.GetCostProductMasterByCode:input_type -> finance.v1.GetCostProductMasterByCodeRequest
-	7,  // 46: finance.v1.CostProductMasterService.UpdateCostProductMaster:input_type -> finance.v1.UpdateCostProductMasterRequest
-	9,  // 47: finance.v1.CostProductMasterService.UpdateCostProductMasterErpLinkage:input_type -> finance.v1.UpdateCostProductMasterErpLinkageRequest
-	11, // 48: finance.v1.CostProductMasterService.DeactivateCostProductMaster:input_type -> finance.v1.DeactivateCostProductMasterRequest
-	13, // 49: finance.v1.CostProductMasterService.UnlockCostProductMaster:input_type -> finance.v1.UnlockCostProductMasterRequest
-	15, // 50: finance.v1.CostProductMasterService.ListCostProductMasters:input_type -> finance.v1.ListCostProductMastersRequest
-	17, // 51: finance.v1.CostProductMasterService.ExportCostProductMasters:input_type -> finance.v1.ExportCostProductMastersRequest
-	19, // 52: finance.v1.CostProductMasterService.ImportCostProductMasters:input_type -> finance.v1.ImportCostProductMastersRequest
-	21, // 53: finance.v1.CostProductMasterService.DownloadCostProductMasterTemplate:input_type -> finance.v1.DownloadCostProductMasterTemplateRequest
-	23, // 54: finance.v1.CostProductMasterService.DuplicateProduct:input_type -> finance.v1.DuplicateProductRequest
-	27, // 55: finance.v1.CostProductMasterService.ListRMDenierOverrides:input_type -> finance.v1.ListRMDenierOverridesRequest
-	29, // 56: finance.v1.CostProductMasterService.ListCostProductRmUsages:input_type -> finance.v1.ListCostProductRmUsagesRequest
-	32, // 57: finance.v1.CostProductMasterService.UpsertRMDenierOverride:input_type -> finance.v1.UpsertRMDenierOverrideRequest
-	34, // 58: finance.v1.CostProductMasterService.DeleteRMDenierOverride:input_type -> finance.v1.DeleteRMDenierOverrideRequest
-	37, // 59: finance.v1.CostProductMasterService.GetCostProductMbLink:input_type -> finance.v1.GetCostProductMbLinkRequest
-	39, // 60: finance.v1.CostProductMasterService.RelinkCostProductMb:input_type -> finance.v1.RelinkCostProductMbRequest
-	41, // 61: finance.v1.CostProductMasterService.PreviewProductEtlFromOracle:input_type -> finance.v1.PreviewProductEtlFromOracleRequest
-	46, // 62: finance.v1.CostProductMasterService.ApplyProductEtlFromOracle:input_type -> finance.v1.ApplyProductEtlFromOracleRequest
-	2,  // 63: finance.v1.CostProductMasterService.CreateCostProductMaster:output_type -> finance.v1.CreateCostProductMasterResponse
-	4,  // 64: finance.v1.CostProductMasterService.GetCostProductMaster:output_type -> finance.v1.GetCostProductMasterResponse
-	6,  // 65: finance.v1.CostProductMasterService.GetCostProductMasterByCode:output_type -> finance.v1.GetCostProductMasterByCodeResponse
-	8,  // 66: finance.v1.CostProductMasterService.UpdateCostProductMaster:output_type -> finance.v1.UpdateCostProductMasterResponse
-	10, // 67: finance.v1.CostProductMasterService.UpdateCostProductMasterErpLinkage:output_type -> finance.v1.UpdateCostProductMasterErpLinkageResponse
-	12, // 68: finance.v1.CostProductMasterService.DeactivateCostProductMaster:output_type -> finance.v1.DeactivateCostProductMasterResponse
-	14, // 69: finance.v1.CostProductMasterService.UnlockCostProductMaster:output_type -> finance.v1.UnlockCostProductMasterResponse
-	16, // 70: finance.v1.CostProductMasterService.ListCostProductMasters:output_type -> finance.v1.ListCostProductMastersResponse
-	18, // 71: finance.v1.CostProductMasterService.ExportCostProductMasters:output_type -> finance.v1.ExportCostProductMastersResponse
-	20, // 72: finance.v1.CostProductMasterService.ImportCostProductMasters:output_type -> finance.v1.ImportCostProductMastersResponse
-	22, // 73: finance.v1.CostProductMasterService.DownloadCostProductMasterTemplate:output_type -> finance.v1.DownloadCostProductMasterTemplateResponse
-	24, // 74: finance.v1.CostProductMasterService.DuplicateProduct:output_type -> finance.v1.DuplicateProductResponse
-	28, // 75: finance.v1.CostProductMasterService.ListRMDenierOverrides:output_type -> finance.v1.ListRMDenierOverridesResponse
-	31, // 76: finance.v1.CostProductMasterService.ListCostProductRmUsages:output_type -> finance.v1.ListCostProductRmUsagesResponse
-	33, // 77: finance.v1.CostProductMasterService.UpsertRMDenierOverride:output_type -> finance.v1.UpsertRMDenierOverrideResponse
-	35, // 78: finance.v1.CostProductMasterService.DeleteRMDenierOverride:output_type -> finance.v1.DeleteRMDenierOverrideResponse
-	38, // 79: finance.v1.CostProductMasterService.GetCostProductMbLink:output_type -> finance.v1.GetCostProductMbLinkResponse
-	40, // 80: finance.v1.CostProductMasterService.RelinkCostProductMb:output_type -> finance.v1.RelinkCostProductMbResponse
-	45, // 81: finance.v1.CostProductMasterService.PreviewProductEtlFromOracle:output_type -> finance.v1.PreviewProductEtlFromOracleResponse
-	49, // 82: finance.v1.CostProductMasterService.ApplyProductEtlFromOracle:output_type -> finance.v1.ApplyProductEtlFromOracleResponse
-	63, // [63:83] is the sub-list for method output_type
-	43, // [43:63] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	57, // 17: finance.v1.ListCostProductMastersResponse.pagination:type_name -> common.v1.PaginationResponse
+	55, // 18: finance.v1.ExportCostProductMastersResponse.base:type_name -> common.v1.BaseResponse
+	55, // 19: finance.v1.ImportCostProductMastersResponse.base:type_name -> common.v1.BaseResponse
+	55, // 20: finance.v1.DownloadCostProductMasterTemplateResponse.base:type_name -> common.v1.BaseResponse
+	55, // 21: finance.v1.DuplicateProductResponse.base:type_name -> common.v1.BaseResponse
+	55, // 22: finance.v1.CopyProductParamsResponse.base:type_name -> common.v1.BaseResponse
+	55, // 23: finance.v1.DeleteCostProductMasterResponse.base:type_name -> common.v1.BaseResponse
+	55, // 24: finance.v1.ListRMDenierOverridesResponse.base:type_name -> common.v1.BaseResponse
+	29, // 25: finance.v1.ListRMDenierOverridesResponse.data:type_name -> finance.v1.RMDenierOverride
+	30, // 26: finance.v1.ListRMDenierOverridesResponse.duplicate_products:type_name -> finance.v1.DuplicateProductRef
+	56, // 27: finance.v1.ListCostProductRmUsagesRequest.pagination:type_name -> common.v1.PaginationRequest
+	55, // 28: finance.v1.ListCostProductRmUsagesResponse.base:type_name -> common.v1.BaseResponse
+	34, // 29: finance.v1.ListCostProductRmUsagesResponse.data:type_name -> finance.v1.CostProductRmUsage
+	57, // 30: finance.v1.ListCostProductRmUsagesResponse.pagination:type_name -> common.v1.PaginationResponse
+	55, // 31: finance.v1.UpsertRMDenierOverrideResponse.base:type_name -> common.v1.BaseResponse
+	29, // 32: finance.v1.UpsertRMDenierOverrideResponse.data:type_name -> finance.v1.RMDenierOverride
+	55, // 33: finance.v1.DeleteRMDenierOverrideResponse.base:type_name -> common.v1.BaseResponse
+	55, // 34: finance.v1.GetCostProductMbLinkResponse.base:type_name -> common.v1.BaseResponse
+	40, // 35: finance.v1.GetCostProductMbLinkResponse.data:type_name -> finance.v1.CostProductMbLink
+	55, // 36: finance.v1.RelinkCostProductMbResponse.base:type_name -> common.v1.BaseResponse
+	40, // 37: finance.v1.RelinkCostProductMbResponse.data:type_name -> finance.v1.CostProductMbLink
+	46, // 38: finance.v1.ProductEtlPreview.rows:type_name -> finance.v1.ProductEtlRow
+	47, // 39: finance.v1.ProductEtlPreview.counts:type_name -> finance.v1.ProductEtlCounts
+	55, // 40: finance.v1.PreviewProductEtlFromOracleResponse.base:type_name -> common.v1.BaseResponse
+	48, // 41: finance.v1.PreviewProductEtlFromOracleResponse.data:type_name -> finance.v1.ProductEtlPreview
+	51, // 42: finance.v1.ProductEtlApplyResult.rows:type_name -> finance.v1.ProductEtlApplyRow
+	55, // 43: finance.v1.ApplyProductEtlFromOracleResponse.base:type_name -> common.v1.BaseResponse
+	52, // 44: finance.v1.ApplyProductEtlFromOracleResponse.data:type_name -> finance.v1.ProductEtlApplyResult
+	1,  // 45: finance.v1.CostProductMasterService.CreateCostProductMaster:input_type -> finance.v1.CreateCostProductMasterRequest
+	3,  // 46: finance.v1.CostProductMasterService.GetCostProductMaster:input_type -> finance.v1.GetCostProductMasterRequest
+	5,  // 47: finance.v1.CostProductMasterService.GetCostProductMasterByCode:input_type -> finance.v1.GetCostProductMasterByCodeRequest
+	7,  // 48: finance.v1.CostProductMasterService.UpdateCostProductMaster:input_type -> finance.v1.UpdateCostProductMasterRequest
+	9,  // 49: finance.v1.CostProductMasterService.UpdateCostProductMasterErpLinkage:input_type -> finance.v1.UpdateCostProductMasterErpLinkageRequest
+	11, // 50: finance.v1.CostProductMasterService.DeactivateCostProductMaster:input_type -> finance.v1.DeactivateCostProductMasterRequest
+	13, // 51: finance.v1.CostProductMasterService.UnlockCostProductMaster:input_type -> finance.v1.UnlockCostProductMasterRequest
+	15, // 52: finance.v1.CostProductMasterService.ListCostProductMasters:input_type -> finance.v1.ListCostProductMastersRequest
+	17, // 53: finance.v1.CostProductMasterService.ExportCostProductMasters:input_type -> finance.v1.ExportCostProductMastersRequest
+	19, // 54: finance.v1.CostProductMasterService.ImportCostProductMasters:input_type -> finance.v1.ImportCostProductMastersRequest
+	21, // 55: finance.v1.CostProductMasterService.DownloadCostProductMasterTemplate:input_type -> finance.v1.DownloadCostProductMasterTemplateRequest
+	23, // 56: finance.v1.CostProductMasterService.DuplicateProduct:input_type -> finance.v1.DuplicateProductRequest
+	25, // 57: finance.v1.CostProductMasterService.CopyProductParams:input_type -> finance.v1.CopyProductParamsRequest
+	27, // 58: finance.v1.CostProductMasterService.DeleteCostProductMaster:input_type -> finance.v1.DeleteCostProductMasterRequest
+	31, // 59: finance.v1.CostProductMasterService.ListRMDenierOverrides:input_type -> finance.v1.ListRMDenierOverridesRequest
+	33, // 60: finance.v1.CostProductMasterService.ListCostProductRmUsages:input_type -> finance.v1.ListCostProductRmUsagesRequest
+	36, // 61: finance.v1.CostProductMasterService.UpsertRMDenierOverride:input_type -> finance.v1.UpsertRMDenierOverrideRequest
+	38, // 62: finance.v1.CostProductMasterService.DeleteRMDenierOverride:input_type -> finance.v1.DeleteRMDenierOverrideRequest
+	41, // 63: finance.v1.CostProductMasterService.GetCostProductMbLink:input_type -> finance.v1.GetCostProductMbLinkRequest
+	43, // 64: finance.v1.CostProductMasterService.RelinkCostProductMb:input_type -> finance.v1.RelinkCostProductMbRequest
+	45, // 65: finance.v1.CostProductMasterService.PreviewProductEtlFromOracle:input_type -> finance.v1.PreviewProductEtlFromOracleRequest
+	50, // 66: finance.v1.CostProductMasterService.ApplyProductEtlFromOracle:input_type -> finance.v1.ApplyProductEtlFromOracleRequest
+	2,  // 67: finance.v1.CostProductMasterService.CreateCostProductMaster:output_type -> finance.v1.CreateCostProductMasterResponse
+	4,  // 68: finance.v1.CostProductMasterService.GetCostProductMaster:output_type -> finance.v1.GetCostProductMasterResponse
+	6,  // 69: finance.v1.CostProductMasterService.GetCostProductMasterByCode:output_type -> finance.v1.GetCostProductMasterByCodeResponse
+	8,  // 70: finance.v1.CostProductMasterService.UpdateCostProductMaster:output_type -> finance.v1.UpdateCostProductMasterResponse
+	10, // 71: finance.v1.CostProductMasterService.UpdateCostProductMasterErpLinkage:output_type -> finance.v1.UpdateCostProductMasterErpLinkageResponse
+	12, // 72: finance.v1.CostProductMasterService.DeactivateCostProductMaster:output_type -> finance.v1.DeactivateCostProductMasterResponse
+	14, // 73: finance.v1.CostProductMasterService.UnlockCostProductMaster:output_type -> finance.v1.UnlockCostProductMasterResponse
+	16, // 74: finance.v1.CostProductMasterService.ListCostProductMasters:output_type -> finance.v1.ListCostProductMastersResponse
+	18, // 75: finance.v1.CostProductMasterService.ExportCostProductMasters:output_type -> finance.v1.ExportCostProductMastersResponse
+	20, // 76: finance.v1.CostProductMasterService.ImportCostProductMasters:output_type -> finance.v1.ImportCostProductMastersResponse
+	22, // 77: finance.v1.CostProductMasterService.DownloadCostProductMasterTemplate:output_type -> finance.v1.DownloadCostProductMasterTemplateResponse
+	24, // 78: finance.v1.CostProductMasterService.DuplicateProduct:output_type -> finance.v1.DuplicateProductResponse
+	26, // 79: finance.v1.CostProductMasterService.CopyProductParams:output_type -> finance.v1.CopyProductParamsResponse
+	28, // 80: finance.v1.CostProductMasterService.DeleteCostProductMaster:output_type -> finance.v1.DeleteCostProductMasterResponse
+	32, // 81: finance.v1.CostProductMasterService.ListRMDenierOverrides:output_type -> finance.v1.ListRMDenierOverridesResponse
+	35, // 82: finance.v1.CostProductMasterService.ListCostProductRmUsages:output_type -> finance.v1.ListCostProductRmUsagesResponse
+	37, // 83: finance.v1.CostProductMasterService.UpsertRMDenierOverride:output_type -> finance.v1.UpsertRMDenierOverrideResponse
+	39, // 84: finance.v1.CostProductMasterService.DeleteRMDenierOverride:output_type -> finance.v1.DeleteRMDenierOverrideResponse
+	42, // 85: finance.v1.CostProductMasterService.GetCostProductMbLink:output_type -> finance.v1.GetCostProductMbLinkResponse
+	44, // 86: finance.v1.CostProductMasterService.RelinkCostProductMb:output_type -> finance.v1.RelinkCostProductMbResponse
+	49, // 87: finance.v1.CostProductMasterService.PreviewProductEtlFromOracle:output_type -> finance.v1.PreviewProductEtlFromOracleResponse
+	53, // 88: finance.v1.CostProductMasterService.ApplyProductEtlFromOracle:output_type -> finance.v1.ApplyProductEtlFromOracleResponse
+	67, // [67:89] is the sub-list for method output_type
+	45, // [45:67] is the sub-list for method input_type
+	45, // [45:45] is the sub-list for extension type_name
+	45, // [45:45] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_finance_v1_cost_product_master_proto_init() }
@@ -4306,7 +4544,7 @@ func file_finance_v1_cost_product_master_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_finance_v1_cost_product_master_proto_rawDesc), len(file_finance_v1_cost_product_master_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   50,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

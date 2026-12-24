@@ -351,6 +351,86 @@
         ]
       }
     },
+    "/api/v1/finance/cost-product-master/{productSysId}/copy-params": {
+      "post": {
+        "summary": "CopyProductParams copies applicable params and values from another product onto an existing product.",
+        "operationId": "CostProductMasterService_CopyProductParams",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CopyProductParamsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "productSysId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CostProductMasterServiceCopyProductParamsBody"
+            }
+          }
+        ],
+        "tags": [
+          "CostProductMasterService"
+        ]
+      }
+    },
+    "/api/v1/finance/cost-product-master/{productSysId}/delete": {
+      "post": {
+        "summary": "DeleteCostProductMaster permanently deletes a product that has no cost history and is not used elsewhere.\nProducts that are in use must be deactivated instead.",
+        "operationId": "CostProductMasterService_DeleteCostProductMaster",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteCostProductMasterResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "productSysId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CostProductMasterServiceDeleteCostProductMasterBody"
+            }
+          }
+        ],
+        "tags": [
+          "CostProductMasterService"
+        ]
+      }
+    },
     "/api/v1/finance/cost-product-master/{productSysId}/duplicate": {
       "post": {
         "operationId": "CostProductMasterService_DuplicateProduct",
@@ -822,6 +902,20 @@
     }
   },
   "definitions": {
+    "CostProductMasterServiceCopyProductParamsBody": {
+      "type": "object",
+      "properties": {
+        "sourceProductSysId": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "CopyProductParamsRequest copies params from source_product_sys_id onto product_sys_id (the target)."
+    },
+    "CostProductMasterServiceDeleteCostProductMasterBody": {
+      "type": "object",
+      "description": "DeleteCostProductMasterRequest identifies the product to delete permanently."
+    },
     "CostProductMasterServiceDuplicateProductBody": {
       "type": "object",
       "properties": {
@@ -1057,6 +1151,30 @@
         }
       },
       "description": "BaseResponse is the standard response wrapper for all API responses."
+    },
+    "v1CopyProductParamsResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        },
+        "applicableCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "valueCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "skippedParamCodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Param codes left untouched on the target (item code; MB params when the shades differ)."
+        }
+      },
+      "description": "CopyProductParamsResponse reports how many params and values were written on the target."
     },
     "v1CostProductMaster": {
       "type": "object",
@@ -1339,6 +1457,15 @@
           "$ref": "#/definitions/v1BaseResponse"
         }
       }
+    },
+    "v1DeleteCostProductMasterResponse": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/v1BaseResponse"
+        }
+      },
+      "description": "DeleteCostProductMasterResponse is the result of a permanent delete."
     },
     "v1DeleteRMDenierOverrideResponse": {
       "type": "object",

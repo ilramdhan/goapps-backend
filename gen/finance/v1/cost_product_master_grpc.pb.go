@@ -31,6 +31,8 @@ const (
 	CostProductMasterService_ImportCostProductMasters_FullMethodName          = "/finance.v1.CostProductMasterService/ImportCostProductMasters"
 	CostProductMasterService_DownloadCostProductMasterTemplate_FullMethodName = "/finance.v1.CostProductMasterService/DownloadCostProductMasterTemplate"
 	CostProductMasterService_DuplicateProduct_FullMethodName                  = "/finance.v1.CostProductMasterService/DuplicateProduct"
+	CostProductMasterService_CopyProductParams_FullMethodName                 = "/finance.v1.CostProductMasterService/CopyProductParams"
+	CostProductMasterService_DeleteCostProductMaster_FullMethodName           = "/finance.v1.CostProductMasterService/DeleteCostProductMaster"
 	CostProductMasterService_ListRMDenierOverrides_FullMethodName             = "/finance.v1.CostProductMasterService/ListRMDenierOverrides"
 	CostProductMasterService_ListCostProductRmUsages_FullMethodName           = "/finance.v1.CostProductMasterService/ListCostProductRmUsages"
 	CostProductMasterService_UpsertRMDenierOverride_FullMethodName            = "/finance.v1.CostProductMasterService/UpsertRMDenierOverride"
@@ -57,6 +59,11 @@ type CostProductMasterServiceClient interface {
 	ImportCostProductMasters(ctx context.Context, in *ImportCostProductMastersRequest, opts ...grpc.CallOption) (*ImportCostProductMastersResponse, error)
 	DownloadCostProductMasterTemplate(ctx context.Context, in *DownloadCostProductMasterTemplateRequest, opts ...grpc.CallOption) (*DownloadCostProductMasterTemplateResponse, error)
 	DuplicateProduct(ctx context.Context, in *DuplicateProductRequest, opts ...grpc.CallOption) (*DuplicateProductResponse, error)
+	// CopyProductParams copies applicable params and values from another product onto an existing product.
+	CopyProductParams(ctx context.Context, in *CopyProductParamsRequest, opts ...grpc.CallOption) (*CopyProductParamsResponse, error)
+	// DeleteCostProductMaster permanently deletes a product that has no cost history and is not used elsewhere.
+	// Products that are in use must be deactivated instead.
+	DeleteCostProductMaster(ctx context.Context, in *DeleteCostProductMasterRequest, opts ...grpc.CallOption) (*DeleteCostProductMasterResponse, error)
 	ListRMDenierOverrides(ctx context.Context, in *ListRMDenierOverridesRequest, opts ...grpc.CallOption) (*ListRMDenierOverridesResponse, error)
 	// ListCostProductRmUsages lists parent products that use this product as a raw material.
 	ListCostProductRmUsages(ctx context.Context, in *ListCostProductRmUsagesRequest, opts ...grpc.CallOption) (*ListCostProductRmUsagesResponse, error)
@@ -200,6 +207,26 @@ func (c *costProductMasterServiceClient) DuplicateProduct(ctx context.Context, i
 	return out, nil
 }
 
+func (c *costProductMasterServiceClient) CopyProductParams(ctx context.Context, in *CopyProductParamsRequest, opts ...grpc.CallOption) (*CopyProductParamsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CopyProductParamsResponse)
+	err := c.cc.Invoke(ctx, CostProductMasterService_CopyProductParams_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *costProductMasterServiceClient) DeleteCostProductMaster(ctx context.Context, in *DeleteCostProductMasterRequest, opts ...grpc.CallOption) (*DeleteCostProductMasterResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteCostProductMasterResponse)
+	err := c.cc.Invoke(ctx, CostProductMasterService_DeleteCostProductMaster_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *costProductMasterServiceClient) ListRMDenierOverrides(ctx context.Context, in *ListRMDenierOverridesRequest, opts ...grpc.CallOption) (*ListRMDenierOverridesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListRMDenierOverridesResponse)
@@ -296,6 +323,11 @@ type CostProductMasterServiceServer interface {
 	ImportCostProductMasters(context.Context, *ImportCostProductMastersRequest) (*ImportCostProductMastersResponse, error)
 	DownloadCostProductMasterTemplate(context.Context, *DownloadCostProductMasterTemplateRequest) (*DownloadCostProductMasterTemplateResponse, error)
 	DuplicateProduct(context.Context, *DuplicateProductRequest) (*DuplicateProductResponse, error)
+	// CopyProductParams copies applicable params and values from another product onto an existing product.
+	CopyProductParams(context.Context, *CopyProductParamsRequest) (*CopyProductParamsResponse, error)
+	// DeleteCostProductMaster permanently deletes a product that has no cost history and is not used elsewhere.
+	// Products that are in use must be deactivated instead.
+	DeleteCostProductMaster(context.Context, *DeleteCostProductMasterRequest) (*DeleteCostProductMasterResponse, error)
 	ListRMDenierOverrides(context.Context, *ListRMDenierOverridesRequest) (*ListRMDenierOverridesResponse, error)
 	// ListCostProductRmUsages lists parent products that use this product as a raw material.
 	ListCostProductRmUsages(context.Context, *ListCostProductRmUsagesRequest) (*ListCostProductRmUsagesResponse, error)
@@ -354,6 +386,12 @@ func (UnimplementedCostProductMasterServiceServer) DownloadCostProductMasterTemp
 }
 func (UnimplementedCostProductMasterServiceServer) DuplicateProduct(context.Context, *DuplicateProductRequest) (*DuplicateProductResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DuplicateProduct not implemented")
+}
+func (UnimplementedCostProductMasterServiceServer) CopyProductParams(context.Context, *CopyProductParamsRequest) (*CopyProductParamsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CopyProductParams not implemented")
+}
+func (UnimplementedCostProductMasterServiceServer) DeleteCostProductMaster(context.Context, *DeleteCostProductMasterRequest) (*DeleteCostProductMasterResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteCostProductMaster not implemented")
 }
 func (UnimplementedCostProductMasterServiceServer) ListRMDenierOverrides(context.Context, *ListRMDenierOverridesRequest) (*ListRMDenierOverridesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRMDenierOverrides not implemented")
@@ -617,6 +655,42 @@ func _CostProductMasterService_DuplicateProduct_Handler(srv interface{}, ctx con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CostProductMasterService_CopyProductParams_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CopyProductParamsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CostProductMasterServiceServer).CopyProductParams(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CostProductMasterService_CopyProductParams_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CostProductMasterServiceServer).CopyProductParams(ctx, req.(*CopyProductParamsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CostProductMasterService_DeleteCostProductMaster_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteCostProductMasterRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CostProductMasterServiceServer).DeleteCostProductMaster(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CostProductMasterService_DeleteCostProductMaster_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CostProductMasterServiceServer).DeleteCostProductMaster(ctx, req.(*DeleteCostProductMasterRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _CostProductMasterService_ListRMDenierOverrides_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListRMDenierOverridesRequest)
 	if err := dec(in); err != nil {
@@ -815,6 +889,14 @@ var CostProductMasterService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DuplicateProduct",
 			Handler:    _CostProductMasterService_DuplicateProduct_Handler,
+		},
+		{
+			MethodName: "CopyProductParams",
+			Handler:    _CostProductMasterService_CopyProductParams_Handler,
+		},
+		{
+			MethodName: "DeleteCostProductMaster",
+			Handler:    _CostProductMasterService_DeleteCostProductMaster_Handler,
 		},
 		{
 			MethodName: "ListRMDenierOverrides",
