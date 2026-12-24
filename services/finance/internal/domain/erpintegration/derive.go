@@ -136,6 +136,7 @@ type AxComponents struct {
 	CostPerUnit  decimal.Decimal  // cpc_cost_per_unit (USD/kg)
 	TotalRMCost  decimal.Decimal  // cpc_total_rm_cost
 	CaptiveCost  *decimal.Decimal // cpc_captive_cost; nil when not calculated
+	VB4DelCost   *decimal.Decimal // cpc_vb4_del_cost; nil when not calculated
 	FgType       string
 	ChpItemCode  string
 	MsBatchItem  string
@@ -272,6 +273,12 @@ func DeriveRow(in DeriveInput, rs *erprule.RuleSet) StdRow {
 		return row.withStatus(DeriveNoAX, IssueV08, "no active approved AX cost for "+in.Key.ItemCode+"/"+in.Key.ShadeCode)
 	}
 	row.copyAx(in.Ax)
+	// No fallback to cost_per_unit: it would push a std on a basis Finance did
+	// not approve. The cost calculation stores an absent bucket 4 as NULL; zero is
+	// rejected too because it is not a cost.
+	if row.Source != SourceMB && !isPOY(in.Key.ItemCode) && (in.Ax.VB4DelCost == nil || !in.Ax.VB4DelCost.IsPositive()) {
+		return row.withStatus(DeriveInvalid, IssueV03, "no bucket 4 delivery cost (cpc_vb4_del_cost) for "+in.Key.ItemCode+"/"+in.Key.ShadeCode)
+	}
 
 	switch row.Source {
 	case SourceMB:
@@ -315,21 +322,31 @@ type axParts struct {
 	conKg   decimal.Decimal
 }
 
-// axBaseCost is the AX cost per kg the std is built on. POY uses the captive
-// cost (legacy std POY = captive: POY is the captive RM of PTY, no delivery
-// packing or forwarding); every other item, or a POY without a captive cost,
-// uses cpc_cost_per_unit.
-func axBaseCost(itemCode string, ax *AxComponents) decimal.Decimal {
-	if itemPrefix(itemCode) == string(erprule.ProdTypePOY) && ax.CaptiveCost != nil {
+// axBaseCost is the AX cost per kg the std is built on:
+//   - MB: cpc_cost_per_unit (MB has no volume buckets);
+//   - POY: the captive cost (legacy std POY = captive: POY is the captive RM of
+//     PTY, no delivery packing or forwarding), else cpc_cost_per_unit;
+//   - other yarn: bucket 4 delivery cost, as confirmed by Finance. DeriveRow
+//     has already rejected rows without it.
+func axBaseCost(src StdSource, itemCode string, ax *AxComponents) decimal.Decimal {
+	switch {
+	case src == SourceMB:
+		return ax.CostPerUnit
+	case !isPOY(itemCode):
+		return *ax.VB4DelCost
+	case ax.CaptiveCost != nil:
 		return *ax.CaptiveCost
+	default:
+		return ax.CostPerUnit
 	}
-	return ax.CostPerUnit
 }
 
-func computeAxParts(itemCode string, ax *AxComponents) axParts {
+func isPOY(itemCode string) bool { return itemPrefix(itemCode) == string(erprule.ProdTypePOY) }
+
+func computeAxParts(src StdSource, itemCode string, ax *AxComponents) axParts {
 	chp := Round5(ax.TotalRMCost)
 	kg := decimal.NewFromInt(1) // C-7: legacy RM_NORM literal 1
-	axConv := Round5(axBaseCost(itemCode, ax).Sub(ax.TotalRMCost))
+	axConv := Round5(axBaseCost(src, itemCode, ax).Sub(ax.TotalRMCost))
 	chpKg := chp.Mul(kg)
 	return axParts{
 		chpKg:   chpKg,
@@ -351,7 +368,7 @@ func (r *StdRow) setAxParts(p axParts) {
 // value loss, no selling price, conv = R5(ax_conv), tiers = conv (T-4).
 // Yarn AX: std = R5(chp×kg + conv), pvl = R5(std − ax_cost) (= 0).
 func (r *StdRow) valueAsBase(ax *AxComponents) {
-	p := computeAxParts(r.Key.ItemCode, ax)
+	p := computeAxParts(r.Source, r.Key.ItemCode, ax)
 	r.setAxParts(p)
 	r.Status = DeriveOK
 	r.GradeGroup = erprule.GradeGroupAX
@@ -375,7 +392,7 @@ func (r *StdRow) valueAsBase(ax *AxComponents) {
 
 // valueDerived values a non-AX yarn grade through the rule set.
 func (r *StdRow) valueDerived(ax *AxComponents, rs *erprule.RuleSet) {
-	p := computeAxParts(r.Key.ItemCode, ax)
+	p := computeAxParts(r.Source, r.Key.ItemCode, ax)
 	r.setAxParts(p)
 	b := resolveBasis(r.Key.ItemCode, r.Key.GradeCode, ax.FgType, rs)
 	r.ProdType = b.prodType

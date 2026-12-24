@@ -55,7 +55,7 @@ func testRuleSet(t *testing.T, extra ...erprule.Rule) *erprule.RuleSet {
 func baseAx() *AxComponents {
 	return &AxComponents{
 		CostID: 11, Version: 2, ProductSysID: 7,
-		CostPerUnit: d("2.3456789"), TotalRMCost: d("1.1234565"),
+		CostPerUnit: d("2.3456789"), TotalRMCost: d("1.1234565"), VB4DelCost: dp("2.3456789"),
 		FgType: " Type 1 ", ChpItemCode: "REG", ItemType: "POY",
 	}
 }
@@ -327,7 +327,7 @@ func TestDeriveRow_ZeroAndNegativeInputs(t *testing.T) {
 		assert.Equal(t, IssueV03, r.Issues[len(r.Issues)-1].Code)
 		assert.Contains(t, r.Issues[len(r.Issues)-1].Message, "chp_cost must be > 0")
 	}
-	convOnly := &AxComponents{CostPerUnit: d("0.373006"), TotalRMCost: decimal.Zero, FgType: "Type 1"}
+	convOnly := &AxComponents{CostPerUnit: d("0.373006"), VB4DelCost: dp("0.373006"), TotalRMCost: decimal.Zero, FgType: "Type 1"}
 	require.Equal(t, DeriveInvalid, DeriveRow(DeriveInput{Key: key("PTY0001", "AX", "NL RMP"), Ax: convOnly}, rs).Status)
 	// SP basis ignores the chip, so it stays OK.
 	require.Equal(t, DeriveOK, DeriveRow(DeriveInput{Key: key("POY0001", "B", "NL"), Ax: zero}, rs).Status)
@@ -463,7 +463,7 @@ func TestDeriveRow_POYUsesCaptiveCost(t *testing.T) {
 		{"POY AX uses captive", "POY0001", "AX", withCap(), "0.87654", "2.0"},
 		{"POY derived uses captive AX", "POY0001", "AE", withCap(), "0.87654", "2.0"},
 		{"POY without captive keeps cost per unit", "POY0001", "AX", baseAx(), "1.22222", "2.34568"},
-		{"PTY ignores captive", "PTY0001", "AX", withCap(), "1.22222", "2.34568"},
+		{"PTY uses bucket 4, not captive", "PTY0001", "AX", withCap(), "1.22222", "2.34568"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -474,5 +474,41 @@ func TestDeriveRow_POYUsesCaptiveCost(t *testing.T) {
 			assert.True(t, r.StdCost.Decimal.Equal(d(tc.std)), "std %s", r.StdCost.Decimal)
 			assert.True(t, r.AxCost.Decimal.Equal(d(tc.std)), "ax_cost %s", r.AxCost.Decimal)
 		})
+	}
+}
+
+// Basis per item class: POY captive, MB cost per unit, other yarn bucket 4.
+func TestDeriveRow_BasisByItemClass(t *testing.T) {
+	t.Parallel()
+	rs := testRuleSet(t)
+	ax := baseAx()
+	captive, vb4 := d("2.0"), d("2.5")
+	ax.CaptiveCost, ax.VB4DelCost = &captive, &vb4
+	for _, tc := range []struct{ item, grade, axCost string }{
+		{"POY0001", "AX", "2.0"},
+		{"PTY0001", "AX", "2.5"},
+		{"PTY0001", "A", "2.5"},
+		{"CMB0001", "A", "2.34568"},
+	} {
+		r := DeriveRow(DeriveInput{Key: key(tc.item, tc.grade, "NL"), Ax: ax}, rs)
+		require.Equalf(t, DeriveOK, r.Status, "%s/%s: %+v", tc.item, tc.grade, r.Issues)
+		assert.Truef(t, r.AxCost.Decimal.Equal(d(tc.axCost)), "%s/%s ax_cost %s", tc.item, tc.grade, r.AxCost.Decimal)
+	}
+}
+
+func TestDeriveRow_NonPOYWithoutBucket4IsInvalid(t *testing.T) {
+	t.Parallel()
+	rs := testRuleSet(t)
+	zero := decimal.Zero
+	for _, vb4 := range []*decimal.Decimal{nil, &zero} {
+		ax := baseAx()
+		ax.VB4DelCost = vb4
+		for _, grade := range []string{"AX", "A", "B"} {
+			r := DeriveRow(DeriveInput{Key: key("PTY0001", grade, "NL"), Ax: ax}, rs)
+			require.Equal(t, DeriveInvalid, r.Status, grade)
+			require.Len(t, r.Issues, 1)
+			assert.Contains(t, r.Issues[0].Message, "cpc_vb4_del_cost) for PTY0001/NL")
+			assert.False(t, r.StdCost.Valid)
+		}
 	}
 }

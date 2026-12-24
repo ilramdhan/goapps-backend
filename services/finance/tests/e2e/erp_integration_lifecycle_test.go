@@ -122,9 +122,9 @@ func erpSeedProduct(ctx context.Context, t *testing.T, raw *sql.DB, item, shade 
 		cpm_erp_item_type = 'YARN' WHERE cpm_product_sys_id = $1`, pid)
 	require.NoError(t, err)
 	_, err = raw.ExecContext(ctx, `INSERT INTO cst_product_cost
-		(cpc_product_sys_id, cpc_period, cpc_calculation_type, cpc_route_head_id, cpc_cost_per_unit, cpc_total_rm_cost,
+		(cpc_product_sys_id, cpc_period, cpc_calculation_type, cpc_route_head_id, cpc_cost_per_unit, cpc_total_rm_cost, cpc_vb4_del_cost,
 		 cpc_calculated_by, cpc_currency_code, cpc_status, cpc_verified_at, cpc_verified_by, cpc_approved_at, cpc_approved_by)
-		VALUES ($1, $2, 'ACTUAL', $3, 2.345600, 2.345600, 'e2e', 'USD', 'APPROVED', NOW(), 'v', NOW(), 'a')`,
+		VALUES ($1, $2, 'ACTUAL', $3, 2.345600, 2.345600, 2.345600, 'e2e', 'USD', 'APPROVED', NOW(), 'v', NOW(), 'a')`,
 		pid, erpLifecyclePeriod, hid)
 	require.NoError(t, err)
 }

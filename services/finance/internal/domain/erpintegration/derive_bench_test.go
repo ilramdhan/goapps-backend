@@ -67,6 +67,7 @@ func perfInputs(n int) []DeriveInput {
 		ax := &AxComponents{
 			CostID: int64(i + 1), Version: 1, ProductSysID: int64(i/8 + 1),
 			CostPerUnit: decimal.New(int64(1_000_000+i*37), -6),
+			VB4DelCost:  dp(decimal.New(int64(1_000_000+i*37), -6).String()),
 			TotalRMCost: decimal.New(int64(700_000+i*29), -6),
 			FgType:      fmt.Sprintf("Type %d", i%40),
 			ChpItemCode: "REG", ItemType: prefixes[i%3],

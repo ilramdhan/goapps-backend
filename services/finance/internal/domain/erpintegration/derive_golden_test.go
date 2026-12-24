@@ -139,11 +139,14 @@ func goldenInput(r goldenRow) (DeriveInput, error) {
 		k = kg.Decimal
 	}
 	key := r.key()
+	// Legacy has one AX rate, so it stands in for both cost per unit and bucket 4.
+	rate := chp.Decimal.Mul(k).Add(conv.Decimal)
 	return DeriveInput{
 		Key:  key,
 		Kind: ItemKindForCode(key.ItemCode),
 		Ax: &AxComponents{
-			CostPerUnit: chp.Decimal.Mul(k).Add(conv.Decimal),
+			CostPerUnit: rate,
+			VB4DelCost:  &rate,
 			TotalRMCost: chp.Decimal,
 			FgType:      r.get("fg_type"),
 		},
