@@ -398,6 +398,12 @@ func (r *CostRouteRepository) SaveGraph(ctx context.Context, headID int64, in *c
 		}
 	}
 
+	// uk_crs_head_level_seq is not deferrable, so swapping two stages row by row
+	// collides. Park the kept rows out of the way; step 3 rewrites every one.
+	if _, err := tx.ExecContext(ctx, `UPDATE cost_route_seq SET crs_route_seq = crs_route_seq + 1000000 WHERE crs_head_id = $1`, headID); err != nil {
+		return nil, fmt.Errorf("park seqs of head %d: %w", headID, err)
+	}
+
 	// 3. Upsert seqs (insert if seq_id=0, update otherwise).
 	for _, s := range in.Seqs {
 		if s == nil {

@@ -705,6 +705,37 @@ func (s *CostRouteRepoSuite) seedSaveGraphRoute(codeSuffix string) (int64, *cost
 	return headID, g
 }
 
+// addStageAndSwap persists one more stage, swaps (level, seq) of it with the
+// existing level-2 stage and asserts both positions survive the save.
+func (s *CostRouteRepoSuite) addStageAndSwap(codeSuffix string, level, routeSeq int32) {
+	headID, g := s.seedSaveGraphRoute(codeSuffix)
+	g.Seqs = append(g.Seqs, &costroute.Seq{ProductSysID: g.Seqs[1].ProductSysID, RouteLevel: level, RouteSeq: routeSeq})
+	g, err := s.repo.SaveGraph(s.ctx, headID, g, "itest")
+	s.Require().NoError(err)
+	s.Require().Len(g.Seqs, 3)
+
+	a, b := g.Seqs[1], g.Seqs[2]
+	a.RouteLevel, b.RouteLevel = b.RouteLevel, a.RouteLevel
+	a.RouteSeq, b.RouteSeq = b.RouteSeq, a.RouteSeq
+	saved, err := s.repo.SaveGraph(s.ctx, headID, g, "itest")
+	s.Require().NoError(err)
+
+	got := map[int64][2]int32{}
+	for _, seq := range saved.Seqs {
+		got[seq.SeqID] = [2]int32{seq.RouteLevel, seq.RouteSeq}
+	}
+	s.Equal([2]int32{a.RouteLevel, a.RouteSeq}, got[a.SeqID])
+	s.Equal([2]int32{b.RouteLevel, b.RouteSeq}, got[b.SeqID])
+}
+
+func (s *CostRouteRepoSuite) TestSaveGraph_SwapRouteSeq() {
+	s.addStageAndSwap("SGSWAPSEQ", 2, 2)
+}
+
+func (s *CostRouteRepoSuite) TestSaveGraph_SwapRouteLevel() {
+	s.addStageAndSwap("SGSWAPLVL", 3, 1)
+}
+
 func (s *CostRouteRepoSuite) TestSaveGraph_ForeignSeqIDRefused() {
 	headID, g := s.seedSaveGraphRoute("SGOWNSEQ")
 	otherID, other := s.seedSaveGraphRoute("SGOTHSEQ")
