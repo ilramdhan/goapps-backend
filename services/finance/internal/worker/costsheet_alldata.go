@@ -239,11 +239,12 @@ const (
 	paramMachineName = "MC_NAME"
 	paramCostingLink = "COSTING_LINK"
 	paramOrionLink   = "ORION_LINK"
-	// The four identity params below are seeded as INPUT-kind text params
+	// The identity params below are seeded as INPUT-kind text params
 	// (000407_seed_oracle_142_params) that no formula ever assigns, so they are
 	// absent from the calculated snapshot for most products. The same values
 	// already sit on the stage record, feeding identity columns 4/6/7/8, so
-	// these columns fall back to it rather than exporting blank.
+	// these columns fall back to it rather than exporting blank. ORION_ITEM is
+	// the exception: it is already folded into the stage's item code.
 	paramOrionItem = "ORION_ITEM"
 	paramItemName  = "ITEM_NAME"
 	paramShadeCode = "SHADE_CODE"
@@ -382,7 +383,8 @@ func allDataCellValue(col allDataColumn, no int, stage Stage) string {
 	case paramOrionLink:
 		return firstNonEmpty(snapshotValue(col.ParamCode, stage), composeOrionLink(stage))
 	case paramOrionItem:
-		return firstNonEmpty(snapshotValue(col.ParamCode, stage), stage.ItemCode)
+		// Always the identity "Item Code": the stage already resolved the param.
+		return stage.ItemCode
 	case paramItemName:
 		return firstNonEmpty(snapshotValue(col.ParamCode, stage), stage.ProductName)
 	case paramShadeCode:

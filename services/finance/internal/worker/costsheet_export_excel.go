@@ -161,14 +161,15 @@ func sanitizeSheetName(name string, taken map[string]bool) string {
 			return r
 		}
 	}, name)
-	cleaned = strings.TrimSpace(cleaned)
+	// Excel also forbids a leading or trailing apostrophe.
+	cleaned = strings.Trim(cleaned, " '")
 	if cleaned == "" {
 		cleaned = defaultSheetName
 	}
-	cleaned = truncateRunes(cleaned, maxSheetNameLen)
+	cleaned = strings.TrimRight(truncateRunes(cleaned, maxSheetNameLen), " '")
 
 	candidate := cleaned
-	for i := 2; taken[candidate]; i++ {
+	for i := 2; sheetNameTaken(taken, candidate); i++ {
 		suffix := " (" + strconv.Itoa(i) + ")"
 		candidate = truncateRunes(cleaned, maxSheetNameLen-len(suffix)) + suffix
 	}
@@ -176,6 +177,18 @@ func sanitizeSheetName(name string, taken map[string]bool) string {
 		taken[candidate] = true
 	}
 	return candidate
+}
+
+// sheetNameTaken reports whether name is already used. Excel (and excelize)
+// compare sheet names case-insensitively: a case variant would silently reuse
+// and overwrite the existing sheet.
+func sheetNameTaken(taken map[string]bool, name string) bool {
+	for used := range taken {
+		if strings.EqualFold(used, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // truncateRunes shortens s to at most limit runes, keeping multi-byte
