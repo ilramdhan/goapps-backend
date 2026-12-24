@@ -90,6 +90,7 @@ func (h *AsyncImportHandler) Handle(ctx context.Context, jobID int64, fileConten
 	// times. A cache hit for "no match" is stored as a present key with a nil
 	// value (checked via comma-ok, not a nil check on the value).
 	mbSpinCache := make(map[string]*uuid.UUID)
+	links := cpp.NewLinkEdits() // file-wide: item code and link rows can be in different batches
 
 	var (
 		totalSuccess int
@@ -105,7 +106,7 @@ func (h *AsyncImportHandler) Handle(ctx context.Context, jobID int64, fileConten
 		}
 		batch := dataRows[batchStart:end]
 
-		batchSuccess, batchFailed, batchSkipped := h.processBatch(ctx, batch, batchStart+2, productCache, paramCache, paramMetaCache, mbSpinCache)
+		batchSuccess, batchFailed, batchSkipped := h.processBatch(ctx, batch, batchStart+2, productCache, paramCache, paramMetaCache, mbSpinCache, links)
 		totalSuccess += batchSuccess
 		totalFailed += batchFailed
 		totalSkipped += batchSkipped
@@ -179,6 +180,7 @@ func (h *AsyncImportHandler) processBatch(
 	paramCache map[string]string,
 	paramMetaCache map[string]*cpp.ParamMeta,
 	mbSpinCache map[string]*uuid.UUID,
+	links *cpp.LinkEdits,
 ) (success, failed, skipped int) {
 	oilRules := h.prefetchOilRules(ctx, rows, productCache)
 	for i, row := range rows {
@@ -232,6 +234,7 @@ func (h *AsyncImportHandler) processBatch(
 			ValueFlag:    valueFlag,
 			FilledBy:     "import",
 			CreatedBy:    "import",
+			LinkEdits:    links,
 		}
 		if meta.LookupMasterCode == mbSpinLookupMasterCode {
 			v.ValueMBSpinID = h.resolveMBSpinIDCached(ctx, valueText, mbSpinCache)

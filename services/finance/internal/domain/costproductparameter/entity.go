@@ -62,6 +62,9 @@ type Value struct {
 	// leave this nil rather than guessing — see
 	// costproductparameter.Handlers.Upsert.
 	ValueMBSpinID *uuid.UUID
+	// LinkEdits is shared by all values written in one operation; nil for a lone
+	// write. Never stored.
+	LinkEdits *LinkEdits
 	// MBSpinCandidateCount is the number of active-or-not mst_mb_spin rows
 	// whose mbs_orion_item_code matches ValueText, computed AT READ TIME by
 	// ListForProduct — never stored. It exists to let the UI tell apart three

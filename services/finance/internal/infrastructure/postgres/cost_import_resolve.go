@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/lib/pq"
+
 	"github.com/mutugading/goapps-backend/services/finance/internal/application/costimportetl"
 )
 
@@ -75,6 +77,17 @@ func (r *CostImportStagingRepository) resolveLayer(ctx context.Context, jobID in
 	}
 	defer rollbackOnErr(tx)
 
+	n, err := resolveLayerTx(ctx, tx, jobID, actor, layer, errSQL, upsertSQL)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit %s resolve: %w", layer, err)
+	}
+	return n, nil
+}
+
+func resolveLayerTx(ctx context.Context, tx *sql.Tx, jobID int64, actor, layer, errSQL, upsertSQL string) (int, error) {
 	if _, err := tx.ExecContext(ctx, errSQL, jobID); err != nil {
 		return 0, fmt.Errorf("%s capture errors: %w", layer, err)
 	}
@@ -88,9 +101,6 @@ func (r *CostImportStagingRepository) resolveLayer(ctx context.Context, jobID in
 		return 0, fmt.Errorf("%s rows affected: %w", layer, err)
 	}
 
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit %s resolve: %w", layer, err)
-	}
 	return clampRowsAffected(affected), nil
 }
 
@@ -288,7 +298,35 @@ ON CONFLICT (cpp_product_sys_id, cpp_param_id) DO UPDATE SET
     cpp_updated_at       = EXCLUDED.cpp_updated_at,
     cpp_updated_by       = EXCLUDED.cpp_updated_by`
 
-	return r.resolveLayer(ctx, jobID, actor, errSheetProductParam, errSQL, upsertSQL)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("begin %s resolve tx: %w", errSheetProductParam, err)
+	}
+	defer rollbackOnErr(tx)
+
+	var productIDs []int64
+	if err := tx.QueryRowContext(ctx, `
+SELECT COALESCE(array_agg(DISTINCT cpm.cpm_product_sys_id), '{}')
+FROM stg_import_product_parameter s
+JOIN cost_product_master cpm ON cpm.cpm_flex_02 = s.legacy_oracle_sys_id AND cpm.cpm_flex_02 <> ''
+WHERE s.job_id = $1 AND s.param_code = 'ORION_ITEM'`, jobID).Scan(pq.Array(&productIDs)); err != nil {
+		return 0, fmt.Errorf("list products with an item code row: %w", err)
+	}
+	links, err := lockFollowedLinksTx(ctx, tx, productIDs)
+	if err != nil {
+		return 0, err
+	}
+	n, err := resolveLayerTx(ctx, tx, jobID, actor, errSheetProductParam, errSQL, upsertSQL)
+	if err != nil {
+		return 0, err
+	}
+	if err := followItemCodeTx(ctx, tx, links, actor); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit %s resolve: %w", errSheetProductParam, err)
+	}
+	return n, nil
 }
 
 // ResolveLayer3Applicable resolves stg_import_applicable_param into
