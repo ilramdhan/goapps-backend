@@ -369,6 +369,7 @@ func (r *CostRouteRepository) SaveGraph(ctx context.Context, headID int64, in *c
 		return nil, fmt.Errorf("list persisted seqs: %w", err)
 	}
 	deleteSeqs := []int64{}
+	persistedSeq := map[int64]struct{}{}
 	for rowsToDelete.Next() {
 		var id int64
 		if err := rowsToDelete.Scan(&id); err != nil {
@@ -377,6 +378,7 @@ func (r *CostRouteRepository) SaveGraph(ctx context.Context, headID int64, in *c
 			}
 			return nil, fmt.Errorf("scan persisted seq id: %w", err)
 		}
+		persistedSeq[id] = struct{}{}
 		if _, kept := keepSeq[id]; !kept {
 			deleteSeqs = append(deleteSeqs, id)
 		}
@@ -384,10 +386,22 @@ func (r *CostRouteRepository) SaveGraph(ctx context.Context, headID int64, in *c
 	if err := rowsToDelete.Close(); err != nil {
 		return nil, fmt.Errorf("close persisted seqs cursor: %w", err)
 	}
+	// UPDATEs filter by id only, so an id from another route must be refused here.
+	for id := range keepSeq {
+		if _, ok := persistedSeq[id]; !ok {
+			return nil, fmt.Errorf("seq %d: %w", id, costroute.ErrStaleGraph)
+		}
+	}
 	for _, id := range deleteSeqs {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM cost_route_seq WHERE crs_seq_id = $1`, id); err != nil {
 			return nil, fmt.Errorf("delete obsolete seq %d: %w", id, err)
 		}
+	}
+
+	// uk_crs_head_level_seq is not deferrable, so swapping two stages row by row
+	// collides. Park the kept rows out of the way; step 3 rewrites every one.
+	if _, err := tx.ExecContext(ctx, `UPDATE cost_route_seq SET crs_route_seq = crs_route_seq + 1000000 WHERE crs_head_id = $1`, headID); err != nil {
+		return nil, fmt.Errorf("park seqs of head %d: %w", headID, err)
 	}
 
 	// 3. Upsert seqs (insert if seq_id=0, update otherwise).
@@ -447,6 +461,7 @@ func (r *CostRouteRepository) SaveGraph(ctx context.Context, headID int64, in *c
 			return nil, fmt.Errorf("list persisted rms for seq %d: %w", s.SeqID, err)
 		}
 		deleteRms := []int64{}
+		persistedRm := map[int64]struct{}{}
 		for rowsR.Next() {
 			var id int64
 			if err := rowsR.Scan(&id); err != nil {
@@ -455,12 +470,18 @@ func (r *CostRouteRepository) SaveGraph(ctx context.Context, headID int64, in *c
 				}
 				return nil, fmt.Errorf("scan persisted rm id: %w", err)
 			}
+			persistedRm[id] = struct{}{}
 			if _, kept := keepRm[id]; !kept {
 				deleteRms = append(deleteRms, id)
 			}
 		}
 		if err := rowsR.Close(); err != nil {
 			return nil, fmt.Errorf("close persisted rms cursor: %w", err)
+		}
+		for id := range keepRm {
+			if _, ok := persistedRm[id]; !ok {
+				return nil, fmt.Errorf("rm %d under seq %d: %w", id, s.SeqID, costroute.ErrStaleGraph)
+			}
 		}
 		for _, id := range deleteRms {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM cost_route_rm WHERE crm_rm_id=$1`, id); err != nil {

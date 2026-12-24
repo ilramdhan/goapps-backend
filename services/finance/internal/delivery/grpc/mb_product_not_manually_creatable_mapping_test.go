@@ -82,3 +82,11 @@ func TestErrToBase_UnrelatedErrorStillInternal(t *testing.T) {
 	// did not swallow sibling cases.
 	assert.Equal(t, "404", routeErrToBase(costroute.ErrNotFound).GetStatusCode())
 }
+
+func TestRouteErrToBase_StaleGraph(t *testing.T) {
+	err := fmt.Errorf("seq 7: %w", costroute.ErrStaleGraph)
+	base := routeErrToBase(err)
+
+	assert.Equal(t, "409", base.GetStatusCode())
+	assert.Equal(t, err.Error(), base.GetMessage())
+}

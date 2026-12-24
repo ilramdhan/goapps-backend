@@ -24,6 +24,9 @@ var (
 	// same product as the head itself -- a self-consuming cycle (the route
 	// would indirectly require its own finished good as an upstream input).
 	ErrSelfReferencingRoute = errors.New("a level>1 seq cannot produce the head's own product")
+	// ErrStaleGraph is returned when a save payload carries seq or rm ids that are
+	// not persisted under the route (or stage) being saved.
+	ErrStaleGraph = errors.New("route changed since it was loaded; reload the page and try again")
 )
 
 // ValidateLevels enforces the routing's level discipline:

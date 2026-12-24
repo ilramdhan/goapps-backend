@@ -471,6 +471,8 @@ func routeErrToBase(err error) *commonv1.BaseResponse {
 		return ErrorResponse("409", "route already exists for product")
 	case errors.Is(err, costroute.ErrLocked):
 		return ErrorResponse("409", "route is locked")
+	case errors.Is(err, costroute.ErrStaleGraph):
+		return ErrorResponse("409", err.Error())
 	case errors.Is(err, costroute.ErrInvalidStatusTransition):
 		return ErrorResponse("400", "invalid status transition")
 	case errors.Is(err, costroute.ErrParamIncomplete):

@@ -689,3 +689,97 @@ func (s *CostRouteRepoSuite) TestSaveGraph_HeadNotes() {
 	s.Require().NoError(err)
 	s.Equal("swap POY", saved.Head.Notes)
 }
+
+// seedSaveGraphRoute is seedDraftHeadWithGraph plus cleanup that also runs on failure.
+func (s *CostRouteRepoSuite) seedSaveGraphRoute(codeSuffix string) (int64, *costroute.Graph) {
+	productSysID, headID := s.seedDraftHeadWithGraph(codeSuffix)
+	s.T().Cleanup(func() {
+		_, err := s.db.ExecContext(s.ctx, `DELETE FROM cost_route_head WHERE crh_head_id = $1`, headID)
+		s.NoError(err)
+		_, err = s.db.ExecContext(s.ctx, `DELETE FROM cost_product_master WHERE cpm_product_sys_id = $1`, productSysID)
+		s.NoError(err)
+	})
+	g, err := s.repo.GetGraph(s.ctx, headID)
+	s.Require().NoError(err)
+	s.Require().Len(g.Seqs, 2)
+	return headID, g
+}
+
+// addStageAndSwap persists one more stage, swaps (level, seq) of it with the
+// existing level-2 stage and asserts both positions survive the save.
+func (s *CostRouteRepoSuite) addStageAndSwap(codeSuffix string, level, routeSeq int32) {
+	headID, g := s.seedSaveGraphRoute(codeSuffix)
+	g.Seqs = append(g.Seqs, &costroute.Seq{ProductSysID: g.Seqs[1].ProductSysID, RouteLevel: level, RouteSeq: routeSeq})
+	g, err := s.repo.SaveGraph(s.ctx, headID, g, "itest")
+	s.Require().NoError(err)
+	s.Require().Len(g.Seqs, 3)
+
+	a, b := g.Seqs[1], g.Seqs[2]
+	a.RouteLevel, b.RouteLevel = b.RouteLevel, a.RouteLevel
+	a.RouteSeq, b.RouteSeq = b.RouteSeq, a.RouteSeq
+	saved, err := s.repo.SaveGraph(s.ctx, headID, g, "itest")
+	s.Require().NoError(err)
+
+	got := map[int64][2]int32{}
+	for _, seq := range saved.Seqs {
+		got[seq.SeqID] = [2]int32{seq.RouteLevel, seq.RouteSeq}
+	}
+	s.Equal([2]int32{a.RouteLevel, a.RouteSeq}, got[a.SeqID])
+	s.Equal([2]int32{b.RouteLevel, b.RouteSeq}, got[b.SeqID])
+}
+
+func (s *CostRouteRepoSuite) TestSaveGraph_SwapRouteSeq() {
+	s.addStageAndSwap("SGSWAPSEQ", 2, 2)
+}
+
+func (s *CostRouteRepoSuite) TestSaveGraph_SwapRouteLevel() {
+	s.addStageAndSwap("SGSWAPLVL", 3, 1)
+}
+
+func (s *CostRouteRepoSuite) TestSaveGraph_ForeignSeqIDRefused() {
+	headID, g := s.seedSaveGraphRoute("SGOWNSEQ")
+	otherID, other := s.seedSaveGraphRoute("SGOTHSEQ")
+
+	g.Seqs[1].SeqID = other.Seqs[1].SeqID
+	g.Seqs[1].Rms = nil
+	_, err := s.repo.SaveGraph(s.ctx, headID, g, "intruder")
+	s.ErrorIs(err, costroute.ErrStaleGraph)
+
+	after, err := s.repo.GetGraph(s.ctx, otherID)
+	s.Require().NoError(err)
+	s.Equal(other.Seqs, after.Seqs)
+}
+
+func (s *CostRouteRepoSuite) TestSaveGraph_ForeignRmIDRefused() {
+	headID, g := s.seedSaveGraphRoute("SGOWNRM")
+	otherID, other := s.seedSaveGraphRoute("SGOTHRM")
+	foreign := other.Seqs[0].Rms[0].RmID
+
+	// On a persisted stage.
+	own := g.Seqs[0].Rms[0].RmID
+	g.Seqs[0].Rms[0].RmID = foreign
+	_, err := s.repo.SaveGraph(s.ctx, headID, g, "intruder")
+	s.ErrorIs(err, costroute.ErrStaleGraph)
+
+	// On a new stage (seq_id 0).
+	g.Seqs[0].Rms[0].RmID = own
+	moved := *other.Seqs[0].Rms[0]
+	g.Seqs = append(g.Seqs, &costroute.Seq{
+		ProductSysID: g.Seqs[1].ProductSysID, RouteLevel: 3, RouteSeq: 1, Rms: []*costroute.Rm{&moved},
+	})
+	_, err = s.repo.SaveGraph(s.ctx, headID, g, "intruder")
+	s.ErrorIs(err, costroute.ErrStaleGraph)
+
+	after, err := s.repo.GetGraph(s.ctx, otherID)
+	s.Require().NoError(err)
+	s.Equal(other.Seqs, after.Seqs)
+}
+
+// Guard: the same product on two levels is legitimate and must keep saving.
+func (s *CostRouteRepoSuite) TestSaveGraph_SameProductOnTwoLevels() {
+	headID, g := s.seedSaveGraphRoute("SGTWOLVL")
+	s.Require().Equal(g.Seqs[0].ProductSysID, g.Seqs[1].ProductSysID)
+	saved, err := s.repo.SaveGraph(s.ctx, headID, g, "itest")
+	s.Require().NoError(err)
+	s.Len(saved.Seqs, 2)
+}
