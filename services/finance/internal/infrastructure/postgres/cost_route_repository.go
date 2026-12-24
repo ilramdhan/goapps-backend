@@ -649,7 +649,8 @@ func (r *CostRouteRepository) ListHeads(ctx context.Context, f costroute.Filter)
 	args := []any{}
 	idx := 1
 	if f.Search != "" {
-		where = append(where, fmt.Sprintf(`(LOWER(p.cpm_product_code) LIKE LOWER($%d) OR LOWER(p.cpm_product_name) LIKE LOWER($%d))`, idx, idx))
+		where = append(where, fmt.Sprintf(`(p.cpm_product_code ILIKE $%[1]d OR p.cpm_product_name ILIKE $%[1]d
+			OR p.cpm_erp_item_code ILIKE $%[1]d OR `+orionItemSearchSQL("h.crh_product_sys_id", fmt.Sprintf("$%d", idx))+`)`, idx))
 		args = append(args, "%"+f.Search+"%")
 		idx++
 	}

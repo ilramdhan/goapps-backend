@@ -26,7 +26,7 @@ var _ costproductmaster.Repository = (*CostProductMasterRepository)(nil)
 
 // cpmColumns is the shared select list. Its last column is the display item code: the
 // ORION_ITEM param value; only MB products fall back to the header cpm_erp_item_code.
-const cpmColumns = `
+var cpmColumns = `
 	cpm_product_sys_id,cpm_product_code,cpm_product_type_id,cpm_product_name,
 	cpm_shade_code,cpm_grade_code,cpm_description,
 	cpm_erp_item_code,cpm_erp_grade_code_1,cpm_erp_grade_code_2,
@@ -40,12 +40,7 @@ const cpmColumns = `
 	COALESCE(cpm_rm_ratio_mode,''),
 	COALESCE(cpm_rm_ratio_mode,(SELECT cpt_rm_ratio_mode FROM cost_product_type WHERE cpt_type_id = cpm_product_type_id),''),
 	cpm_fixcost_min_threshold,
-	COALESCE(
-		(SELECT NULLIF(BTRIM(cpp.cpp_value_text),'')
-		   FROM cost_product_parameter cpp
-		   JOIN mst_parameter mp ON mp.id = cpp.cpp_param_id
-		  WHERE cpp.cpp_product_sys_id = cost_product_master.cpm_product_sys_id
-		    AND mp.param_code = 'ORION_ITEM' AND mp.deleted_at IS NULL),
+	COALESCE(` + orionItemValueSQL("cost_product_master.cpm_product_sys_id") + `,
 		(SELECT NULLIF(BTRIM(cost_product_master.cpm_erp_item_code),'')
 		   FROM cost_product_type
 		  WHERE cpt_type_id = cost_product_master.cpm_product_type_id AND cpt_type_code = 'MB'),
@@ -255,6 +250,10 @@ func cpmEffectiveTypeIDs(f costproductmaster.Filter) []int64 {
 
 // List returns a filtered paginated list.
 func (r *CostProductMasterRepository) List(ctx context.Context, f costproductmaster.Filter) ([]*costproductmaster.CostProductMaster, int64, error) {
+	return r.list(ctx, f, 200)
+}
+
+func (r *CostProductMasterRepository) list(ctx context.Context, f costproductmaster.Filter, maxPageSize int) ([]*costproductmaster.CostProductMaster, int64, error) {
 	args := []any{}
 	next := func(v any) string {
 		args = append(args, v)
@@ -274,7 +273,7 @@ func (r *CostProductMasterRepository) List(ctx context.Context, f costproductmas
 	if pageSize < 1 {
 		pageSize = 20
 	}
-	pageSize = min(pageSize, 200)
+	pageSize = min(pageSize, maxPageSize)
 	offset := (page - 1) * pageSize
 
 	q := `SELECT ` + cpmColumns + ` ` + where + fmt.Sprintf(` ORDER BY %s LIMIT %s OFFSET %s`, cpmOrderBy(f.SortBy, f.SortOrder), next(pageSize), next(offset))
@@ -576,7 +575,7 @@ type mbTypeQuerier interface {
 func (r *CostProductMasterRepository) ListAll(ctx context.Context, f costproductmaster.Filter) ([]*costproductmaster.CostProductMaster, error) {
 	f.Page = 1
 	f.PageSize = 100000
-	items, _, err := r.List(ctx, f)
+	items, _, err := r.list(ctx, f, f.PageSize)
 	return items, err
 }
 

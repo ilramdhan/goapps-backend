@@ -134,7 +134,17 @@ func (h *ExportHandler) loadExportData(ctx context.Context, req ExportRequest) (
 	if req.ActiveOnly {
 		filter.ActiveFilter = "active"
 	}
-	products, listErr := h.cpmRepo.ListAll(ctx, filter)
+	var products []*costproductmaster.CostProductMaster
+	var listErr error
+	if len(req.ProductSysIDs) > 0 {
+		products, listErr = h.cpmRepo.ListAll(ctx, filter)
+	} else {
+		// ponytail: without explicit ids only the first 200 products are exported
+		// (unchanged behavior); all products means ~3.8M param rows in a 1Gi
+		// worker. Stream the sheets before lifting this.
+		filter.PageSize = 200
+		products, _, listErr = h.cpmRepo.List(ctx, filter)
+	}
 	if listErr != nil {
 		return nil, fmt.Errorf("list products: %w", listErr)
 	}
