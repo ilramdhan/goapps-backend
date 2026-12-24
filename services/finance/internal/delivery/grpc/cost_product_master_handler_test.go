@@ -62,6 +62,12 @@ func (f *fakeCPMRepo) DuplicateProduct(_ context.Context, in domain.DuplicateInp
 	return domain.DuplicateOutput{NewProductSysID: in.ProductSysID + 1000, NewProductCode: in.NewCodePrefix + "1"}, nil
 }
 
+func (f *fakeCPMRepo) CopyParams(_ context.Context, _ domain.CopyParamsInput) (domain.CopyParamsOutput, error) {
+	return domain.CopyParamsOutput{}, nil
+}
+
+func (f *fakeCPMRepo) Delete(_ context.Context, _ int64) error { return nil }
+
 var _ domain.Repository = (*fakeCPMRepo)(nil)
 
 // fakeCPTRepo is an in-memory costproducttype.Repository whose GetByID resolves

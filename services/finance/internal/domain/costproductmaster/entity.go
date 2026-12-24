@@ -23,6 +23,15 @@ var (
 	// (cpm_source = 'MB_RECIPE', auto-generated at Validate time); a manually created one would
 	// have no recipe behind it and would silently break MB costing.
 	ErrMBProductNotManuallyCreatable = errors.New("invalid product type: MB products are created by the MB Recipe workflow, not manually")
+	// ErrMBProductNotSupported is returned when copy-params or permanent delete targets an MB
+	// product; those are owned by the MB Recipe workflow.
+	ErrMBProductNotSupported = errors.New("MB products are managed by the MB Recipe workflow and cannot be used here")
+	// ErrLocked is returned when the operation is refused because the product is locked.
+	ErrLocked = errors.New("product master is locked")
+	// ErrCopyParamsSameProduct is returned when copy-params source and target are the same product.
+	ErrCopyParamsSameProduct = errors.New("source and target product must be different")
+	// ErrInUse is returned when a product cannot be deleted permanently because other data refers to it.
+	ErrInUse = errors.New("product is in use and cannot be deleted, deactivate it instead")
 )
 
 // CostProductMaster is the product identity aggregate.

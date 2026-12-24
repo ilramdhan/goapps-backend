@@ -684,6 +684,10 @@ func getRequiredPermission(fullMethod string) string {
 		// create-like permission as CreateCostProductMaster/UpdateCostProductMaster per the
 		// locked design decision (no new IAM codes/migrations for this plan).
 		"/finance.v1.CostProductMasterService/DuplicateProduct": "finance.product.route.create",
+		// product-copy-params-delete: copy params = same audience as DuplicateProduct; permanent
+		// delete reuses the already-seeded finance.product.master.delete (IAM 000028).
+		"/finance.v1.CostProductMasterService/CopyProductParams":       "finance.product.route.create",
+		"/finance.v1.CostProductMasterService/DeleteCostProductMaster": "finance.product.master.delete",
 		// mb-spin-fg-poy-link: MB link / Oracle ETL / supersede RPCs.
 		"/finance.v1.CostProductMasterService/GetCostProductMbLink":        "finance.product.route.view",
 		"/finance.v1.CostProductMasterService/RelinkCostProductMb":         "finance.product.route.update",

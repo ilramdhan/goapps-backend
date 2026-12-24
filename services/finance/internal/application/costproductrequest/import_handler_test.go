@@ -114,6 +114,12 @@ func (r *fakeImportProductMasterRepo) DuplicateProduct(_ context.Context, _ pmDo
 	return pmDomain.DuplicateOutput{}, nil
 }
 
+func (r *fakeImportProductMasterRepo) CopyParams(_ context.Context, _ pmDomain.CopyParamsInput) (pmDomain.CopyParamsOutput, error) {
+	return pmDomain.CopyParamsOutput{}, nil
+}
+
+func (r *fakeImportProductMasterRepo) Delete(_ context.Context, _ int64) error { return nil }
+
 // buildXlsxRows builds an .xlsx file's bytes from a header row + data rows,
 // in exportHeaders column order. Returns file content ready to feed into
 // ImportCommand.FileContent.

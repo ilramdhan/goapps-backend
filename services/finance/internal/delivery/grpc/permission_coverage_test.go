@@ -771,7 +771,8 @@ func TestPermissionCoverageCountsAreStable(t *testing.T) {
 	// CreateTqmSampleFromColor), Q026.
 	// 547 -> 562: 15 KypMasterService RPCs (K003).
 	// 562 -> 571: 9 KypService RPCs (K004).
-	assert.Len(t, reachable, 571,
+	// 571 -> 573: CopyProductParams + DeleteCostProductMaster (product-copy-params-delete).
+	assert.Len(t, reachable, 573,
 		"reachable RPC count changed (398 in gen − 17 on the 3 unregistered services + 6 for the "+
 			"previously-omitted-from-this-list ShadeService + 5 new Bulk MB Head Regenerate RPCs + 1 new "+
 			"DuplicateProduct RPC + 3 new CostProductParamBulkService RPCs, product-route-fork-attach-bulk "+
@@ -845,7 +846,9 @@ func TestPermissionCoverageCountsAreStable(t *testing.T) {
 	// (iam seed_tqm_sample_phase2_permissions). knownFailOpen does NOT grow.
 	// 321 -> 336: 15 KypMasterService RPCs guarded FROM BIRTH by finance.kyp.master.* (K003).
 	// 336 -> 345: 9 KypService RPCs guarded FROM BIRTH by finance.kyp.document.* (K004).
-	assert.Equal(t, 345, guarded, "number of properly guarded RPCs changed")
+	// 345 -> 347: CopyProductParams (finance.product.route.create) + DeleteCostProductMaster
+	// (finance.product.master.delete) guarded FROM BIRTH. knownFailOpen does NOT grow.
+	assert.Equal(t, 347, guarded, "number of properly guarded RPCs changed")
 	assert.Len(t, intentionallyAuthenticatedOnly, 7, "the deliberate authenticated-only set changed")
 	// 237 -> 235: dua kunci basi UOM diperbaiki sehingga ImportUOMs/ExportUOMs keluar dari baseline, K-36
 	// 235 -> 232: tiga bulk RPC CostProductMasterService keluar dari baseline karena kini terjaga, K-43

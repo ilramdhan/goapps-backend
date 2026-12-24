@@ -70,6 +70,12 @@ func (f *fakeRepo) DuplicateProduct(_ context.Context, in domain.DuplicateInput)
 	return domain.DuplicateOutput{NewProductSysID: in.ProductSysID + 1000, NewProductCode: in.NewCodePrefix + "1"}, nil
 }
 
+func (f *fakeRepo) CopyParams(_ context.Context, _ domain.CopyParamsInput) (domain.CopyParamsOutput, error) {
+	return domain.CopyParamsOutput{}, nil
+}
+
+func (f *fakeRepo) Delete(_ context.Context, _ int64) error { return nil }
+
 var _ domain.Repository = (*fakeRepo)(nil)
 
 // =============================================================================
@@ -295,4 +301,24 @@ func TestDuplicateHandler_Handle_ValidatesProductSysID(t *testing.T) {
 
 		require.ErrorIs(t, err, domain.ErrMBProductNotManuallyCreatable)
 	})
+}
+
+// =============================================================================
+// CopyParamsHandler + DeleteHandler
+// =============================================================================
+
+func TestCopyParamsHandler_Handle_ValidatesPair(t *testing.T) {
+	h := app.NewCopyParamsHandler(&fakeRepo{})
+
+	_, err := h.Handle(context.Background(), app.CopyParamsCommand{ProductSysID: 1, SourceProductSysID: 1})
+	require.ErrorIs(t, err, domain.ErrCopyParamsSameProduct)
+	_, err = h.Handle(context.Background(), app.CopyParamsCommand{ProductSysID: 1})
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	_, err = h.Handle(context.Background(), app.CopyParamsCommand{ProductSysID: 1, SourceProductSysID: 2})
+	require.NoError(t, err)
+}
+
+func TestDeleteHandler_Handle_MissingProduct(t *testing.T) {
+	_, err := app.NewDeleteHandler(&fakeRepo{}).Handle(context.Background(), app.DeleteCommand{ProductSysID: 1})
+	require.ErrorIs(t, err, domain.ErrNotFound)
 }

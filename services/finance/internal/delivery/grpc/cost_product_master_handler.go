@@ -32,6 +32,8 @@ type CostProductMasterHandler struct {
 	deactivateHandler *app.DeactivateHandler
 	unlockHandler     *app.UnlockHandler
 	duplicateHandler  *app.DuplicateHandler
+	copyParamsHandler *app.CopyParamsHandler
+	deleteHandler     *app.DeleteHandler
 	listHandler       *app.ListHandler
 	exportHandler     *app.ExportHandler
 	templateHandler   *costbulkimport.TemplateHandler
@@ -137,6 +139,8 @@ func NewCostProductMasterHandler(repo domain.Repository, typeRepo cptdomain.Repo
 		deactivateHandler: app.NewDeactivateHandler(repo),
 		unlockHandler:     app.NewUnlockHandler(repo),
 		duplicateHandler:  app.NewDuplicateHandler(repo),
+		copyParamsHandler: app.NewCopyParamsHandler(repo),
+		deleteHandler:     app.NewDeleteHandler(repo),
 		listHandler:       app.NewListHandler(repo),
 		exportHandler:     app.NewExportHandler(repo),
 		templateHandler:   costbulkimport.NewTemplateHandler(),
@@ -537,7 +541,8 @@ func productMasterErrToBase(err error) *commonv1.BaseResponse {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return NotFoundResponse(err.Error())
-	case errors.Is(err, domain.ErrAlreadyExists), errors.Is(err, domain.ErrLinkDuplicate):
+	case errors.Is(err, domain.ErrAlreadyExists), errors.Is(err, domain.ErrLinkDuplicate),
+		errors.Is(err, domain.ErrInUse):
 		return ConflictResponse(err.Error())
 	case errors.Is(err, domain.ErrErpItemRequiresPoy),
 		errors.Is(err, domain.ErrLinkInvalidItemCode), errors.Is(err, domain.ErrLinkInvalidShadeCode),
@@ -547,6 +552,9 @@ func productMasterErrToBase(err error) *commonv1.BaseResponse {
 	case errors.Is(err, domain.ErrInvalidProductName),
 		errors.Is(err, domain.ErrInvalidGradeCode),
 		errors.Is(err, domain.ErrInactive),
+		errors.Is(err, domain.ErrLocked),
+		errors.Is(err, domain.ErrMBProductNotSupported),
+		errors.Is(err, domain.ErrCopyParamsSameProduct),
 		errors.Is(err, domain.ErrInvalidRMRatioModeOverride),
 		errors.Is(err, domain.ErrInvalidFixCostMinThreshold):
 		return ErrorResponse("400", err.Error())

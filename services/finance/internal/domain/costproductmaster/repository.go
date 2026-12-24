@@ -77,6 +77,27 @@ type Repository interface {
 	// exactly like a freshly-created product. Mirrors the product-cloning step Fork
 	// (CostRouteService.DuplicateRoute) already performs.
 	DuplicateProduct(ctx context.Context, in DuplicateInput) (DuplicateOutput, error)
+	// CopyParams upserts the source's applicable params (CAPP) and values (CPP) onto an existing
+	// target in one transaction. Params only the target has are kept. ORION_ITEM values are never
+	// copied; MB source values are not copied when the shade codes differ.
+	CopyParams(ctx context.Context, in CopyParamsInput) (CopyParamsOutput, error)
+	// Delete permanently removes a product with its own routes, params and overrides. It returns
+	// ErrInUse (wrapped with the reasons) when any other data refers to the product.
+	Delete(ctx context.Context, productSysID int64) error
+}
+
+// CopyParamsInput copies params from SourceProductSysID onto ProductSysID (the target).
+type CopyParamsInput struct {
+	ProductSysID       int64
+	SourceProductSysID int64
+	ActorUserID        string
+}
+
+// CopyParamsOutput reports what was written on the target.
+type CopyParamsOutput struct {
+	ApplicableCount   int64
+	ValueCount        int64
+	SkippedParamCodes []string // codes the source has a value for that was not copied
 }
 
 // DuplicateInput is F2's request: clone one product master, optionally with its CAPP/CPP rows.

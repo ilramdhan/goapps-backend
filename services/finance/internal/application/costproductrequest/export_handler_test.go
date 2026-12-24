@@ -83,6 +83,12 @@ func (r *fakeExportProductMasterRepo) DuplicateProduct(_ context.Context, _ pmDo
 	return pmDomain.DuplicateOutput{}, nil
 }
 
+func (r *fakeExportProductMasterRepo) CopyParams(_ context.Context, _ pmDomain.CopyParamsInput) (pmDomain.CopyParamsOutput, error) {
+	return pmDomain.CopyParamsOutput{}, nil
+}
+
+func (r *fakeExportProductMasterRepo) Delete(_ context.Context, _ int64) error { return nil }
+
 func newTestRequest(t *testing.T, referenceProductSysID int64) *domain.Request {
 	t.Helper()
 	req, err := domain.New(domain.NewInput{
