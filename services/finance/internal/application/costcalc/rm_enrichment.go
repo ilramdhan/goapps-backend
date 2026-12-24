@@ -1,6 +1,7 @@
 package costcalc
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"sort"
@@ -44,21 +45,25 @@ func (s *Service) resolveResultDisplay(ctx context.Context, productSysID int64, 
 	if err != nil {
 		return disp, fmt.Errorf("load product for display: %w", err)
 	}
+	erpItemCode := ""
 	if p := products[productSysID]; p != nil {
 		disp.ShadeCode = p.ShadeCode()
 		disp.ShadeName = p.ShadeName()
-		disp.ItemCode = p.ErpItemCode()
+		erpItemCode = p.ErpItemCode()
+		// The ORION_ITEM param ("Item Code") wins over the header, as in ListResults.
+		disp.ItemCode = cmp.Or(p.ItemCode(), erpItemCode)
 	}
 
 	names, productRefs, err := s.resolveRMNames(ctx, detail, products)
 	if err != nil {
 		return disp, err
 	}
-	if disp.ItemCode != "" {
-		if in, ok := names[rmNameKey(costroute.RmTypeItem, disp.ItemCode)]; ok {
-			disp.ItemName = in
-		}
+	// Name of the displayed code, else of the header code, as in ListResults.
+	own, err := s.resolveRMGroupAndItemNames(ctx, nil, []string{disp.ItemCode, erpItemCode})
+	if err != nil {
+		return disp, err
 	}
+	disp.ItemName = cmp.Or(own[rmNameKey(costroute.RmTypeItem, disp.ItemCode)], own[rmNameKey(costroute.RmTypeItem, erpItemCode)])
 
 	details := make([]costcalcdom.RMDetailSummary, 0, len(detail))
 	for _, d := range detail {

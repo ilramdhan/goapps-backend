@@ -96,7 +96,7 @@ func setupCPMExcelSheet(f *excelize.File, sheetName string) error {
 		"No", "product_code", "product_type_code", "product_name",
 		"grade_code", "shade_code", "shade_name",
 		"erp_item_code", "erp_grade_code1", "erp_grade_code2",
-		"flex_01", "flex_02", "flex_03", "description", "is_active",
+		"flex_01", "flex_02", "flex_03", "description", "is_active", "item_code",
 	}
 	for col, header := range headers {
 		cell, cellErr := excelize.CoordinatesToCellName(col+1, 1)
@@ -116,7 +116,7 @@ func setupCPMExcelSheet(f *excelize.File, sheetName string) error {
 	if err != nil {
 		return fmt.Errorf("failed to create header style: %w", err)
 	}
-	if err := f.SetCellStyle(sheetName, "A1", "O1", headerStyle); err != nil {
+	if err := f.SetCellStyle(sheetName, "A1", "P1", headerStyle); err != nil {
 		return fmt.Errorf("failed to set header style: %w", err)
 	}
 	return nil
@@ -144,6 +144,7 @@ func writeCPMRows(writer *cpmExcelWriter, items []*domain.CostProductMaster) {
 		writer.setCellValue(fmt.Sprintf("M%d", row), p.Flex03())
 		writer.setCellValue(fmt.Sprintf("N%d", row), p.Description())
 		writer.setCellValue(fmt.Sprintf("O%d", row), p.IsActive())
+		writer.setCellValue(fmt.Sprintf("P%d", row), p.ItemCode())
 	}
 }
 
@@ -163,4 +164,5 @@ func writeCPMColWidths(writer *cpmExcelWriter) {
 	writer.setColWidth("M", "M", 12)
 	writer.setColWidth("N", "N", 25)
 	writer.setColWidth("O", "O", 10)
+	writer.setColWidth("P", "P", 18)
 }
