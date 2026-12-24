@@ -28,3 +28,31 @@ func TestResolveResultDisplay_ItemCodeParamThenHeader(t *testing.T) {
 		})
 	}
 }
+
+type itemNameLoader struct {
+	*sheetFakeLoader
+	names map[string]string
+}
+
+func (l itemNameLoader) LoadItemNames(context.Context, []string) (map[string]string, error) {
+	return l.names, nil
+}
+
+func TestResolveResultDisplay_ItemNameFollowsDisplayedCode(t *testing.T) {
+	t.Parallel()
+	p := costproductmaster.Reconstruct(1, "PRD-1", 1, "P", "", "AX", "",
+		"OLD", "", "", nil, "", true, time.Time{}, "", time.Time{}, "", "", "", "", "", "", false)
+	p.RestoreItemCode("NEW")
+	for want, names := range map[string]map[string]string{
+		"new name": {"NEW": "new name", "OLD": "old name"},
+		"old name": {"OLD": "old name"},
+		"":         {},
+	} {
+		svc := &Service{loader: itemNameLoader{
+			sheetFakeLoader: &sheetFakeLoader{products: map[int64]*costproductmaster.CostProductMaster{1: p}}, names: names,
+		}}
+		disp, err := svc.resolveResultDisplay(context.Background(), 1, nil)
+		require.NoError(t, err)
+		require.Equal(t, want, disp.ItemName)
+	}
+}

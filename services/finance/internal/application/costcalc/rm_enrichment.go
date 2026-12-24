@@ -58,11 +58,12 @@ func (s *Service) resolveResultDisplay(ctx context.Context, productSysID int64, 
 	if err != nil {
 		return disp, err
 	}
-	if erpItemCode != "" { // the name still follows the header, as in ListResults
-		if in, ok := names[rmNameKey(costroute.RmTypeItem, erpItemCode)]; ok {
-			disp.ItemName = in
-		}
+	// Name of the displayed code, else of the header code, as in ListResults.
+	own, err := s.resolveRMGroupAndItemNames(ctx, nil, []string{disp.ItemCode, erpItemCode})
+	if err != nil {
+		return disp, err
 	}
+	disp.ItemName = cmp.Or(own[rmNameKey(costroute.RmTypeItem, disp.ItemCode)], own[rmNameKey(costroute.RmTypeItem, erpItemCode)])
 
 	details := make([]costcalcdom.RMDetailSummary, 0, len(detail))
 	for _, d := range detail {

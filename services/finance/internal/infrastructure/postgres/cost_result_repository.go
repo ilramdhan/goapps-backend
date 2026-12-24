@@ -553,6 +553,7 @@ func cpcListWhere(f costcalc.ResultListFilter, period string) (string, []any) {
 			  OR cpm.cpm_erp_item_code ILIKE $%[1]d
 			  OR cpm.cpm_shade_code ILIKE $%[1]d OR cpm.cpm_shade_name ILIKE $%[1]d
 			  OR `+orionItemSearchSQL("cpc.cpc_product_sys_id", fmt.Sprintf("$%d", n))+`
+			  OR `+orionItemNameSearchSQL("cpc.cpc_product_sys_id", fmt.Sprintf("$%d", n))+`
 			  OR `+rmDetailExistsClause(n)+`)`, n))
 	}
 	if len(f.ProductTypeIDs) > 0 {
@@ -715,7 +716,8 @@ func (r *CostResultRepository) ListResults(
 			COALESCE((SELECT cpt_type_code FROM cost_product_type
 			           WHERE cpt_type_id = cpm.cpm_product_type_id), ''),
 			COALESCE(` + orionItemValueSQL("cpc.cpc_product_sys_id") + `, cei.cei_item_code, cpm.cpm_erp_item_code, ''),
-			COALESCE(cei.cei_item_name, ''),
+			COALESCE((SELECT NULLIF(cei_p.cei_item_name, '') FROM cost_erp_item cei_p
+			           WHERE cei_p.cei_item_code = ` + orionItemValueSQL("cpc.cpc_product_sys_id") + `), cei.cei_item_name, ''),
 			COALESCE(cpm.cpm_shade_code, ''), COALESCE(cpm.cpm_shade_name, ''),
 			CASE WHEN top_rm.rm_type = 'PRODUCT' THEN COALESCE(top_rm_product.cpm_product_code, top_rm.ref_code)
 			     ELSE top_rm.ref_code END,

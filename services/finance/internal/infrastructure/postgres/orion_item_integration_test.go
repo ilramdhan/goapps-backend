@@ -26,7 +26,8 @@ func TestOrionItemDisplayAndSearchIntegration(t *testing.T) {
 		_, err := f.raw.ExecContext(ctx, q, args...)
 		require.NoError(t, err)
 	}
-	exec(`INSERT INTO cost_erp_item (cei_item_code, cei_item_name) VALUES ('ZZOLD-1', 'ZZ old name')`)
+	exec(`INSERT INTO cost_erp_item (cei_item_code, cei_item_name) VALUES
+		('ZZOLD-1', 'ZZ old name'), ('ZZNEW-1', 'ZZ fresh name'), ('ZZOLD-2', 'ZZ header name'), ('ZZOLD-5', 'ZZ kept name')`)
 	seed := func(code, header, param string) int64 {
 		t.Helper()
 		id := f.product(t, code, 0)
@@ -57,7 +58,8 @@ func TestOrionItemDisplayAndSearchIntegration(t *testing.T) {
 		ON CONFLICT (cpt_type_code) DO UPDATE SET cpt_type_name = cost_product_type.cpt_type_name
 		RETURNING cpt_type_id`).Scan(&f.typ))
 	mb := product{seed("ZZCR-MB", "ZZOLD-4", ""), "ZZOLD-4"}
-	all := []product{set, none, blank, mb}
+	noName := product{seed("ZZCR-NONAME", "ZZOLD-5", "ZZNEW-5"), "ZZNEW-5"}
+	all := []product{set, none, blank, mb, noName}
 
 	db := postgres.NewDBFromSQL(f.raw)
 	results := postgres.NewCostResultRepository(db)
@@ -67,16 +69,17 @@ func TestOrionItemDisplayAndSearchIntegration(t *testing.T) {
 	items, _, _, err := results.ListResults(ctx, domain.ResultListFilter{Period: period, Search: "ZZCR-"})
 	require.NoError(t, err)
 	require.Len(t, items, len(all))
-	got := map[int64]string{}
+	got, names := map[int64]string{}, map[int64]string{}
 	for _, it := range items {
 		got[it.ProductSysID] = it.ItemCode
-		if it.ProductSysID == set.id {
-			assert.Equal(t, "ZZ old name", it.ItemName, "name still follows the header")
-		}
+		names[it.ProductSysID] = it.ItemName
 	}
 	for _, p := range all {
 		assert.Equal(t, p.want, got[p.id])
 	}
+	assert.Equal(t, "ZZ fresh name", names[set.id], "name follows the param code")
+	assert.Equal(t, "ZZ header name", names[none.id])
+	assert.Equal(t, "ZZ kept name", names[noName.id], "header name when the param code has none")
 	// Detail and breakdown source; the param needs no applicable-param row.
 	loaded, err := loader.LoadProducts(ctx, []int64{set.id, none.id, blank.id, mb.id})
 	require.NoError(t, err)
@@ -88,7 +91,7 @@ func TestOrionItemDisplayAndSearchIntegration(t *testing.T) {
 
 	for search, want := range map[string][]int64{
 		"zznew-1": {set.id}, "ZZOLD-1": {set.id}, "ZZOLD-4": {mb.id}, "zz-none": {},
-		"ZZOLD": {set.id, none.id, blank.id, mb.id},
+		"ZZOLD": {set.id, none.id, blank.id, mb.id, noName.id},
 	} {
 		t.Run(search, func(t *testing.T) {
 			filter := domain.ResultListFilter{Period: period, Search: search}
@@ -113,6 +116,15 @@ func TestOrionItemDisplayAndSearchIntegration(t *testing.T) {
 			assert.EqualValues(t, len(want), total)
 		})
 	}
+
+	// The displayed name is searchable with the same scope for list and export.
+	byName := domain.ResultListFilter{Period: period, Search: "zz fresh"}
+	named, _, _, err := results.ListResults(ctx, byName)
+	require.NoError(t, err)
+	require.Len(t, named, 1)
+	ids, err := results.ListProductSysIDs(ctx, byName)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{set.id}, ids)
 
 	// Bulk verify moves exactly the listed non-MB row.
 	out, err := results.BulkTransitionByFilter(ctx, domain.ResultListFilter{Period: period, Search: "ZZNEW-1"}, "CALCULATED", "VERIFIED", "itest", 10)

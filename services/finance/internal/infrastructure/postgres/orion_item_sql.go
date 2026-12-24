@@ -21,3 +21,14 @@ func orionItemSearchSQL(productID, placeholder string) string {
 		  WHERE mp.param_code = 'ORION_ITEM' AND mp.deleted_at IS NULL
 		    AND cpp.cpp_value_text ILIKE ` + placeholder + `)`
 }
+
+// orionItemNameSearchSQL matches products whose Item Code resolves to an ERP
+// item name that is ILIKE the bound placeholder.
+func orionItemNameSearchSQL(productID, placeholder string) string {
+	return productID + ` IN (SELECT cpp.cpp_product_sys_id
+		   FROM cost_erp_item cei_p
+		   JOIN cost_product_parameter cpp ON BTRIM(cpp.cpp_value_text) = cei_p.cei_item_code
+		   JOIN mst_parameter mp ON mp.id = cpp.cpp_param_id
+		  WHERE mp.param_code = 'ORION_ITEM' AND mp.deleted_at IS NULL
+		    AND cei_p.cei_item_name ILIKE ` + placeholder + `)`
+}
