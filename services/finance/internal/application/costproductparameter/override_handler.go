@@ -149,6 +149,7 @@ func (h *OverrideParamValuesHandler) captureChanges(ctx context.Context, items [
 // upsertItems applies new param values and returns the count of successful upserts.
 func (h *OverrideParamValuesHandler) upsertItems(ctx context.Context, cmd OverrideCommand, changes []changeRecord) int {
 	count := 0
+	links := cpp.NewLinkEdits()
 	for i, item := range cmd.Items {
 		v := &cpp.Value{
 			ProductSysID: item.ProductSysID,
@@ -158,6 +159,7 @@ func (h *OverrideParamValuesHandler) upsertItems(ctx context.Context, cmd Overri
 			ValueFlag:    item.ValueFlag,
 			FilledBy:     cmd.ActorID,
 			CreatedBy:    cmd.ActorID,
+			LinkEdits:    links,
 		}
 		if upsertErr := h.repo.Upsert(ctx, v); upsertErr != nil {
 			log.Warn().Err(upsertErr).Int64("request_id", cmd.RequestID).

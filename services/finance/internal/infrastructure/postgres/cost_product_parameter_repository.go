@@ -263,22 +263,28 @@ func (r *CostProductParameterRepository) IsProductLocked(ctx context.Context, pr
 
 // Upsert inserts or updates a single CPP_ row. The param must first be marked
 // applicable in cost_product_applicable_param (CAPP) — otherwise this returns
-// ErrParamNotApplicable so the UI can guide the user to add it first.
+// ErrParamNotApplicable so the UI can guide the user to add it first. Changing
+// ORION_ITEM also updates the links that start with the old item code.
 func (r *CostProductParameterRepository) Upsert(ctx context.Context, v *cpp.Value) error {
-	const checkApplicable = `
-SELECT 1 FROM cost_product_applicable_param
-WHERE capp_product_sys_id = $1 AND capp_param_id = $2
-`
-	var dummy int
-	checkErr := r.db.QueryRowContext(ctx, checkApplicable, v.ProductSysID, v.ParamID).Scan(&dummy)
-	if errors.Is(checkErr, sql.ErrNoRows) {
-		return cpp.ErrParamNotApplicable
+	code, err := r.applicableParamCode(ctx, v.ProductSysID, v.ParamID)
+	if err != nil {
+		return err
 	}
-	if checkErr != nil {
-		return fmt.Errorf("check applicable: %w", checkErr)
+	if v.FilledAt.IsZero() {
+		v.FilledAt = time.Now()
 	}
+	switch {
+	case code == cpp.OrionItemParamCode:
+		return r.upsertItemCode(ctx, v)
+	case v.LinkEdits != nil && (code == cpp.CostingLinkParamCode || code == cpp.OrionLinkParamCode):
+		return r.upsertLink(ctx, v)
+	default:
+		return upsertValueRow(ctx, r.db, v)
+	}
+}
 
-	const q = `
+func upsertValueRow(ctx context.Context, q sqlExecer, v *cpp.Value) error {
+	const stmt = `
 INSERT INTO cost_product_parameter (
     cpp_product_sys_id, cpp_param_id,
     cpp_value_numeric, cpp_value_text, cpp_value_flag, cpp_value_mb_spin_id,
@@ -296,11 +302,7 @@ ON CONFLICT (cpp_product_sys_id, cpp_param_id) DO UPDATE SET
     cpp_updated_by       = EXCLUDED.cpp_filled_by
 RETURNING cpp_value_id
 `
-	now := time.Now()
-	if v.FilledAt.IsZero() {
-		v.FilledAt = now
-	}
-	return r.db.QueryRowContext(ctx, q,
+	return q.QueryRowContext(ctx, stmt,
 		v.ProductSysID,
 		v.ParamID,
 		stringPtrOrNil(v.ValueNumeric),
@@ -987,6 +989,11 @@ func (r *CostProductParameterRepository) ApplyBulkOperations(
 		return nil, err
 	}
 
+	links, err := lockFollowedLinksTx(ctx, tx, []int64{productSysID})
+	if err != nil {
+		return nil, err
+	}
+
 	outcomes := make([]cpp.BulkOpOutcome, 0, len(ops))
 	for _, op := range ops {
 		outcome, applyErr := r.applyOneBulkOpTx(ctx, tx, productSysID, op, actor, skipMissingApplicable)
@@ -994,6 +1001,9 @@ func (r *CostProductParameterRepository) ApplyBulkOperations(
 			return nil, applyErr
 		}
 		outcomes = append(outcomes, outcome)
+	}
+	if err = followItemCodeTx(ctx, tx, links, actor); err != nil {
+		return nil, err
 	}
 
 	if err = tx.Commit(); err != nil {

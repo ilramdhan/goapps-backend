@@ -113,6 +113,8 @@ type UpsertCommand struct {
 	// explicit pick always wins over the ORION-code heuristic. ValueText is
 	// still saved as-is alongside it (companion column).
 	MBSpinIDOverride *uuid.UUID
+
+	linkEdits *cpp.LinkEdits // set by UpsertBatch
 }
 
 // Upsert validates against the param meta then writes via the repo.
@@ -145,6 +147,7 @@ func (h *Handlers) Upsert(ctx context.Context, cmd UpsertCommand) (*cpp.Value, e
 		ValueFlag:    cmd.ValueFlag,
 		FilledBy:     cmd.FilledBy,
 		CreatedBy:    cmd.FilledBy,
+		LinkEdits:    cmd.linkEdits,
 	}
 	switch {
 	case cmd.MBSpinIDOverride != nil:
@@ -345,8 +348,10 @@ func (h *Handlers) UpsertBatch(ctx context.Context, productSysID int64, cmds []U
 	}
 
 	var res BatchResult
+	links := cpp.NewLinkEdits()
 	for _, cmd := range cmds {
 		cmd.ProductSysID = productSysID
+		cmd.linkEdits = links
 		if _, err := h.Upsert(ctx, cmd); err != nil {
 			res.FailedCount++
 			res.FailedParamCodes = append(res.FailedParamCodes, cmd.ParamID.String())
