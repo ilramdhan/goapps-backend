@@ -110,7 +110,7 @@ func (f copyDeleteFixture) spin(t *testing.T) string {
 func TestCostProductMasterCopyParamsIntegration(t *testing.T) {
 	f := copyDeleteFixture{newRMOverrideFixture(t)}
 	for code, dt := range map[string]string{
-		"ORION_ITEM": "TEXT", "MB_SP_CODE": "TEXT", "MB_RATE_MKT": "NUMBER",
+		"ORION_ITEM": "TEXT", "COSTING_LINK": "TEXT", "MB_SP_CODE": "TEXT", "MB_RATE_MKT": "NUMBER",
 		"ZZCP_NUM": "NUMBER", "ZZCP_FLAG": "BOOLEAN", "ZZCP_OWN": "TEXT",
 	} {
 		f.param(t, code, dt)
@@ -120,6 +120,7 @@ func TestCostProductMasterCopyParamsIntegration(t *testing.T) {
 		f.applicable(t, src, code, true, i+1)
 	}
 	f.value(t, src, "ORION_ITEM", nil, "SRC-ITEM", nil, nil)
+	f.value(t, src, "COSTING_LINK", nil, "SRC-ITEM-ST01-M1", nil, nil)
 	spinID := f.spin(t)
 	f.value(t, src, "MB_SP_CODE", nil, "SPIN1", nil, spinID)
 	f.value(t, src, "MB_RATE_MKT", 9.5, nil, nil, nil)
@@ -144,7 +145,7 @@ func TestCostProductMasterCopyParamsIntegration(t *testing.T) {
 		out, err := copyTo(t, dst)
 		require.NoError(t, err)
 		assert.Equal(t, costproductmaster.CopyParamsOutput{
-			ApplicableCount: 5, ValueCount: 4, SkippedParamCodes: []string{"ORION_ITEM"},
+			ApplicableCount: 5, ValueCount: 4, SkippedParamCodes: []string{"COSTING_LINK", "ORION_ITEM"},
 		}, out)
 		assert.Equal(t, map[string]string{
 			"ORION_ITEM": "t:DST-ITEM", "MB_SP_CODE": "t:SPIN1", "MB_RATE_MKT": "n:9.5",
@@ -172,7 +173,7 @@ func TestCostProductMasterCopyParamsIntegration(t *testing.T) {
 			out, err := copyTo(t, dst)
 			require.NoError(t, err)
 			assert.Equal(t, costproductmaster.CopyParamsOutput{
-				ApplicableCount: 5, ValueCount: 2, SkippedParamCodes: []string{"MB_RATE_MKT", "MB_SP_CODE", "ORION_ITEM"},
+				ApplicableCount: 5, ValueCount: 2, SkippedParamCodes: []string{"COSTING_LINK", "MB_RATE_MKT", "MB_SP_CODE", "ORION_ITEM"},
 			}, out)
 			assert.Equal(t, map[string]string{"ZZCP_NUM": "n:12.5", "ZZCP_FLAG": "f:true"}, f.values(t, dst))
 		}

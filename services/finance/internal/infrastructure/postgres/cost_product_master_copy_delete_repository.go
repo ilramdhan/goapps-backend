@@ -21,8 +21,10 @@ const (
 	productGuardForUpdateSQL = productGuardSQL + ` FOR UPDATE OF pm`
 )
 
-// copyParamsNeverCodes are values that identify the product itself.
-var copyParamsNeverCodes = []string{"ORION_ITEM"}
+// copyParamsNeverCodes are values that identify the product itself. The links start with the item code.
+var copyParamsNeverCodes = []string{
+	"ORION_ITEM", "COSTING_LINK", "ORION_LINK", "ITEM_NAME", "SHADE_CODE", "SHADE_NAME",
+}
 
 // copyParamsShadeCodes are values that describe the masterbatch of the source's shade.
 var copyParamsShadeCodes = []string{
